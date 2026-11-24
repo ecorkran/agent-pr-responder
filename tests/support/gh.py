@@ -1,0 +1,66 @@
+"""Expected `gh` calls for GitHubHost tests."""
+
+from __future__ import annotations
+
+from review_agent.host import github_queries
+from review_agent.process import CommandResult
+from review_agent.target import PullRequestRef
+from tests.support.replaying_runner import ExpectedCall, load_fixture
+
+REF = PullRequestRef("github.com", "cli", "cli", 15081)
+
+
+def result(stdout: str, returncode: int = 0, stderr: str = "") -> CommandResult:
+    """Return a `gh` result."""
+    return CommandResult(returncode, stdout, stderr)
+
+
+def viewer_argv(host: str = "github.com") -> list[str]:
+    """The argv of the viewer read."""
+    return [
+        "gh", "api", "graphql", f"--hostname={host}",
+        "-f", f"query={github_queries.VIEWER_QUERY}",
+    ]  # fmt: skip
+
+
+def pull_request_argv(ref: PullRequestRef = REF) -> list[str]:
+    """The argv of the pull-request read."""
+    return [
+        "gh", "api", "graphql", f"--hostname={ref.host}",
+        "-f", f"query={github_queries.PULL_REQUEST_QUERY}",
+        "-f", f"owner={ref.owner}", "-f", f"name={ref.repository}",
+        "-F", f"number={ref.number}",
+    ]  # fmt: skip
+
+
+def list_argv(
+    query: str, page_size: int, cursor: str | None = None, ref: PullRequestRef = REF
+) -> list[str]:
+    """The argv of one page of a list read."""
+    argv = [
+        "gh", "api", "graphql", f"--hostname={ref.host}", "-f", f"query={query}",
+        "-f", f"owner={ref.owner}", "-f", f"name={ref.repository}",
+    ]  # fmt: skip
+    if cursor is not None:
+        argv += ["-f", f"cursor={cursor}"]
+    return argv + ["-F", f"number={ref.number}", "-F", f"pageSize={page_size}"]
+
+
+def threads_argv(page_size: int, cursor: str | None = None) -> list[str]:
+    """The argv of one page of the threads read."""
+    return list_argv(github_queries.REVIEW_THREADS_QUERY, page_size, cursor)
+
+
+def comments_argv(page_size: int, cursor: str | None = None) -> list[str]:
+    """The argv of one page of the comments read."""
+    return list_argv(github_queries.COMMENTS_QUERY, page_size, cursor)
+
+
+def recorded_calls(page_size: int = 100) -> list[ExpectedCall]:
+    """The four reads of `read_review_state` on the recorded fixtures."""
+    return [
+        ExpectedCall(viewer_argv(), result(load_fixture("viewer.json"))),
+        ExpectedCall(pull_request_argv(), result(load_fixture("pull-request.json"))),
+        ExpectedCall(comments_argv(page_size), result(load_fixture("comments.json"))),
+        ExpectedCall(threads_argv(page_size), result(load_fixture("threads.json"))),
+    ]

@@ -1,0 +1,39 @@
+"""Generated thread pages, for paging tests."""
+
+from __future__ import annotations
+
+import json
+
+
+def thread_node(index: int) -> dict[str, object]:
+    """Return one generated, unresolved thread node."""
+    return {
+        "id": f"PRRT_{index}",
+        "isResolved": False,
+        "isOutdated": False,
+        "path": f"file_{index}.py",
+        "line": index,
+        "comments": {
+            "pageInfo": {"hasNextPage": False},
+            "nodes": [
+                {
+                    "author": {"login": "copilot-pull-request-reviewer"},
+                    "body": f"comment {index}",
+                    "createdAt": "2026-11-22T12:00:00Z",
+                    "url": f"https://github.com/cli/cli/pull/15081#discussion_r{index}",
+                }
+            ],
+        },
+    }
+
+
+def threads_page(
+    nodes: list[dict[str, object]], has_next: bool, cursor: str | None
+) -> str:
+    """Return a threads response holding `nodes`."""
+    connection = {
+        "pageInfo": {"hasNextPage": has_next, "endCursor": cursor},
+        "nodes": nodes,
+    }
+    data = {"repository": {"pullRequest": {"reviewThreads": connection}}}
+    return json.dumps({"data": data})

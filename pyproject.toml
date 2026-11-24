@@ -1,0 +1,47 @@
+[project]
+name = "review-agent"
+version = "0.1.0"
+description = "Takes a person out of the loop between an AI reviewer and an AI coder on a pull request."
+authors = [
+    { name = "erik corkran" }
+]
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic==2.14.4",
+    "typer==0.29.2",
+]
+
+[project.scripts]
+review-agent = "review_agent.cli:app"
+
+[build-system]
+requires = ["uv_build>=0.13.5,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pyright==1.1.414",
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+]
+
+[tool.ruff]
+line-length = 88
+extend-exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "BLE", "ASYNC", "B", "D1"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D1"]
+
+[tool.pyright]
+include = ["src", "tests"]
+pythonVersion = "3.12"
+typeCheckingMode = "strict"
+reportMissingImports = true
+reportMissingTypeStubs = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

@@ -1,0 +1,88 @@
+"""The review-agent command line."""
+
+from __future__ import annotations
+
+import io
+import logging
+import os
+import sys
+from collections.abc import Generator
+from contextlib import contextmanager
+from typing import Annotated
+
+import typer
+
+from review_agent.config import config_path
+from review_agent.encoding import TEXT_ENCODING
+from review_agent.errors import ReviewAgentError
+from review_agent.findings_report import render_findings_report
+from review_agent.host.github import PAGE_SIZE, GitHubHost
+from review_agent.log_formatter import OneLineFormatter
+from review_agent.process import CommandRunner, SubprocessCommandRunner
+from review_agent.review_state import read_review_state
+from review_agent.terminal_escape import escape_control_characters
+
+LOGGER_NAME = "review_agent"
+STDOUT_FD = 1
+ERROR_EXIT_CODE = 1
+
+app = typer.Typer(no_args_is_help=True)
+
+_log_handler: logging.Handler | None = None
+
+
+@app.callback()
+def main(ctx: typer.Context) -> None:
+    """Answer an AI reviewer's findings on a pull request."""
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding=TEXT_ENCODING)
+    _set_up_logging()
+    if ctx.obj is None:
+        ctx.obj = SubprocessCommandRunner()
+
+
+def _set_up_logging() -> None:
+    """Replace the handler an earlier call added with one on the current stderr."""
+    global _log_handler
+    logger = logging.getLogger(LOGGER_NAME)
+    if _log_handler is not None:
+        logger.removeHandler(_log_handler)
+    handler = logging.StreamHandler(sys.stderr)
+    handler.setLevel(logging.ERROR)
+    handler.setFormatter(OneLineFormatter())
+    logger.addHandler(handler)
+    _log_handler = handler
+
+
+@contextmanager
+def report_errors() -> Generator[None]:
+    """The process boundary: report a `ReviewAgentError` or a closed pipe, exit 1."""
+    try:
+        yield
+    except ReviewAgentError as error:
+        typer.echo(f"error: {escape_control_characters(str(error))}", err=True)
+        raise typer.Exit(ERROR_EXIT_CODE) from error
+    except BrokenPipeError as error:
+        # The reader closed stdout: point fd 1 and sys.stdout at devnull, as the
+        # Python documentation's note on SIGPIPE does, so the flush at exit
+        # writes nothing.
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, STDOUT_FD)
+        sys.stdout = open(os.devnull, "w", encoding=TEXT_ENCODING)
+        raise typer.Exit(ERROR_EXIT_CODE) from error
+
+
+@app.command()
+def findings(
+    ctx: typer.Context,
+    url: Annotated[str, typer.Argument(help="The pull request's URL.")],
+) -> None:
+    """Print the operator, the round record and every finding of a pull request."""
+    with report_errors():
+        runner: CommandRunner = ctx.obj
+        host = GitHubHost(runner, PAGE_SIZE)
+        state = read_review_state(url, config_path(), host)
+        typer.echo(render_findings_report(state), nl=False)
+        if state.round_record.error is not None:
+            raise state.round_record.error
