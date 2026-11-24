@@ -1,0 +1,62 @@
+import json
+
+import pytest
+from pydantic import ValidationError
+
+from review_agent.host.github_responses import (
+    CommentsResponse,
+    PullRequestResponse,
+    ThreadsResponse,
+    ViewerResponse,
+)
+from tests.support.replaying_runner import load_fixture
+
+
+def test_viewer() -> None:
+    response = ViewerResponse.model_validate_json(load_fixture("viewer.json"))
+    assert response.data is not None
+    assert response.data.viewer.login == "operator-login"
+
+
+def test_pull_request() -> None:
+    response = PullRequestResponse.model_validate_json(
+        load_fixture("pull-request.json")
+    )
+    assert response.data is not None and response.data.repository is not None
+    assert response.data.repository.pullRequest is not None
+
+
+@pytest.mark.parametrize(
+    ("name", "count"),
+    [("threads.json", 6), ("threads-page-1.json", 4), ("threads-page-2.json", 2)],
+)
+def test_threads(name: str, count: int) -> None:
+    response = ThreadsResponse.model_validate_json(load_fixture(name))
+    assert response.data is not None and response.data.repository is not None
+    pull_request = response.data.repository.pullRequest
+    assert pull_request is not None
+    assert len(pull_request.reviewThreads.nodes) == count
+
+
+def test_comments() -> None:
+    response = CommentsResponse.model_validate_json(load_fixture("comments.json"))
+    assert response.data is not None and response.data.repository is not None
+    pull_request = response.data.repository.pullRequest
+    assert pull_request is not None
+    assert pull_request.comments.nodes == []
+
+
+def test_not_found() -> None:
+    response = PullRequestResponse.model_validate_json(
+        load_fixture("pull-request-not-found.json")
+    )
+    assert response.data is not None and response.data.repository is not None
+    assert response.data.repository.pullRequest is None
+    assert response.errors is not None and response.errors[0].message
+
+
+def test_unknown_state_fails() -> None:
+    data = json.loads(load_fixture("pull-request.json"))
+    data["data"]["repository"]["pullRequest"]["state"] = "UNKNOWN"
+    with pytest.raises(ValidationError):
+        PullRequestResponse.model_validate(data)

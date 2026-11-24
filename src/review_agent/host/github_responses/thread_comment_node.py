@@ -1,0 +1,16 @@
+"""A comment inside a review thread."""
+
+from __future__ import annotations
+
+from pydantic import AwareDatetime, BaseModel
+
+from review_agent.host.github_responses.author import Author
+
+
+class ThreadCommentNode(BaseModel):
+    """`{ author { login } body createdAt url }`."""
+
+    author: Author | None
+    body: str
+    createdAt: AwareDatetime
+    url: str

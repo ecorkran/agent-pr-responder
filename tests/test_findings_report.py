@@ -1,0 +1,174 @@
+from datetime import UTC, datetime
+
+from review_agent.config import RepositoryConfig
+from review_agent.errors import RoundRecordError
+from review_agent.findings import select_findings
+from review_agent.findings_report import render_findings_report
+from review_agent.host.port import (
+    Operator,
+    PullRequest,
+    PullRequestState,
+    ReviewThread,
+    ThreadComment,
+)
+from review_agent.review_state import ReviewState
+from review_agent.round_record import (
+    Round,
+    RoundRecord,
+    RoundRecordLookup,
+    RoundState,
+    Verdict,
+)
+from review_agent.target import PullRequestRef
+
+REF = PullRequestRef("github.com", "cli", "cli", 15081)
+REVIEWER = "copilot-pull-request-reviewer"
+OPERATOR = Operator("github.com", "operator-login")
+CREATED = datetime(2026, 11, 17, 17, 25, 16, tzinfo=UTC)
+NO_RECORD = RoundRecordLookup(record=None, error=None, ignored_count=0)
+
+
+def comment(author: str | None, body: str) -> ThreadComment:
+    return ThreadComment(author, body, CREATED, f"https://x/{body[:3]}")
+
+
+def thread(
+    thread_id: str,
+    *comments: ThreadComment,
+    line: int | None = 1,
+    outdated: bool = False,
+) -> ReviewThread:
+    return ReviewThread(
+        thread_id, False, outdated, f"{thread_id}.go", line, comments, False
+    )
+
+
+def state(
+    threads: list[ReviewThread],
+    lookup: RoundRecordLookup = NO_RECORD,
+    author: str | None = "babakks",
+) -> ReviewState:
+    return ReviewState(
+        ref=REF,
+        repository=RepositoryConfig(reviewers=[REVIEWER]),
+        operator=OPERATOR,
+        pull_request=PullRequest(
+            REF,
+            "https://github.com/cli/cli/pull/15081",
+            "Title",
+            PullRequestState.OPEN,
+            author,
+            "branch",
+            "abc123",
+        ),
+        round_record=lookup,
+        selection=select_findings(threads, [REVIEWER], OPERATOR),
+    )
+
+
+def test_escapes_control_characters_and_crlf() -> None:
+    text = render_findings_report(
+        state(
+            [
+                thread("T1", comment(REVIEWER, "esc \x1b[31mred")),
+                thread("T2", comment(REVIEWER, "bidi \u202eevil")),
+                thread("T3", comment(REVIEWER, "one\r\ntwo")),
+            ]
+        )
+    )
+    assert "\x1b" not in text and "\u202e" not in text and "\r" not in text
+    assert "esc \\x1b[31mred" in text
+    assert "bidi \\u202eevil" in text
+    assert "        one\n        two" in text
+
+
+def test_ignored_line_only_when_count_not_zero() -> None:
+    one = RoundRecordLookup(record=None, error=None, ignored_count=1)
+    assert "Ignored       1 round-record comment by another author" in (
+        render_findings_report(state([], one))
+    )
+    assert "Ignored" not in render_findings_report(state([]))
+
+
+def test_round_record_error_line() -> None:
+    error = RoundRecordError("round record https://x is not valid")
+    lookup = RoundRecordLookup(record=None, error=error, ignored_count=0)
+    text = render_findings_report(state([], lookup))
+    assert "Round record  error: round record https://x is not valid" in text
+
+
+def test_round_record_one_line_per_round() -> None:
+    record = RoundRecord(
+        schema_version=1,
+        rounds=[
+            Round(
+                number=1,
+                state=RoundState.FINISHED,
+                review_id="PRR_1",
+                head_before="aaa",
+                head_after="bbb",
+                verdicts={"T1": Verdict.FIXED},
+                started_at=CREATED,
+            ),
+            Round(
+                number=2,
+                state=RoundState.HANDED_TO_PERSON,
+                head_before="bbb",
+                reason="stuck",
+                started_at=CREATED,
+            ),
+        ],
+    )
+    lookup = RoundRecordLookup(record=record, error=None, ignored_count=0)
+    lines = render_findings_report(state([], lookup)).splitlines()
+    first = next(i for i, line in enumerate(lines) if line.startswith("Round record"))
+    assert "round 1  finished  review PRR_1  head aaa -> bbb  fixed 1" in lines[first]
+    assert lines[first + 1].startswith(" " * 14 + "round 2  handed_to_person")
+    assert "reason: stuck" in lines[first + 1]
+
+
+def test_deleted_users_and_line_less_finding() -> None:
+    text = render_findings_report(
+        state(
+            [
+                thread(
+                    "T1", comment(REVIEWER, "first"), comment(None, "gone"), line=None
+                ),
+                thread("T2", comment(None, "excluded")),
+            ],
+            author=None,
+        )
+    )
+    assert "Author        (deleted user)  (not the operator)" in text
+    assert "    (deleted user)  2026-11-17T17:25:16Z" in text
+    assert "started by: (deleted user)" in text
+    assert "T1.go\n" in text and "T1.go:" not in text
+
+
+def test_marks_bodies_and_left_out() -> None:
+    text = render_findings_report(
+        state(
+            [
+                thread("OUT", comment(REVIEWER, "outdated body"), outdated=True),
+                thread(
+                    "ANS", comment(REVIEWER, "asked"), comment("operator-login", "done")
+                ),
+                thread(
+                    "UNT", comment(REVIEWER, "trusted"), comment("rando", "untrusted")
+                ),
+                thread("EXC", comment("stranger", "hidden excluded body")),
+            ]
+        )
+    )
+    findings = text.split("\n\n")
+    out = next(s for s in findings if "OUT" in s.splitlines()[0])
+    ans = next(s for s in findings if "ANS" in s.splitlines()[0])
+    unt = next(s for s in findings if "UNT" in s.splitlines()[0])
+    assert "[outdated]" in out.splitlines()[0]
+    assert "[answered by the operator]" in ans.splitlines()[0]
+    assert "rando  2026-11-17T17:25:16Z  [not given to the worker]" in unt
+    for body in ["outdated body", "asked", "done", "trusted", "untrusted"]:
+        assert body in text
+    assert "Findings: 3" in text
+    assert "Left out: 1 unresolved thread started by: stranger" in text
+    assert "hidden excluded body" not in text
