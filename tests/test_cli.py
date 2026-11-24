@@ -11,6 +11,7 @@ from typer.testing import CliRunner, Result
 from review_agent.cli import app
 from review_agent.errors import CommandStartError, CommandTimedOutError
 from review_agent.host.github import PAGE_SIZE
+from review_agent.process import CommandResult
 from review_agent.round_record import (
     ROUND_RECORD_MARKER,
     SCHEMA_VERSION,
@@ -178,9 +179,11 @@ def test_unreadable_round_record(tmp_path: Path) -> None:
     ],
     ids=["invalid-response", "stderr"],
 )
-def test_no_raw_escape_or_traceback(tmp_path: Path, viewer_result: object) -> None:
+def test_no_raw_escape_or_traceback(
+    tmp_path: Path, viewer_result: CommandResult
+) -> None:
     write_config(tmp_path)
-    call = ExpectedCall(viewer_argv(), viewer_result)  # pyright: ignore[reportArgumentType]
+    call = ExpectedCall(viewer_argv(), viewer_result)
     outcome = invoke(tmp_path, ReplayingCommandRunner([call]), URL)
     assert outcome.exit_code == 1
     assert "\x1b" not in outcome.stderr

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import Counter
 
-from review_agent.round_record.marker import ROUND_RECORD_MARKER
+from review_agent.round_record.marker import DETAILS_TAG, ROUND_RECORD_MARKER
 from review_agent.round_record.round import Round
 from review_agent.round_record.round_record import RoundRecord
 
@@ -18,7 +18,7 @@ def render_round_record(record: RoundRecord) -> str:
             "",
             *summary,
             "",
-            "<details>",
+            DETAILS_TAG,
             "<summary>Round record</summary>",
             "",
             "```json",

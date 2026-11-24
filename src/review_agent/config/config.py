@@ -12,7 +12,11 @@ KEY_PARTS = 3
 
 
 class Config(BaseModel):
-    """Every configured repository, keyed by lowercased `host/owner/name`."""
+    """Every configured repository, keyed by lowercased `host/owner/name`.
+
+    Keys are checked and sections validated as written, so errors name the key
+    the person wrote; the mapping is lowercased after validation.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
@@ -23,19 +27,25 @@ class Config(BaseModel):
     def _check_keys(cls, value: object) -> object:
         if not isinstance(value, dict):
             raise ValueError("repositories must be a table")
-        lowered: dict[str, object] = {}
+        table = cast(dict[object, object], value)
         originals: dict[str, str] = {}
-        for key, section in cast(dict[object, object], value).items():
+        for key in table:
             key_text = str(key)
             parts = key_text.split("/")
             if len(parts) != KEY_PARTS or not all(parts):
                 raise ValueError(f'repositories."{key_text}" must be "host/owner/name"')
             lower = key_text.lower()
-            if lower in lowered:
+            if lower in originals:
                 raise ValueError(
                     f'repositories."{originals[lower]}" and '
                     f'repositories."{key_text}" name the same repository'
                 )
-            lowered[lower] = section
             originals[lower] = key_text
-        return lowered
+        return table
+
+    @field_validator("repositories")
+    @classmethod
+    def _lowercase_keys(
+        cls, repositories: dict[str, RepositoryConfig]
+    ) -> dict[str, RepositoryConfig]:
+        return {key.lower(): section for key, section in repositories.items()}

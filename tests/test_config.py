@@ -138,3 +138,10 @@ def test_keys_equal_after_lowercasing_name_both(tmp_path: Path) -> None:
         load_config(path)
     assert 'repositories."github.com/a/b"' in str(raised.value)
     assert 'repositories."github.com/A/B"' in str(raised.value)
+
+
+def test_error_names_key_as_written(tmp_path: Path) -> None:
+    path = write(tmp_path, '[repositories."GitHub.com/Cli/Cli"]\nreviewers = []\n')
+    with pytest.raises(ConfigError) as raised:
+        load_config(path)
+    assert 'repositories."GitHub.com/Cli/Cli".reviewers' in str(raised.value)

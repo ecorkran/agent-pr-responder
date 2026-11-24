@@ -14,6 +14,7 @@ from review_agent.round_record import (
     parse_round_record,
     render_round_record,
 )
+from review_agent.round_record.marker import DETAILS_TAG
 
 OPERATOR = Operator("github.com", "operator-login")
 CREATED = datetime(2026, 11, 22, 12, 0, tzinfo=UTC)
@@ -177,3 +178,7 @@ def test_find_ignores_other_author() -> None:
 def test_marker_below_first_line_is_not_a_record() -> None:
     lookup = find_round_record([comment(f"note\n{ROUND_RECORD_MARKER}")], OPERATOR)
     assert (lookup.record, lookup.error, lookup.ignored_count) == (None, None, 0)
+
+
+def test_render_uses_the_parsers_details_tag() -> None:
+    assert DETAILS_TAG in render_round_record(sample_record())

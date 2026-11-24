@@ -9,12 +9,12 @@ from pydantic import ValidationError
 
 from review_agent.errors import RoundRecordError
 from review_agent.host.port import PullRequestComment
+from review_agent.round_record.marker import DETAILS_TAG
 from review_agent.round_record.round_record import RoundRecord
 from review_agent.validation_message import describe_validation_error
 
 logger = logging.getLogger(__name__)
 
-DETAILS_TAG = "<details>"
 _FENCED_BLOCK = re.compile(
     r"^[ \t]*```[^\n]*\n(?P<content>.*?)\n[ \t]*```", re.DOTALL | re.MULTILINE
 )

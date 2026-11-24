@@ -1,4 +1,3 @@
-from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest
@@ -19,17 +18,22 @@ def comment(author: str | None, body: str = "body", url: str = URL) -> ThreadCom
     return ThreadComment(author_login=author, body=body, created_at=CREATED, url=url)
 
 
-def thread(*comments: ThreadComment, **changes: object) -> ReviewThread:
-    base = ReviewThread(
-        id="PRRT_kwDODKw3uc64kEVt",
-        is_resolved=False,
-        is_outdated=False,
+def thread(
+    *comments: ThreadComment,
+    id: str = "PRRT_kwDODKw3uc64kEVt",
+    is_resolved: bool = False,
+    is_outdated: bool = False,
+    comments_truncated: bool = False,
+) -> ReviewThread:
+    return ReviewThread(
+        id=id,
+        is_resolved=is_resolved,
+        is_outdated=is_outdated,
         path="pkg/cmd/event/shared/hint.go",
         line=35,
         comments=comments,
-        comments_truncated=False,
+        comments_truncated=comments_truncated,
     )
-    return replace(base, **changes)  # pyright: ignore[reportArgumentType]
 
 
 def test_resolved_thread_is_dropped() -> None:
