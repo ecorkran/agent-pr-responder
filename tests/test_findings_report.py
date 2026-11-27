@@ -1,6 +1,5 @@
 from datetime import UTC, datetime
 
-from review_agent.config import RepositoryConfig
 from review_agent.errors import RoundRecordError
 from review_agent.findings import select_findings
 from review_agent.findings_report import render_findings_report
@@ -20,6 +19,7 @@ from review_agent.round_record import (
     Verdict,
 )
 from review_agent.target import PullRequestRef
+from tests.support.config_text import repository_config
 
 REF = PullRequestRef("github.com", "cli", "cli", 15081)
 REVIEWER = "copilot-pull-request-reviewer"
@@ -50,7 +50,7 @@ def state(
 ) -> ReviewState:
     return ReviewState(
         ref=REF,
-        repository=RepositoryConfig(reviewers=[REVIEWER]),
+        repository=repository_config([REVIEWER]),
         operator=OPERATOR,
         pull_request=PullRequest(
             REF,

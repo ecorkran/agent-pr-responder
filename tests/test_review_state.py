@@ -12,14 +12,12 @@ from review_agent.errors import (
 from review_agent.host.github import PAGE_SIZE, GitHubHost
 from review_agent.host.port import Operator
 from review_agent.review_state import read_review_state
+from tests.support.config_text import section
 from tests.support.gh import recorded_calls
 from tests.support.replaying_runner import ReplayingCommandRunner, failing_runner
 
 URL = "https://github.com/cli/cli/pull/15081"
-CONFIG = (
-    '[repositories."github.com/cli/cli"]\n'
-    'reviewers = ["copilot-pull-request-reviewer"]\n'
-)
+CONFIG = section("github.com/cli/cli", '["copilot-pull-request-reviewer"]')
 
 
 def config_file(tmp_path: Path) -> Path:

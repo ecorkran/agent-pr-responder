@@ -21,6 +21,7 @@ from review_agent.round_record import (
     Verdict,
     render_round_record,
 )
+from tests.support.config_text import section
 from tests.support.gh import (
     comments_argv,
     pull_request_argv,
@@ -36,10 +37,7 @@ from tests.support.replaying_runner import (
 )
 
 URL = "https://github.com/cli/cli/pull/15081"
-CONFIG = (
-    '[repositories."github.com/cli/cli"]\n'
-    'reviewers = ["copilot-pull-request-reviewer"]\n'
-)
+CONFIG = section("github.com/cli/cli", '["copilot-pull-request-reviewer"]')
 
 
 def write_config(home: Path) -> Path:

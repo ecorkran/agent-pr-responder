@@ -2,17 +2,33 @@ from pathlib import Path
 
 import pytest
 
-from review_agent.config import load_config, lookup_repository
+from review_agent.config import (
+    RepositoryConfig,
+    WorkerConfig,
+    load_config,
+    lookup_repository,
+)
 from review_agent.errors import ConfigError, RepositoryNotConfiguredError
 from review_agent.target import PullRequestRef
+from tests.support.config_text import REQUIRED_KEYS, section
 
-VALID = """
+FULL_SECTION = """
 [repositories."github.com/cli/cli"]
 reviewers = ["copilot-pull-request-reviewer"]
+round_limit = 2
+setup = ["uv", "sync"]
+checks = [["uv", "run", "pytest"], ["uv", "run", "ruff", "check"]]
+own_review = ["sq", "review", "code", "--cwd", "{worktree}", "--diff", \
+"{head}..{change}", "--no-save", "--profile", "sdk", "--model", "claude-sonnet-5-5"]
+command_timeout_seconds = 1800
 
-[repositories."GitHub.com/Astral-SH/uv"]
-reviewers = ["a", "b"]
+[repositories."github.com/cli/cli".worker]
+profile = "sdk"
+model = "claude-sonnet-5-5"
+timeout_seconds = 3600
 """
+
+VALID = FULL_SECTION + "\n" + section("GitHub.com/Astral-SH/uv", '["a", "b"]')
 
 
 def write(tmp_path: Path, text: str) -> Path:
@@ -75,37 +91,37 @@ ERROR_CASES = [
     ("unknown top-level key", 'colour = "red"\n[repositories]\n', "colour"),
     (
         "unknown repository key",
-        '[repositories."github.com/a/b"]\nreviewers = ["x"]\nmodel = "m"\n',
+        section("github.com/a/b", '["x"]') + 'model = "m"\n',
         'repositories."github.com/a/b".model',
     ),
     (
         "malformed repository key",
-        '[repositories."github.com/a"]\nreviewers = ["x"]\n',
+        section("github.com/a", '["x"]'),
         'repositories."github.com/a"',
     ),
     (
         "empty key part",
-        '[repositories."github.com//b"]\nreviewers = ["x"]\n',
+        section("github.com//b", '["x"]'),
         'repositories."github.com//b"',
     ),
     (
         "missing reviewers",
-        '[repositories."github.com/a/b"]\n',
+        '[repositories."github.com/a/b"]\n' + REQUIRED_KEYS,
         'repositories."github.com/a/b".reviewers',
     ),
     (
         "empty reviewers",
-        '[repositories."github.com/a/b"]\nreviewers = []\n',
+        section("github.com/a/b", "[]"),
         'repositories."github.com/a/b".reviewers',
     ),
     (
         "empty entry",
-        '[repositories."github.com/a/b"]\nreviewers = [""]\n',
+        section("github.com/a/b", '[""]'),
         'repositories."github.com/a/b".reviewers',
     ),
     (
         "entry with whitespace",
-        '[repositories."github.com/a/b"]\nreviewers = ["a b"]\n',
+        section("github.com/a/b", '["a b"]'),
         'repositories."github.com/a/b".reviewers',
     ),
 ]
@@ -131,8 +147,7 @@ def test_invalid_file_names_path_and_key(
 def test_keys_equal_after_lowercasing_name_both(tmp_path: Path) -> None:
     path = write(
         tmp_path,
-        '[repositories."github.com/a/b"]\nreviewers = ["x"]\n'
-        '[repositories."github.com/A/B"]\nreviewers = ["y"]\n',
+        section("github.com/a/b", '["x"]') + section("github.com/A/B", '["y"]'),
     )
     with pytest.raises(ConfigError) as raised:
         load_config(path)
@@ -141,7 +156,154 @@ def test_keys_equal_after_lowercasing_name_both(tmp_path: Path) -> None:
 
 
 def test_error_names_key_as_written(tmp_path: Path) -> None:
-    path = write(tmp_path, '[repositories."GitHub.com/Cli/Cli"]\nreviewers = []\n')
+    path = write(tmp_path, section("GitHub.com/Cli/Cli", "[]"))
     with pytest.raises(ConfigError) as raised:
         load_config(path)
     assert 'repositories."GitHub.com/Cli/Cli".reviewers' in str(raised.value)
+
+
+KEY = "github.com/a/b"
+TOML_KEY = f'repositories."{KEY}"'
+BASE_LINES = {
+    "reviewers": 'reviewers = ["x"]',
+    "round_limit": "round_limit = 2",
+    "checks": 'checks = [["true"]]',
+    "command_timeout_seconds": "command_timeout_seconds = 60",
+    "setup": 'setup = ["uv", "sync"]',
+    "own_review": 'own_review = ["sq", "{worktree}", "{head}..{change}"]',
+}
+BASE_WORKER = {
+    "profile": 'profile = "sdk"',
+    "model": 'model = "m"',
+    "timeout_seconds": "timeout_seconds = 60",
+}
+
+
+def section_text(
+    lines: dict[str, str | None] | None = None,
+    worker: dict[str, str | None] | None = None,
+    with_worker: bool = True,
+) -> str:
+    merged = {**BASE_LINES, **(lines or {})}
+    worker_lines = {**BASE_WORKER, **(worker or {})}
+    text = f"[{TOML_KEY}]\n" + "".join(
+        f"{line}\n" for line in merged.values() if line is not None
+    )
+    if with_worker:
+        text += f"[{TOML_KEY}.worker]\n" + "".join(
+            f"{line}\n" for line in worker_lines.values() if line is not None
+        )
+    return text
+
+
+def load_section(tmp_path: Path, text: str) -> RepositoryConfig:
+    return load_config(write(tmp_path, text)).repositories[KEY]
+
+
+def load_error(tmp_path: Path, text: str) -> str:
+    path = write(tmp_path, text)
+    with pytest.raises(ConfigError) as raised:
+        load_config(path)
+    message = str(raised.value)
+    assert str(path) in message
+    return message
+
+
+def test_full_section_loads(tmp_path: Path) -> None:
+    section_model = load_config(write(tmp_path, FULL_SECTION)).repositories[
+        "github.com/cli/cli"
+    ]
+    assert section_model.round_limit == 2
+    assert section_model.setup == ["uv", "sync"]
+    assert section_model.checks == [
+        ["uv", "run", "pytest"],
+        ["uv", "run", "ruff", "check"],
+    ]
+    assert section_model.own_review is not None
+    assert "{head}..{change}" in section_model.own_review
+    assert section_model.command_timeout_seconds == 1800
+    assert section_model.worker == WorkerConfig(
+        profile="sdk", model="claude-sonnet-5-5", timeout_seconds=3600
+    )
+
+
+def test_section_without_setup_and_own_review(tmp_path: Path) -> None:
+    loaded = load_section(tmp_path, section_text({"setup": None, "own_review": None}))
+    assert loaded.setup is None
+    assert loaded.own_review is None
+
+
+@pytest.mark.parametrize("key", ["round_limit", "checks", "command_timeout_seconds"])
+def test_missing_required_key(tmp_path: Path, key: str) -> None:
+    message = load_error(tmp_path, section_text({key: None}))
+    assert f"{TOML_KEY}.{key}" in message
+
+
+def test_missing_worker(tmp_path: Path) -> None:
+    message = load_error(tmp_path, section_text(with_worker=False))
+    assert f"{TOML_KEY}.worker" in message
+
+
+@pytest.mark.parametrize("key", ["profile", "model", "timeout_seconds"])
+def test_missing_worker_key(tmp_path: Path, key: str) -> None:
+    message = load_error(tmp_path, section_text(worker={key: None}))
+    assert f"{TOML_KEY}.worker.{key}" in message
+
+
+INVALID_VALUES: list[tuple[str, dict[str, str | None], dict[str, str | None], str]] = [
+    ("zero round limit", {"round_limit": "round_limit = 0"}, {}, "round_limit"),
+    ("no checks", {"checks": "checks = []"}, {}, "checks"),
+    ("empty check", {"checks": "checks = [[]]"}, {}, "checks[0]"),
+    ("empty argument", {"checks": 'checks = [["uv", ""]]'}, {}, "checks[0][1]"),
+    ("check as string", {"checks": 'checks = ["uv run pytest"]'}, {}, "checks[0]"),
+    ("setup as string", {"setup": 'setup = "uv sync"'}, {}, "setup"),
+    ("empty setup", {"setup": "setup = []"}, {}, "setup"),
+    (
+        "zero command timeout",
+        {"command_timeout_seconds": "command_timeout_seconds = 0"},
+        {},
+        "command_timeout_seconds",
+    ),
+    ("zero worker timeout", {}, {"timeout_seconds": "timeout_seconds = 0"}, "worker"),
+    ("empty profile", {}, {"profile": 'profile = ""'}, "worker.profile"),
+    ("unknown worker key", {}, {"extra": 'colour = "red"'}, "worker.colour"),
+    (
+        "unknown placeholder",
+        {"own_review": 'own_review = ["sq", "{base}"]'},
+        {},
+        "{base}",
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("lines", "worker", "expected"),
+    [(lines, worker, expected) for _, lines, worker, expected in INVALID_VALUES],
+    ids=[name for name, _, _, _ in INVALID_VALUES],
+)
+def test_invalid_value(
+    tmp_path: Path,
+    lines: dict[str, str | None],
+    worker: dict[str, str | None],
+    expected: str,
+) -> None:
+    assert expected in load_error(tmp_path, section_text(lines, worker))
+
+
+def test_known_placeholders_load_and_checks_are_not_scanned(tmp_path: Path) -> None:
+    loaded = load_section(
+        tmp_path,
+        section_text(
+            {
+                "own_review": 'own_review = ["{worktree}", "{head}", "{change}"]',
+                "checks": 'checks = [["echo", "{anything}"]]',
+            }
+        ),
+    )
+    assert loaded.checks == [["echo", "{anything}"]]
+
+
+def test_slice_100_section_names_every_missing_key(tmp_path: Path) -> None:
+    message = load_error(tmp_path, f'[{TOML_KEY}]\nreviewers = ["x"]\n')
+    for key in ("round_limit", "checks", "command_timeout_seconds", "worker"):
+        assert f"{TOML_KEY}.{key}" in message
