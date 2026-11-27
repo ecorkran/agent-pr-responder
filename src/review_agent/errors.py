@@ -69,3 +69,7 @@ class OwnReviewError(ReviewAgentError):
 
 class ChecksFailedError(ReviewAgentError):
     """The repository's checks failed after the worker's second pass."""
+
+
+class NotBuiltYetError(ReviewAgentError):
+    """The command was asked for something a later slice builds."""

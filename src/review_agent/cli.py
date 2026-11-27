@@ -14,13 +14,18 @@ import typer
 
 from review_agent.config import config_path
 from review_agent.encoding import TEXT_ENCODING
-from review_agent.errors import ReviewAgentError
+from review_agent.errors import NotBuiltYetError, ReviewAgentError
 from review_agent.findings_report import render_findings_report
 from review_agent.host.github import PAGE_SIZE, GitHubHost
 from review_agent.log_formatter import OneLineFormatter
 from review_agent.process import CommandRunner, SubprocessCommandRunner
+from review_agent.respond_report import render_respond_report
 from review_agent.review_state import read_review_state
+from review_agent.round import run_dry_round
+from review_agent.target import PullRequestRef
 from review_agent.terminal_escape import escape_control_characters
+from review_agent.worker import ProcessWorker
+from review_agent.workspace import Workspace, state_dir
 
 LOGGER_NAME = "review_agent"
 STDOUT_FD = 1
@@ -86,3 +91,43 @@ def findings(
         typer.echo(render_findings_report(state), nl=False)
         if state.round_record.error is not None:
             raise state.round_record.error
+
+
+@app.command()
+def respond(
+    ctx: typer.Context,
+    url: Annotated[str, typer.Argument(help="The pull request's URL.")],
+    dry_run: Annotated[
+        bool,
+        typer.Option(
+            "--dry-run",
+            help="Judge and fix in a worktree and print what would be written.",
+        ),
+    ] = False,
+) -> None:
+    """Judge every finding, fix the real ones, and print the round."""
+    with report_errors():
+        if not dry_run:
+            raise NotBuiltYetError(
+                "only `respond --dry-run` exists yet; writing the round comes later"
+            )
+        _show_progress()
+        runner: CommandRunner = ctx.obj
+        host = GitHubHost(runner, PAGE_SIZE)
+        workspace = Workspace(runner, state_dir(os.environ), clone_url, os.environ)
+        dry = run_dry_round(url, config_path(), host, workspace, ProcessWorker())
+        typer.echo(render_respond_report(dry), nl=False)
+        if dry.prepared is not None and dry.prepared.failure is not None:
+            raise dry.prepared.failure
+
+
+def clone_url(ref: PullRequestRef) -> str:
+    """The HTTPS URL review-agent clones a pull request's repository from."""
+    return f"https://{ref.host}/{ref.owner}/{ref.repository}.git"
+
+
+def _show_progress() -> None:
+    """Let the round's INFO progress lines through to stderr (design D11)."""
+    logging.getLogger(LOGGER_NAME).setLevel(logging.INFO)
+    if _log_handler is not None:
+        _log_handler.setLevel(logging.INFO)
