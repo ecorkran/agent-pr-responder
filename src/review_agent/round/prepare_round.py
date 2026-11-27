@@ -1,0 +1,178 @@
+"""Judge, fix, review and check one round in the worktree (Data Flow step 5)."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+
+from review_agent.config import RepositoryConfig
+from review_agent.errors import (
+    ChecksFailedError,
+    OwnReviewError,
+    WorkerError,
+    WorkspaceError,
+)
+from review_agent.findings import Finding
+from review_agent.round.command_outcome import CommandOutcome
+from review_agent.round.prepared_round import PreparedRound, RoundFailure
+from review_agent.round.round_commands import (
+    own_review_ran,
+    run_checks,
+    run_own_review,
+)
+from review_agent.round.run_command import describe_result
+from review_agent.round.worker_call_reason import WorkerCallReason
+from review_agent.worker import Worker, WorkerAnswer, read_answer, validate_answer
+from review_agent.worker.failed_check import FailedCheck
+from review_agent.worker.prompt import (
+    after_failed_checks_prompt,
+    after_own_review_prompt,
+    first_prompt,
+    retry_prompt,
+)
+from review_agent.workspace import Change, Worktree
+from review_agent.workspace.clone_snapshot import compare_clone_snapshots
+
+logger = logging.getLogger(__name__)
+
+FIRST_CHECKS_RUN = 1
+SECOND_CHECKS_RUN = 2
+
+
+@dataclass
+class _Round:
+    """The round so far, filled in as the steps run."""
+
+    findings: Sequence[Finding]
+    repository: RepositoryConfig
+    worktree: Worktree
+    worker: Worker
+    answer: WorkerAnswer | None = None
+    changed: bool = False
+    change: Change | None = None
+    outcomes: list[CommandOutcome] = field(default_factory=list[CommandOutcome])
+    calls: list[WorkerCallReason] = field(default_factory=list[WorkerCallReason])
+    notes: list[str] = field(default_factory=list[str])
+
+
+def prepare_round(
+    findings: Sequence[Finding],
+    repository: RepositoryConfig,
+    worktree: Worktree,
+    worker: Worker,
+) -> PreparedRound:
+    """Run the round's steps; the first failure ends it and is carried, not raised."""
+    state = _Round(findings, repository, worktree, worker)
+    failure: RoundFailure | None = None
+    try:
+        _run_steps(state)
+    except (WorkerError, OwnReviewError, ChecksFailedError, WorkspaceError) as error:
+        # Carried: the report prints the round so far, then the command raises it.
+        logger.exception("the round failed")
+        failure = error
+    return PreparedRound(
+        answer=state.answer,
+        changed=state.changed,
+        change=state.change,
+        outcomes=tuple(state.outcomes),
+        worker_calls=tuple(state.calls),
+        notes=tuple(state.notes),
+        failure=failure,
+    )
+
+
+def _run_steps(state: _Round) -> None:
+    findings, repository, worktree = state.findings, state.repository, state.worktree
+    message = _call_worker(state, WorkerCallReason.ANSWER, first_prompt(findings))
+    reading = read_answer(message, findings, worktree.changed())
+    if not reading.valid:
+        prompt = retry_prompt(findings, message, reading.reasons)
+        message = _call_worker(state, WorkerCallReason.RETRY, prompt)
+        reading = read_answer(message, findings, worktree.changed())
+        if reading.answer is None or reading.reasons:
+            raise WorkerError(
+                "the worker's answer was not valid twice: " + "; ".join(reading.reasons)
+            )
+    state.answer = reading.answer
+    if worktree.changed() and repository.own_review is not None:
+        _own_review(state, repository.own_review)
+    _checks(state)
+    state.changed = worktree.changed()
+    reasons = validate_answer(_answer(state), findings, state.changed)
+    if reasons:
+        raise WorkerError("the answer does not fit the worktree: " + "; ".join(reasons))
+    if state.changed:
+        state.change = worktree.read_change()
+
+
+def _own_review(state: _Round, command: list[str]) -> None:
+    timeout = state.repository.command_timeout_seconds
+    outcome = run_own_review(state.worktree, command, timeout)
+    state.outcomes.append(outcome)
+    if not own_review_ran(outcome):
+        raise OwnReviewError(
+            f"own review `{outcome.text}` {describe_result(outcome)}; "
+            f"its output ends:\n{outcome.output}"
+        )
+    prompt = after_own_review_prompt(state.findings, outcome.output, _answer(state))
+    _take_new_answer(state, WorkerCallReason.AFTER_OWN_REVIEW, prompt)
+
+
+def _checks(state: _Round) -> None:
+    worktree, repository = state.worktree, state.repository
+    first = run_checks(worktree, repository, FIRST_CHECKS_RUN, state.outcomes)
+    failed = [outcome for outcome in first if outcome.failed]
+    if not failed:
+        return
+    reports = [
+        FailedCheck(outcome.command, _check_output(outcome)) for outcome in failed
+    ]
+    prompt = after_failed_checks_prompt(state.findings, reports, _answer(state))
+    _take_new_answer(state, WorkerCallReason.AFTER_FAILED_CHECKS, prompt)
+    second = run_checks(worktree, repository, SECOND_CHECKS_RUN, state.outcomes)
+    still_failed = [outcome.text for outcome in second if outcome.failed]
+    if still_failed:
+        raise ChecksFailedError(
+            "checks failed twice: " + ", ".join(f"`{text}`" for text in still_failed)
+        )
+
+
+def _check_output(outcome: CommandOutcome) -> str:
+    if outcome.problem is None:
+        return outcome.output
+    return f"{outcome.problem}\n{outcome.output}"
+
+
+def _take_new_answer(state: _Round, reason: WorkerCallReason, prompt: str) -> None:
+    """Call the worker; a valid answer replaces the current one, else it is noted."""
+    message = _call_worker(state, reason, prompt)
+    reading = read_answer(message, state.findings, state.worktree.changed())
+    if reading.answer is not None and not reading.reasons:
+        state.answer = reading.answer
+        return
+    state.notes.append(
+        f"the answer {reason.value} was not valid and was dropped: "
+        + "; ".join(reading.reasons)
+    )
+
+
+def _call_worker(state: _Round, reason: WorkerCallReason, prompt: str) -> str:
+    """One worker call; the clone is compared before the worktree is read."""
+    worktree = state.worktree
+    before = worktree.clone_snapshot()
+    state.calls.append(reason)
+    number = len(state.calls)
+    logger.info("worker: call %d (%s): started", number, reason.value)
+    message = state.worker.call(prompt, worktree, state.repository.worker)
+    changed = compare_clone_snapshots(before, worktree.clone_snapshot())
+    if changed:
+        raise WorkerError(f"the worker changed the clone: {', '.join(changed)}")
+    logger.info("worker: call %d (%s): finished", number, reason.value)
+    return message
+
+
+def _answer(state: _Round) -> WorkerAnswer:
+    if state.answer is None:
+        raise WorkerError("no answer is in use")
+    return state.answer

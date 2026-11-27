@@ -3,18 +3,25 @@
 from review_agent.round.check_round_can_start import check_round_can_start
 from review_agent.round.command_outcome import CommandOutcome
 from review_agent.round.command_step import CommandStep
+from review_agent.round.prepare_round import prepare_round
+from review_agent.round.prepared_round import PreparedRound, RoundFailure
 from review_agent.round.round_commands import (
     own_review_ran,
     run_checks,
     run_own_review,
     run_setup,
 )
+from review_agent.round.worker_call_reason import WorkerCallReason
 
 __all__ = [
     "CommandOutcome",
     "CommandStep",
+    "PreparedRound",
+    "RoundFailure",
+    "WorkerCallReason",
     "check_round_can_start",
     "own_review_ran",
+    "prepare_round",
     "run_checks",
     "run_own_review",
     "run_setup",
