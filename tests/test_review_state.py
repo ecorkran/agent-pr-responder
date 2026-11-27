@@ -7,6 +7,7 @@ from review_agent.errors import (
     ConfigError,
     RepositoryNotConfiguredError,
     ReviewAgentError,
+    RoundRefusedError,
     TargetError,
 )
 from review_agent.host.github import PAGE_SIZE, GitHubHost
@@ -62,3 +63,31 @@ def test_refused_before_any_host_call(
     host = GitHubHost(failing_runner(), PAGE_SIZE)
     with pytest.raises(error):
         read_review_state(url, make_path(tmp_path), host)
+
+
+def test_before_findings_runs_after_round_record_and_before_threads(
+    tmp_path: Path,
+) -> None:
+    runner = ReplayingCommandRunner(recorded_calls())
+    calls_at_hook: list[int] = []
+
+    def hook(*_: object) -> None:
+        calls_at_hook.append(len(runner.calls))
+
+    read_review_state(URL, config_file(tmp_path), GitHubHost(runner, PAGE_SIZE), hook)
+    # viewer, pull request and comments are read before; the threads after.
+    assert calls_at_hook == [3]
+    runner.assert_all_called()
+
+
+def test_before_findings_that_raises_stops_the_thread_read(tmp_path: Path) -> None:
+    runner = ReplayingCommandRunner(recorded_calls())
+
+    def refuse(*_: object) -> None:
+        raise RoundRefusedError("refused")
+
+    with pytest.raises(RoundRefusedError):
+        read_review_state(
+            URL, config_file(tmp_path), GitHubHost(runner, PAGE_SIZE), refuse
+        )
+    assert len(runner.calls) == 3

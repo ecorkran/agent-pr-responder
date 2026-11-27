@@ -10,6 +10,7 @@ MODULES = [
     "review_agent.host.github",
     "review_agent.findings",
     "review_agent.round_record",
+    "review_agent.round",
 ]
 
 
