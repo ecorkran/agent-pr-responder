@@ -29,7 +29,7 @@ from review_agent.host.port import (
     PullRequestComment,
     ReviewThread,
 )
-from review_agent.process import CommandResult, CommandRunner
+from review_agent.process import GH_ENV_OVERRIDES, CommandResult, CommandRunner
 from review_agent.target import PullRequestRef
 from review_agent.validation_message import describe_validation_error
 
@@ -38,11 +38,6 @@ logger = logging.getLogger(__name__)
 PAGE_SIZE = 100
 MAX_PAGES = 10
 GH_TIMEOUT_SECONDS = 60
-GH_ENV_OVERRIDES = {
-    "GH_PROMPT_DISABLED": "1",
-    "GH_NO_UPDATE_NOTIFIER": "1",
-    "NO_COLOR": "1",
-}
 
 VIEWER_READ = "viewer"
 PULL_REQUEST_READ = "pull request"

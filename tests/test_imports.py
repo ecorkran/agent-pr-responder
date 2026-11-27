@@ -11,6 +11,7 @@ MODULES = [
     "review_agent.findings",
     "review_agent.round_record",
     "review_agent.round",
+    "review_agent.workspace",
 ]
 
 
