@@ -6,24 +6,11 @@ import logging
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from review_agent.errors import (
-    CommandDirectoryError,
-    CommandOutputError,
-    CommandStartError,
-    CommandTimedOutError,
-    WorkspaceError,
-)
-from review_agent.process import CommandResult, CommandRunner
+from review_agent.errors import WorkspaceError
+from review_agent.process import RUNNER_ERRORS, CommandResult, CommandRunner
 from review_agent.workspace.build_git_args import build_git_args
 
 logger = logging.getLogger(__name__)
-
-RUNNER_ERRORS = (
-    CommandStartError,
-    CommandTimedOutError,
-    CommandOutputError,
-    CommandDirectoryError,
-)
 
 
 def run_git_result(

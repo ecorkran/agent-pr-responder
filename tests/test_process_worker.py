@@ -1,0 +1,82 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from review_agent.config import WorkerConfig
+from review_agent.errors import (
+    CommandDirectoryError,
+    CommandOutputError,
+    CommandStartError,
+    CommandTimedOutError,
+    ReviewAgentError,
+    WorkerError,
+)
+from review_agent.process import CommandResult
+from review_agent.worker.process_worker import ProcessWorker, child_argv
+from review_agent.workspace import Worktree, build_isolated_env
+from tests.support.replaying_runner import ExpectedCall, ReplayingCommandRunner
+
+CONFIG = WorkerConfig(profile="sdk", model="model-x", timeout_seconds=123)
+RESPONSE = json.dumps({"final_message": "the answer"})
+
+
+def worktree_for(
+    tmp_path: Path, call: ExpectedCall
+) -> tuple[Worktree, ReplayingCommandRunner]:
+    runner = ReplayingCommandRunner([call])
+    env = build_isolated_env({"PATH": "/bin", "GH_TOKEN": "secret"}, tmp_path / "gh")
+    return Worktree(tmp_path / "wt", "abc", tmp_path / "clone", runner, env), runner
+
+
+def test_call_passes_request_and_returns_final_message(tmp_path: Path) -> None:
+    worktree, runner = worktree_for(
+        tmp_path, ExpectedCall(child_argv(), CommandResult(0, RESPONSE, ""))
+    )
+    assert ProcessWorker().call("the prompt", worktree, CONFIG) == "the answer"
+    (call,) = runner.calls
+    assert call.timeout == 123
+    assert call.stdin_text is not None
+    assert json.loads(call.stdin_text) == {
+        "profile": "sdk",
+        "model": "model-x",
+        "prompt": "the prompt",
+    }
+    assert call.cwd == tmp_path / "wt"
+    assert call.env == build_isolated_env({"PATH": "/bin"}, tmp_path / "gh")
+
+
+@pytest.mark.parametrize(
+    ("result", "message"),
+    [
+        (CommandResult(1, "", "Traceback\nboom at the end"), "exited 1"),
+        (CommandResult(0, '{"other": 1}', "stderr end"), "not valid"),
+        (CommandResult(0, "", "stderr end"), "not valid"),
+    ],
+    ids=["non-zero exit", "bad response", "empty stdout"],
+)
+def test_failures_carry_the_end_of_stderr(
+    tmp_path: Path, result: CommandResult, message: str
+) -> None:
+    worktree, _ = worktree_for(tmp_path, ExpectedCall(child_argv(), result))
+    with pytest.raises(WorkerError, match=message) as raised:
+        ProcessWorker().call("p", worktree, CONFIG)
+    assert result.stderr.splitlines()[-1] in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        CommandStartError("cannot start"),
+        CommandTimedOutError("timed out"),
+        CommandOutputError("not UTF-8"),
+        CommandDirectoryError("not a directory"),
+    ],
+)
+def test_runner_errors_become_worker_errors(
+    tmp_path: Path, error: ReviewAgentError
+) -> None:
+    worktree, _ = worktree_for(tmp_path, ExpectedCall(child_argv(), error=error))  # type: ignore[arg-type]
+    with pytest.raises(WorkerError) as raised:
+        ProcessWorker().call("p", worktree, CONFIG)
+    assert raised.value.__cause__ is error
