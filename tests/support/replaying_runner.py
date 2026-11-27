@@ -6,7 +6,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from review_agent.errors import CommandStartError, CommandTimedOutError
+from review_agent.errors import (
+    CommandDirectoryError,
+    CommandOutputError,
+    CommandStartError,
+    CommandTimedOutError,
+)
 from review_agent.process import CommandResult
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "github"
@@ -23,7 +28,13 @@ class ExpectedCall:
 
     argv: Sequence[str]
     result: CommandResult | None = None
-    error: CommandStartError | CommandTimedOutError | None = None
+    error: (
+        CommandStartError
+        | CommandTimedOutError
+        | CommandOutputError
+        | CommandDirectoryError
+        | None
+    ) = None
 
 
 @dataclass(frozen=True)
@@ -33,6 +44,8 @@ class RecordedCall:
     argv: list[str]
     timeout: float
     env: dict[str, str] | None
+    cwd: Path | None = None
+    stdin_text: str | None = None
 
 
 @dataclass
@@ -48,10 +61,14 @@ class ReplayingCommandRunner:
         *,
         timeout: float,
         env: Mapping[str, str] | None = None,
+        cwd: Path | None = None,
+        stdin_text: str | None = None,
     ) -> CommandResult:
         actual = list(argv)
         self.calls.append(
-            RecordedCall(actual, timeout, None if env is None else dict(env))
+            RecordedCall(
+                actual, timeout, None if env is None else dict(env), cwd, stdin_text
+            )
         )
         index = len(self.calls) - 1
         if index >= len(self.expected):

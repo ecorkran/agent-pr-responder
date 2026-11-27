@@ -1,6 +1,12 @@
+from pathlib import Path
+
 import pytest
 
-from review_agent.errors import CommandStartError
+from review_agent.errors import (
+    CommandDirectoryError,
+    CommandOutputError,
+    CommandStartError,
+)
 from review_agent.process import CommandResult
 from tests.support.replaying_runner import (
     ExpectedCall,
@@ -41,3 +47,29 @@ def test_assert_all_called_fails_when_calls_missing() -> None:
     runner = ReplayingCommandRunner([ExpectedCall(["a"], OK)])
     with pytest.raises(AssertionError, match="not made"):
         runner.assert_all_called()
+
+
+def test_cwd_and_stdin_text_are_recorded(tmp_path: Path) -> None:
+    runner = ReplayingCommandRunner([ExpectedCall(["a"], OK)])
+    runner.run(["a"], timeout=1, cwd=tmp_path, stdin_text="input é")
+    assert runner.calls[0].cwd == tmp_path
+    assert runner.calls[0].stdin_text == "input é"
+
+
+def test_cwd_and_stdin_text_default_to_none() -> None:
+    runner = ReplayingCommandRunner([ExpectedCall(["a"], OK)])
+    runner.run(["a"], timeout=1)
+    assert runner.calls[0].cwd is None
+    assert runner.calls[0].stdin_text is None
+
+
+@pytest.mark.parametrize(
+    "error",
+    [CommandOutputError("not UTF-8"), CommandDirectoryError("not a directory")],
+)
+def test_output_and_directory_errors_are_raised(
+    error: CommandOutputError | CommandDirectoryError,
+) -> None:
+    runner = ReplayingCommandRunner([ExpectedCall(["a"], error=error)])
+    with pytest.raises(type(error)):
+        runner.run(["a"], timeout=1)
