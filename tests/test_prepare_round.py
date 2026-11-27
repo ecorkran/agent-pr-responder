@@ -118,6 +118,8 @@ def test_failing_checks_twice(worktree: Worktree) -> None:
     assert "import sys" in str(prepared.failure)
     assert "`true`" not in str(prepared.failure)
     assert check_attempts(prepared) == [1, 1, 2, 2]
+    # The change is still read for the report: the clone is unchanged.
+    assert prepared.change is not None and "+bad" in prepared.change.diff
 
 
 def test_dropped_answer_after_own_review_keeps_the_earlier(worktree: Worktree) -> None:
@@ -210,4 +212,6 @@ def test_clean_filter_written_by_the_worker_never_runs(
     prepared, _ = prepare(worktree, [Step(FIXED, plant_filter)])
     assert isinstance(prepared.failure, WorkerError)
     assert "config" in str(prepared.failure)
+    # The changed clone is never staged, so the change is not read.
+    assert prepared.change is None
     assert not marker.exists()

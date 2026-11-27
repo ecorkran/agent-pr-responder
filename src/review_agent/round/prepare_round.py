@@ -32,7 +32,10 @@ from review_agent.worker.prompt import (
     retry_prompt,
 )
 from review_agent.workspace import Change, Worktree
-from review_agent.workspace.clone_snapshot import compare_clone_snapshots
+from review_agent.workspace.clone_snapshot import (
+    CloneSnapshot,
+    compare_clone_snapshots,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -65,12 +68,15 @@ def prepare_round(
     """Run the round's steps; the first failure ends it and is carried, not raised."""
     state = _Round(findings, repository, worktree, worker)
     failure: RoundFailure | None = None
+    baseline: CloneSnapshot | None = None
     try:
+        baseline = worktree.clone_snapshot()
         _run_steps(state)
     except (WorkerError, OwnReviewError, ChecksFailedError, WorkspaceError) as error:
         # Carried: the report prints the round so far, then the command raises it.
         logger.exception("the round failed")
         failure = error
+        _read_change_after_failure(state, baseline)
     return PreparedRound(
         answer=state.answer,
         changed=state.changed,
@@ -104,6 +110,26 @@ def _run_steps(state: _Round) -> None:
         raise WorkerError("the answer does not fit the worktree: " + "; ".join(reasons))
     if state.changed:
         state.change = worktree.read_change()
+
+
+def _read_change_after_failure(state: _Round, baseline: CloneSnapshot | None) -> None:
+    """Read the change for the report, only when the clone is as the round found it.
+
+    Staging runs git's filters, so a clone whose configuration changed is not
+    read at all.
+    """
+    if baseline is None:
+        return
+    worktree = state.worktree
+    try:
+        if compare_clone_snapshots(baseline, worktree.clone_snapshot()):
+            return
+        state.changed = worktree.changed()
+        if state.changed:
+            state.change = worktree.read_change()
+    except WorkspaceError:
+        # The round has already failed; the report says the change was not read.
+        logger.exception("cannot read the change after the failure")
 
 
 def _own_review(state: _Round, command: list[str]) -> None:
