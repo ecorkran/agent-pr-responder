@@ -144,8 +144,10 @@ def _collect_after_exit(
 
 def _kill_group(child: subprocess.Popen[bytes]) -> None:
     """Kill the child's process group."""
-    # A group whose processes have all ended is expected here.
-    with contextlib.suppress(ProcessLookupError):
+    # A group whose processes have all ended is expected here: Linux reports
+    # it as ESRCH, and macOS as EPERM while the ended members are zombies.
+    # Our own group's members cannot otherwise refuse SIGKILL from us.
+    with contextlib.suppress(ProcessLookupError, PermissionError):
         os.killpg(child.pid, signal.SIGKILL)
 
 

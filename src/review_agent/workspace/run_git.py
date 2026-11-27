@@ -1,0 +1,70 @@
+"""Run one git call for the workspace; every failure is a WorkspaceError."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+
+from review_agent.errors import (
+    CommandDirectoryError,
+    CommandOutputError,
+    CommandStartError,
+    CommandTimedOutError,
+    WorkspaceError,
+)
+from review_agent.process import CommandResult, CommandRunner
+from review_agent.workspace.build_git_args import build_git_args
+
+logger = logging.getLogger(__name__)
+
+RUNNER_ERRORS = (
+    CommandStartError,
+    CommandTimedOutError,
+    CommandOutputError,
+    CommandDirectoryError,
+)
+
+
+def run_git_result(
+    runner: CommandRunner,
+    arguments: Sequence[str],
+    *,
+    cwd: Path,
+    env: Mapping[str, str],
+    timeout: float,
+) -> CommandResult:
+    """Run git and return its result whatever the exit code.
+
+    Raises:
+        WorkspaceError: the runner failed (not started, timed out, output not
+            UTF-8, working directory gone).
+    """
+    argv = build_git_args(arguments)
+    try:
+        return runner.run(argv, timeout=timeout, env=env, cwd=cwd)
+    except RUNNER_ERRORS as error:
+        logger.exception("git %s failed in %s", " ".join(arguments), cwd)
+        raise WorkspaceError(f"git {' '.join(arguments)} in {cwd}: {error}") from error
+
+
+def run_git(
+    runner: CommandRunner,
+    arguments: Sequence[str],
+    *,
+    cwd: Path,
+    env: Mapping[str, str],
+    timeout: float,
+) -> str:
+    """Run git and return its stdout.
+
+    Raises:
+        WorkspaceError: the runner failed or git exited non-zero (with its stderr).
+    """
+    result = run_git_result(runner, arguments, cwd=cwd, env=env, timeout=timeout)
+    if result.returncode != 0:
+        raise WorkspaceError(
+            f"git {' '.join(arguments)} in {cwd} exited {result.returncode}: "
+            f"{result.stderr.strip()}"
+        )
+    return result.stdout
