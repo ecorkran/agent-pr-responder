@@ -1,0 +1,14 @@
+The finding was correct: `average` divided by `len(values) + 1`. I changed it to divide by `len(values)` in `calc.py:2`. I checked that `[2, 4, 6]` gives 4.0 and `[5]` gives 5.0. Nothing is committed.
+
+One behaviour change: `average([])` used to return 0 and now raises `ZeroDivisionError`. The repo has no other tracked files, so there are no callers or tests here that show which behaviour is wanted for an empty list.
+
+```json
+{
+  "findings": {
+    "PRRT_scratch_1": {
+      "verdict": "fixed",
+      "reply": "Correct: `average` divided by `len(values) + 1`. It now divides by `len(values)`; checked that `[2, 4, 6]` gives 4.0 and `[5]` gives 5.0. Note that `average([])` previously returned 0 and now raises `ZeroDivisionError`. If an empty input should return a value instead, that needs an explicit guard."
+    }
+  }
+}
+```
