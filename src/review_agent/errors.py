@@ -41,3 +41,31 @@ class CommandTimedOutError(ReviewAgentError):
 
 class CommandOutputError(ReviewAgentError):
     """A command's output is not UTF-8."""
+
+
+class CommandDirectoryError(ReviewAgentError):
+    """A command's working directory is not a directory."""
+
+
+class RoundRefusedError(ReviewAgentError):
+    """The pull request may not have a round started on it."""
+
+
+class WorkspaceError(ReviewAgentError):
+    """The clone, the worktree or the state directory failed."""
+
+
+class SetupFailedError(ReviewAgentError):
+    """The repository's setup command failed."""
+
+
+class WorkerError(ReviewAgentError):
+    """The worker model failed or gave no valid answer."""
+
+
+class OwnReviewError(ReviewAgentError):
+    """The own review did not run."""
+
+
+class ChecksFailedError(ReviewAgentError):
+    """The repository's checks failed after the worker's second pass."""
