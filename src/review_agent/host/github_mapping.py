@@ -34,6 +34,12 @@ def to_pull_request(ref: PullRequestRef, node: PullRequestNode) -> PullRequest:
         author_login=_login(node.author),
         head_ref=node.headRefName,
         head_sha=node.headRefOid,
+        is_cross_repository=node.isCrossRepository,
+        viewer_permission=(
+            None
+            if node.headRepository is None
+            else node.headRepository.viewerPermission
+        ),
     )
 
 

@@ -5,11 +5,14 @@ from __future__ import annotations
 from pydantic import BaseModel
 
 from review_agent.host.github_responses.author import Author
+from review_agent.host.github_responses.head_repository_node import (
+    HeadRepositoryNode,
+)
 from review_agent.host.port import PullRequestState
 
 
 class PullRequestNode(BaseModel):
-    """`{ url title state author headRefName headRefOid }`."""
+    """The pull-request node's fields, as `PULL_REQUEST_QUERY` names them."""
 
     url: str
     title: str
@@ -17,3 +20,5 @@ class PullRequestNode(BaseModel):
     author: Author | None
     headRefName: str
     headRefOid: str
+    isCrossRepository: bool
+    headRepository: HeadRepositoryNode | None

@@ -9,6 +9,7 @@ from review_agent.host.github_responses import (
     ThreadsResponse,
     ViewerResponse,
 )
+from review_agent.host.port import RepositoryPermission
 from tests.support.replaying_runner import load_fixture
 
 
@@ -58,5 +59,26 @@ def test_not_found() -> None:
 def test_unknown_state_fails() -> None:
     data = json.loads(load_fixture("pull-request.json"))
     data["data"]["repository"]["pullRequest"]["state"] = "UNKNOWN"
+    with pytest.raises(ValidationError):
+        PullRequestResponse.model_validate(data)
+
+
+def test_recorded_pull_request_fork_and_permission_fields() -> None:
+    response = PullRequestResponse.model_validate_json(
+        load_fixture("pull-request.json")
+    )
+    assert response.data is not None and response.data.repository is not None
+    node = response.data.repository.pullRequest
+    assert node is not None
+    assert node.isCrossRepository is False
+    assert node.headRepository is not None
+    assert node.headRepository.viewerPermission == RepositoryPermission.READ
+
+
+def test_unknown_permission_fails() -> None:
+    data = json.loads(load_fixture("pull-request.json"))
+    data["data"]["repository"]["pullRequest"]["headRepository"] = {
+        "viewerPermission": "OWNER"
+    }
     with pytest.raises(ValidationError):
         PullRequestResponse.model_validate(data)

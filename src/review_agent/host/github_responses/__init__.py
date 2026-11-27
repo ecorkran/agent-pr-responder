@@ -8,6 +8,9 @@ from review_agent.host.github_responses.comments_pull_request import (
 from review_agent.host.github_responses.connection import Connection
 from review_agent.host.github_responses.graphql_error import GraphQLError
 from review_agent.host.github_responses.graphql_response import GraphQLResponse
+from review_agent.host.github_responses.head_repository_node import (
+    HeadRepositoryNode,
+)
 from review_agent.host.github_responses.page_info import PageInfo
 from review_agent.host.github_responses.pull_request_node import PullRequestNode
 from review_agent.host.github_responses.repository import Repository
@@ -33,6 +36,7 @@ __all__ = [
     "Connection",
     "GraphQLError",
     "GraphQLResponse",
+    "HeadRepositoryNode",
     "PageInfo",
     "PullRequestNode",
     "PullRequestResponse",

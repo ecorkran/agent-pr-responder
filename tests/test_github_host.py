@@ -4,7 +4,12 @@ import pytest
 
 from review_agent.errors import HostError
 from review_agent.host.github import PAGE_SIZE, GitHubHost
-from review_agent.host.port import Operator, PullRequestState
+from review_agent.host.port import (
+    Operator,
+    PullRequest,
+    PullRequestState,
+    RepositoryPermission,
+)
 from tests.support.gh import (
     REF,
     comments_argv,
@@ -135,3 +140,40 @@ def test_pull_request_null_without_errors() -> None:
     host = host_for(ExpectedCall(pull_request_argv(), result(stdout)))
     with pytest.raises(HostError, match="pull request: no pull request cli/cli#15081"):
         host.read_pull_request(REF)
+
+
+def test_read_pull_request_fork_and_permission_from_recording() -> None:
+    host = host_for(
+        ExpectedCall(pull_request_argv(), result(load_fixture("pull-request.json")))
+    )
+    pull_request = host.read_pull_request(REF)
+    assert pull_request.is_cross_repository is False
+    assert pull_request.viewer_permission == RepositoryPermission.READ
+
+
+def pull_request_with(**fields: object) -> PullRequest:
+    data = json.loads(load_fixture("pull-request.json"))
+    data["data"]["repository"]["pullRequest"].update(fields)
+    host = host_for(ExpectedCall(pull_request_argv(), result(json.dumps(data))))
+    return host.read_pull_request(REF)
+
+
+def test_null_head_repository_gives_no_permission() -> None:
+    assert pull_request_with(headRepository=None).viewer_permission is None
+
+
+def test_null_viewer_permission_gives_no_permission() -> None:
+    pull_request = pull_request_with(headRepository={"viewerPermission": None})
+    assert pull_request.viewer_permission is None
+
+
+@pytest.mark.parametrize("permission", list(RepositoryPermission))
+def test_each_permission_maps(permission: RepositoryPermission) -> None:
+    pull_request = pull_request_with(
+        headRepository={"viewerPermission": permission.value}
+    )
+    assert pull_request.viewer_permission is permission
+
+
+def test_cross_repository_true_maps() -> None:
+    assert pull_request_with(isCrossRepository=True).is_cross_repository is True

@@ -6,6 +6,7 @@ from review_agent.host.port.operator import Operator
 from review_agent.host.port.pull_request import PullRequest
 from review_agent.host.port.pull_request_comment import PullRequestComment
 from review_agent.host.port.pull_request_state import PullRequestState
+from review_agent.host.port.repository_permission import RepositoryPermission
 from review_agent.host.port.review_thread import ReviewThread
 from review_agent.host.port.thread_comment import ThreadComment
 
@@ -16,6 +17,7 @@ __all__ = [
     "PullRequest",
     "PullRequestComment",
     "PullRequestState",
+    "RepositoryPermission",
     "ReviewThread",
     "ThreadComment",
 ]

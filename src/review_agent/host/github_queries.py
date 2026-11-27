@@ -9,6 +9,7 @@ query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
       url title state author { login } headRefName headRefOid
+      isCrossRepository headRepository { viewerPermission }
     }
   }
 }"""

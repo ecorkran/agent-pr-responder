@@ -7,6 +7,7 @@ from review_agent.host.port import (
     Operator,
     PullRequest,
     PullRequestState,
+    RepositoryPermission,
     ReviewThread,
     ThreadComment,
 )
@@ -60,6 +61,8 @@ def state(
             author,
             "branch",
             "abc123",
+            False,
+            RepositoryPermission.WRITE,
         ),
         round_record=lookup,
         selection=select_findings(threads, [REVIEWER], OPERATOR),
