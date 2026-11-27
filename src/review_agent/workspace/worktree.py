@@ -1,0 +1,102 @@
+"""The worktree a round works in, and the git calls made on it."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+
+from review_agent.process import CommandResult, CommandRunner
+from review_agent.workspace.change import Change
+from review_agent.workspace.clone_snapshot import (
+    CloneSnapshot,
+    capture_clone_snapshot,
+)
+from review_agent.workspace.constants import (
+    COMMIT_IDENTITY_EMAIL,
+    COMMIT_IDENTITY_NAME,
+    GIT_LOCAL_TIMEOUT_SECONDS,
+)
+from review_agent.workspace.run_git import run_git
+
+SNAPSHOT_COMMIT_MESSAGE = "review-agent snapshot for the own review"
+
+
+class Worktree:
+    """A detached worktree at `head_sha`; everything runs isolated, in `path`.
+
+    The git methods raise `WorkspaceError` only.
+    """
+
+    def __init__(
+        self,
+        path: Path,
+        head_sha: str,
+        clone_path: Path,
+        runner: CommandRunner,
+        env: Mapping[str, str],
+    ) -> None:
+        """Hold the worktree's paths, the runner and the isolated environment."""
+        self.path = path
+        self.head_sha = head_sha
+        self.clone_path = clone_path
+        self.env = dict(env)
+        self._runner = runner
+
+    def run(
+        self, argv: Sequence[str], *, timeout: float, stdin_text: str | None = None
+    ) -> CommandResult:
+        """Run a command in the worktree with the isolated environment.
+
+        Raises:
+            The runner's errors.
+        """
+        return self._runner.run(
+            argv, timeout=timeout, env=self.env, cwd=self.path, stdin_text=stdin_text
+        )
+
+    def tree_id(self) -> str:
+        """Stage everything and return the tree it makes."""
+        self._git(["add", "--all"])
+        return self._git(["write-tree"]).strip()
+
+    def changed(self) -> bool:
+        """Whether the worktree's tree differs from the head's."""
+        head_tree = self._git(["rev-parse", f"{self.head_sha}^{{tree}}"]).strip()
+        return self.tree_id() != head_tree
+
+    def read_change(self) -> Change:
+        """The staged change against the head; call after `tree_id()`."""
+        stat = self._git(["diff", "--cached", "--stat", self.head_sha])
+        diff = self._git(["diff", "--cached", self.head_sha])
+        return Change(stat=stat, diff=diff)
+
+    def snapshot_commit(self) -> str:
+        """Commit the worktree's tree on the head, creating no ref; return its id."""
+        tree = self.tree_id()
+        identity = {
+            "GIT_AUTHOR_NAME": COMMIT_IDENTITY_NAME,
+            "GIT_AUTHOR_EMAIL": COMMIT_IDENTITY_EMAIL,
+            "GIT_COMMITTER_NAME": COMMIT_IDENTITY_NAME,
+            "GIT_COMMITTER_EMAIL": COMMIT_IDENTITY_EMAIL,
+        }
+        arguments = ["commit-tree", tree, "-p", self.head_sha]
+        arguments += ["-m", SNAPSHOT_COMMIT_MESSAGE]
+        return self._git(arguments, extra_env=identity).strip()
+
+    def clone_snapshot(self) -> CloneSnapshot:
+        """Capture the clone's snapshot (design D8)."""
+        return capture_clone_snapshot(
+            self._runner, self.clone_path, self.path, self.env
+        )
+
+    def _git(
+        self, arguments: list[str], extra_env: Mapping[str, str] | None = None
+    ) -> str:
+        env = self.env if extra_env is None else {**self.env, **extra_env}
+        return run_git(
+            self._runner,
+            arguments,
+            cwd=self.path,
+            env=env,
+            timeout=GIT_LOCAL_TIMEOUT_SECONDS,
+        )

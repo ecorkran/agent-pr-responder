@@ -1,0 +1,103 @@
+import json
+import shutil
+import sys
+from pathlib import Path
+
+import pytest
+
+from review_agent.errors import WorkspaceError
+from review_agent.process import SubprocessCommandRunner
+from review_agent.workspace import Worktree, build_isolated_env
+from tests.support.git_repos import CloneAndWorktree, git, make_clone_and_worktree
+
+RUNNER = SubprocessCommandRunner()
+
+
+@pytest.fixture
+def repos(tmp_path: Path) -> CloneAndWorktree:
+    return make_clone_and_worktree(tmp_path)
+
+
+@pytest.fixture
+def worktree(repos: CloneAndWorktree, tmp_path: Path) -> Worktree:
+    gh_dir = tmp_path / "isolation-gh"
+    gh_dir.mkdir()
+    env = build_isolated_env({"PATH": "/usr/bin:/bin"}, gh_dir)
+    return Worktree(repos.worktree, repos.head, repos.clone, RUNNER, env)
+
+
+def test_run_uses_worktree_environment_and_stdin(worktree: Worktree) -> None:
+    code = (
+        "import json, os, sys; print(os.getcwd()); "
+        "print(json.dumps(sorted(os.environ))); "
+        "print(sys.stdin.read())"
+    )
+    result = worktree.run([sys.executable, "-c", code], timeout=10, stdin_text="in é")
+    cwd, names, stdin = result.stdout.splitlines()
+    assert Path(cwd).resolve() == worktree.path.resolve()
+    # The interpreter may add its own names on macOS; every given name is present.
+    assert set(worktree.env) <= set(json.loads(names))
+    assert "GH_TOKEN" not in names
+    assert stdin == "in é"
+
+
+def test_clean_tree_has_not_changed(worktree: Worktree) -> None:
+    assert worktree.changed() is False
+
+
+def test_modified_file_is_a_change(worktree: Worktree) -> None:
+    (worktree.path / "file.txt").write_text("two\n")
+    assert worktree.changed() is True
+
+
+def test_untracked_file_is_a_change(worktree: Worktree) -> None:
+    (worktree.path / "new.txt").write_text("new\n")
+    assert worktree.changed() is True
+
+
+def test_ignored_file_is_not_a_change(worktree: Worktree) -> None:
+    (worktree.path / ".gitignore").write_text("ignored.txt\n")
+    git(worktree.path, "add", ".gitignore", env=worktree.env)
+    baseline = worktree.tree_id()
+    (worktree.path / "ignored.txt").write_text("x\n")
+    assert worktree.tree_id() == baseline
+
+
+def test_read_change_shows_modified_and_untracked(worktree: Worktree) -> None:
+    (worktree.path / "file.txt").write_text("two\n")
+    (worktree.path / "new.txt").write_text("new\n")
+    worktree.tree_id()
+    change = worktree.read_change()
+    assert "file.txt" in change.stat and "new.txt" in change.stat
+    assert "+two" in change.diff and "+new" in change.diff
+
+
+def test_change_not_utf8_is_a_workspace_error(worktree: Worktree) -> None:
+    (worktree.path / "file.txt").write_bytes(b"caf\xe9\n")
+    worktree.tree_id()
+    with pytest.raises(WorkspaceError, match="UTF-8"):
+        worktree.read_change()
+
+
+def test_snapshot_commit(worktree: Worktree, repos: CloneAndWorktree) -> None:
+    refs_before = git(repos.clone, "for-each-ref", env=repos.env)
+    (worktree.path / "file.txt").write_text("two\n")
+    commit = worktree.snapshot_commit()
+    assert git(worktree.path, "rev-parse", "HEAD", env=repos.env).strip() == repos.head
+    assert git(repos.clone, "for-each-ref", env=repos.env) == refs_before
+    parent = git(worktree.path, "rev-parse", f"{commit}^", env=repos.env).strip()
+    assert parent == repos.head
+    shown = git(worktree.path, "show", f"{commit}:file.txt", env=repos.env)
+    assert shown == "two\n"
+
+
+def test_failing_git_call_carries_stderr(worktree: Worktree) -> None:
+    shutil.rmtree(worktree.clone_path / "objects")
+    with pytest.raises(WorkspaceError, match="exited"):
+        worktree.changed()
+
+
+def test_deleted_worktree_is_a_workspace_error(worktree: Worktree) -> None:
+    shutil.rmtree(worktree.path)
+    with pytest.raises(WorkspaceError, match="not a directory"):
+        worktree.tree_id()

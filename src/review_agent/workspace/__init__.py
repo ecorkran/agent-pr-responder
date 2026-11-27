@@ -2,6 +2,16 @@
 
 from review_agent.workspace.build_git_args import build_git_args
 from review_agent.workspace.build_isolated_env import build_isolated_env
+from review_agent.workspace.change import Change
+from review_agent.workspace.clone_snapshot import CloneSnapshot
 from review_agent.workspace.state_dir import state_dir
+from review_agent.workspace.worktree import Worktree
 
-__all__ = ["build_git_args", "build_isolated_env", "state_dir"]
+__all__ = [
+    "Change",
+    "CloneSnapshot",
+    "Worktree",
+    "build_git_args",
+    "build_isolated_env",
+    "state_dir",
+]
