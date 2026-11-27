@@ -64,6 +64,11 @@ class Worktree:
         head_tree = self._git(["rev-parse", f"{self.head_sha}^{{tree}}"]).strip()
         return self.tree_id() != head_tree
 
+    def changed_paths(self, old_tree: str, new_tree: str) -> list[str]:
+        """The paths that differ between two trees."""
+        output = self._git(["diff", "--name-only", old_tree, new_tree])
+        return output.splitlines()
+
     def read_change(self) -> Change:
         """The staged change against the head; call after `tree_id()`."""
         stat = self._git(["diff", "--cached", "--stat", self.head_sha])

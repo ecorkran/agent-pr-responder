@@ -1,0 +1,35 @@
+"""A real worktree and a repository section, for round tests."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from review_agent.config import RepositoryConfig
+from review_agent.process import CommandRunner, SubprocessCommandRunner
+from review_agent.workspace import Worktree, build_isolated_env
+from tests.support.config_text import repository_config
+from tests.support.git_repos import CloneAndWorktree, make_clone_and_worktree
+
+
+def real_worktree(
+    tmp_path: Path, runner: CommandRunner | None = None
+) -> tuple[Worktree, CloneAndWorktree]:
+    """A Worktree over a real bare clone, with the isolated environment."""
+    repos = make_clone_and_worktree(tmp_path)
+    gh_dir = tmp_path / "isolation-gh"
+    gh_dir.mkdir()
+    env = build_isolated_env(os.environ, gh_dir)
+    worktree = Worktree(
+        repos.worktree,
+        repos.head,
+        repos.clone,
+        SubprocessCommandRunner() if runner is None else runner,
+        env,
+    )
+    return worktree, repos
+
+
+def repository(**keys: object) -> RepositoryConfig:
+    """The test section with some keys replaced."""
+    return repository_config(["reviewer"]).model_copy(update=keys)
