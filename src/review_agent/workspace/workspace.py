@@ -1,0 +1,126 @@
+"""The workspace: the lock, the bare clone and one worktree per run (D3, D8)."""
+
+from __future__ import annotations
+
+import contextlib
+import logging
+from collections.abc import Callable, Generator, Mapping
+from pathlib import Path
+
+from review_agent.host.port import PullRequest
+from review_agent.process import CommandRunner
+from review_agent.target import PullRequestRef
+from review_agent.workspace.build_isolated_env import build_isolated_env
+from review_agent.workspace.clone_snapshot import CloneSnapshot
+from review_agent.workspace.constants import GIT_LOCAL_TIMEOUT_SECONDS
+from review_agent.workspace.end_run import end_run
+from review_agent.workspace.file_operations import (
+    exists,
+    make_directory,
+    remove_file,
+    remove_tree,
+    write_file,
+)
+from review_agent.workspace.git_version import check_git_version
+from review_agent.workspace.refresh_clone import refresh_clone
+from review_agent.workspace.run_git import run_git, run_git_result
+from review_agent.workspace.run_lock import run_lock
+from review_agent.workspace.workspace_paths import WorkspacePaths
+from review_agent.workspace.worktree import Worktree
+
+logger = logging.getLogger(__name__)
+
+
+class Workspace:
+    """The one holder of the runner and of the parent's environment."""
+
+    def __init__(
+        self,
+        runner: CommandRunner,
+        state_dir: Path,
+        clone_url_for: Callable[[PullRequestRef], str],
+        parent_env: Mapping[str, str],
+    ) -> None:
+        """Hold what every run needs; nothing is touched until a run opens."""
+        self._runner = runner
+        self._state_dir = state_dir
+        self._clone_url_for = clone_url_for
+        self._parent_env = dict(parent_env)
+
+    @contextlib.contextmanager
+    def open_worktree(self, pull_request: PullRequest) -> Generator[Worktree]:
+        """Lock, refresh the clone, add the worktree; remove it however it ends.
+
+        Raises:
+            WorkspaceError: any step failed, or a run is in progress.
+        """
+        paths = WorkspacePaths(self._state_dir, pull_request.ref)
+        make_directory(self._state_dir)
+        with run_lock(paths.lock):
+            remove_tree(paths.gh_config_dir)
+            make_directory(paths.gh_config_dir)
+            env = build_isolated_env(self._parent_env, paths.gh_config_dir)
+            check_git_version(self._runner, self._state_dir, env)
+            self._start_marker(paths, env)
+            snapshot: CloneSnapshot | None = None
+            try:
+                worktree = self._prepare(paths, env, pull_request)
+                snapshot = worktree.clone_snapshot()
+                yield worktree
+            except BaseException:
+                # The block's error is the one raised; end failures are logged.
+                end_run(self._runner, paths, env, snapshot)
+                raise
+            failures = end_run(self._runner, paths, env, snapshot)
+            if failures:
+                raise failures[0]
+
+    def _start_marker(self, paths: WorkspacePaths, env: Mapping[str, str]) -> None:
+        """A marker left by a killed run remakes the clone; then mark this run."""
+        if exists(paths.marker):
+            logger.error("%s was left by a run that did not end", paths.marker)
+            remove_tree(paths.clone)
+            remove_file(paths.marker)
+        make_directory(paths.clones_dir)
+        write_file(paths.marker, "")
+
+    def _prepare(
+        self,
+        paths: WorkspacePaths,
+        env: Mapping[str, str],
+        pull_request: PullRequest,
+    ) -> Worktree:
+        """Refresh the clone and add a detached worktree at the head."""
+        refresh_clone(
+            self._runner,
+            paths,
+            self._clone_url_for(pull_request.ref),
+            self._parent_env,
+            env,
+            pull_request.head_sha,
+        )
+        self._git(paths.clone, env, ["worktree", "prune"])
+        if exists(paths.worktree):
+            # A leftover may not be registered, so the exit code is not read.
+            run_git_result(
+                self._runner,
+                ["worktree", "remove", "--force", str(paths.worktree)],
+                cwd=paths.clone,
+                env=env,
+                timeout=GIT_LOCAL_TIMEOUT_SECONDS,
+            )
+            remove_tree(paths.worktree)
+        make_directory(paths.worktree.parent)
+        self._git(
+            paths.clone,
+            env,
+            ["worktree", "add", "--detach", str(paths.worktree), pull_request.head_sha],
+        )
+        return Worktree(
+            paths.worktree, pull_request.head_sha, paths.clone, self._runner, env
+        )
+
+    def _git(self, cwd: Path, env: Mapping[str, str], arguments: list[str]) -> str:
+        return run_git(
+            self._runner, arguments, cwd=cwd, env=env, timeout=GIT_LOCAL_TIMEOUT_SECONDS
+        )

@@ -1,0 +1,128 @@
+import fcntl
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from review_agent.errors import WorkspaceError
+from review_agent.process import CommandResult, SubprocessCommandRunner
+from review_agent.workspace import Workspace, build_git_args
+from tests.support.replaying_runner import ExpectedCall, ReplayingCommandRunner
+from tests.support.workspace_setup import local_workspace, pull_request
+
+HOLD_LOCK = (
+    "import fcntl, sys, time\n"
+    "handle = open(sys.argv[1], 'a')\n"
+    "fcntl.flock(handle.fileno(), fcntl.LOCK_EX)\n"
+    "print('held', flush=True)\n"
+    "time.sleep(60)\n"
+)
+
+
+def lock_is_free(path: Path) -> bool:
+    with path.open("a") as handle:
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            # Another holder has it: the answer is "not free".
+            return False
+        return True
+
+
+def test_first_run_creates_state_directory_with_parents(tmp_path: Path) -> None:
+    local = local_workspace(tmp_path)
+    state = tmp_path / "deep" / "er" / "state"
+    workspace = Workspace(
+        SubprocessCommandRunner(),
+        state,
+        lambda ref: str(local.origin),
+        dict(os.environ),
+    )
+    with workspace.open_worktree(pull_request(local.head)) as worktree:
+        assert worktree.path.is_dir()
+    assert (state / "lock").is_file()
+
+
+def test_lock_held_by_another_process(tmp_path: Path) -> None:
+    local = local_workspace(tmp_path)
+    local.paths.state_dir.mkdir(parents=True)
+    holder = subprocess.Popen(
+        [sys.executable, "-c", HOLD_LOCK, str(local.paths.lock)],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert holder.stdout is not None and holder.stdout.readline() == "held\n"
+        with (
+            pytest.raises(WorkspaceError, match="a run is in progress"),
+            local.workspace.open_worktree(pull_request(local.head)),
+        ):
+            pytest.fail("the block must not run")
+        assert sorted(p.name for p in local.paths.state_dir.iterdir()) == ["lock"]
+    finally:
+        holder.kill()
+        holder.wait()
+
+
+def test_lock_released_after_block(tmp_path: Path) -> None:
+    local = local_workspace(tmp_path)
+    with local.workspace.open_worktree(pull_request(local.head)):
+        assert not lock_is_free(local.paths.lock)
+    assert lock_is_free(local.paths.lock)
+
+
+def test_lock_released_after_exception(tmp_path: Path) -> None:
+    local = local_workspace(tmp_path)
+    with (
+        pytest.raises(RuntimeError),
+        local.workspace.open_worktree(pull_request(local.head)),
+    ):
+        raise RuntimeError("block failed")
+    assert lock_is_free(local.paths.lock)
+
+
+def test_isolation_gh_is_emptied(tmp_path: Path) -> None:
+    local = local_workspace(tmp_path)
+    leftover = local.paths.gh_config_dir / "hosts.yml"
+    leftover.parent.mkdir(parents=True)
+    leftover.write_text("oauth_token: secret\n")
+    with local.workspace.open_worktree(pull_request(local.head)) as worktree:
+        assert not leftover.exists()
+        assert worktree.env["GH_CONFIG_DIR"] == str(local.paths.gh_config_dir)
+
+
+@pytest.mark.parametrize(
+    ("output", "message"),
+    [("git version 2.31.9\n", "too old"), ("not git at all\n", "cannot read")],
+)
+def test_old_or_unreadable_git_version(
+    tmp_path: Path, output: str, message: str
+) -> None:
+    runner = ReplayingCommandRunner(
+        [ExpectedCall(build_git_args(["--version"]), CommandResult(0, output, ""))]
+    )
+    workspace = Workspace(runner, tmp_path / "state", lambda ref: "", {})
+    with (
+        pytest.raises(WorkspaceError, match=message),
+        workspace.open_worktree(pull_request("abc")),
+    ):
+        pytest.fail("the block must not run")
+    runner.assert_all_called()
+
+
+def test_unwritable_state_directory(tmp_path: Path) -> None:
+    parent = tmp_path / "read-only"
+    parent.mkdir()
+    parent.chmod(0o500)
+    state = parent / "state"
+    workspace = Workspace(SubprocessCommandRunner(), state, lambda ref: "", {})
+    try:
+        with (
+            pytest.raises(WorkspaceError, match=str(state)),
+            workspace.open_worktree(pull_request("abc")),
+        ):
+            pytest.fail("the block must not run")
+    finally:
+        parent.chmod(0o700)

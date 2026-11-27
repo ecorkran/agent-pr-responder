@@ -1,0 +1,63 @@
+"""Where one pull request's clone, marker and worktree live."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+from review_agent.target import PullRequestRef
+
+CLONE_SUFFIX = ".git"
+TEMPORARY_CLONE_SUFFIX = ".git.tmp"
+MARKER_SUFFIX = ".in-use"
+
+
+@dataclass(frozen=True)
+class WorkspacePaths:
+    """The state directory's paths for one pull request."""
+
+    state_dir: Path
+    ref: PullRequestRef
+
+    @property
+    def lock(self) -> Path:
+        """The run lock's file."""
+        return self.state_dir / "lock"
+
+    @property
+    def gh_config_dir(self) -> Path:
+        """The worker's `gh` configuration directory."""
+        return self.state_dir / "isolation" / "gh"
+
+    @property
+    def clones_dir(self) -> Path:
+        """The directory holding this repository's clone."""
+        return self.state_dir / "clones" / self.ref.host / self.ref.owner
+
+    @property
+    def clone(self) -> Path:
+        """The bare clone."""
+        return self.clones_dir / f"{self.ref.repository}{CLONE_SUFFIX}"
+
+    @property
+    def temporary_clone(self) -> Path:
+        """Where a clone is made before it is renamed into place."""
+        return self.clones_dir / f"{self.ref.repository}{TEMPORARY_CLONE_SUFFIX}"
+
+    @property
+    def marker(self) -> Path:
+        """The marker of a run that has not compared its snapshot yet (D8)."""
+        return self.clones_dir / f"{self.ref.repository}{MARKER_SUFFIX}"
+
+    @property
+    def worktree(self) -> Path:
+        """The pull request's worktree."""
+        ref = self.ref
+        return (
+            self.state_dir
+            / "worktrees"
+            / ref.host
+            / ref.owner
+            / ref.repository
+            / str(ref.number)
+        )
