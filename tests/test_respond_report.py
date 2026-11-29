@@ -198,7 +198,13 @@ def test_failure_after_the_worker_started() -> None:
     failure = ChecksFailedError("check `ruff` changed the clone: config")
     outcomes = (outcome(CHECK, CommandStep.CHECK),)
     report = render(
-        section, prepared(outcomes, the_answer=answer("rejected"), failure=failure)
+        section,
+        prepared(
+            outcomes,
+            the_answer=answer("rejected"),
+            failure=failure,
+            worktree_read=False,
+        ),
     )
     assert line(report, "Own review") == "Own review    not run (no change)"
     assert "              ruff: not reached" in report.splitlines()
@@ -208,6 +214,14 @@ def test_failure_after_the_worker_started() -> None:
         "Would do      write the round record: handed to a person "
         "(check `ruff` changed the clone: config)"
     )
+
+
+def test_failure_with_an_unchanged_worktree_says_none() -> None:
+    failure = ChecksFailedError("checks failed twice: `false`")
+    report = render(
+        repository(), prepared(the_answer=answer("rejected"), failure=failure)
+    )
+    assert line(report, "Change") == "Change        none"
 
 
 def test_notes_are_printed() -> None:

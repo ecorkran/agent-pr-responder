@@ -6,6 +6,9 @@ from dataclasses import dataclass
 
 from review_agent.round.command_step import CommandStep
 
+FIRST_ATTEMPT = 1
+SECOND_ATTEMPT = 2
+
 
 @dataclass(frozen=True)
 class CommandOutcome:

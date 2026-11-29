@@ -73,10 +73,11 @@ def prepared(
     change: Change | None = None,
     failure: RoundFailure | None = None,
     notes: tuple[str, ...] = (),
+    worktree_read: bool = True,
 ) -> PreparedRound:
     return PreparedRound(
         answer=the_answer,
-        changed=change is not None,
+        changed=(change is not None) if worktree_read else None,
         change=change,
         outcomes=outcomes,
         worker_calls=calls,

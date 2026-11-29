@@ -132,6 +132,20 @@ def test_dropped_answer_after_own_review_keeps_the_earlier(worktree: Worktree) -
     assert "after own review was not valid" in prepared.notes[0]
 
 
+def test_dropped_answer_that_edited_the_worktree_fails_the_round(
+    worktree: Worktree,
+) -> None:
+    section = repository(own_review=REVIEW_SAYS)
+    steps = [
+        Step(FIXED, write("file.txt", "fixed\n")),
+        Step("not an answer", write("other.txt", "unexplained\n")),
+    ]
+    prepared, _ = prepare(worktree, steps, section)
+    assert isinstance(prepared.failure, WorkerError)
+    assert "changed the worktree" in str(prepared.failure)
+    assert prepared.notes == ()
+
+
 def test_own_review_error_stops_the_round(worktree: Worktree) -> None:
     section = repository(own_review=["false"])
     prepared, _ = prepare(worktree, [Step(FIXED, write("file.txt", "x\n"))], section)

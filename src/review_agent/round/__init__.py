@@ -1,7 +1,11 @@
 """One round: its refusals, its commands, its preparation and the dry run."""
 
 from review_agent.round.check_round_can_start import check_round_can_start
-from review_agent.round.command_outcome import CommandOutcome
+from review_agent.round.command_outcome import (
+    FIRST_ATTEMPT,
+    SECOND_ATTEMPT,
+    CommandOutcome,
+)
 from review_agent.round.command_step import CommandStep
 from review_agent.round.dry_round import DryRound
 from review_agent.round.prepare_round import prepare_round
@@ -16,6 +20,8 @@ from review_agent.round.run_dry_round import run_dry_round
 from review_agent.round.worker_call_reason import WorkerCallReason
 
 __all__ = [
+    "FIRST_ATTEMPT",
+    "SECOND_ATTEMPT",
     "CommandOutcome",
     "CommandStep",
     "DryRound",

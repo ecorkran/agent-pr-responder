@@ -14,7 +14,11 @@ from review_agent.errors import (
     WorkspaceError,
 )
 from review_agent.findings import Finding
-from review_agent.round.command_outcome import CommandOutcome
+from review_agent.round.command_outcome import (
+    FIRST_ATTEMPT,
+    SECOND_ATTEMPT,
+    CommandOutcome,
+)
 from review_agent.round.prepared_round import PreparedRound, RoundFailure
 from review_agent.round.round_commands import (
     own_review_ran,
@@ -39,9 +43,6 @@ from review_agent.workspace.clone_snapshot import (
 
 logger = logging.getLogger(__name__)
 
-FIRST_CHECKS_RUN = 1
-SECOND_CHECKS_RUN = 2
-
 
 @dataclass
 class _Round:
@@ -52,7 +53,7 @@ class _Round:
     worktree: Worktree
     worker: Worker
     answer: WorkerAnswer | None = None
-    changed: bool = False
+    changed: bool | None = None
     change: Change | None = None
     outcomes: list[CommandOutcome] = field(default_factory=list[CommandOutcome])
     calls: list[WorkerCallReason] = field(default_factory=list[WorkerCallReason])
@@ -147,7 +148,7 @@ def _own_review(state: _Round, command: list[str]) -> None:
 
 def _checks(state: _Round) -> None:
     worktree, repository = state.worktree, state.repository
-    first = run_checks(worktree, repository, FIRST_CHECKS_RUN, state.outcomes)
+    first = run_checks(worktree, repository, FIRST_ATTEMPT, state.outcomes)
     failed = [outcome for outcome in first if outcome.failed]
     if not failed:
         return
@@ -156,7 +157,7 @@ def _checks(state: _Round) -> None:
     ]
     prompt = after_failed_checks_prompt(state.findings, reports, _answer(state))
     _take_new_answer(state, WorkerCallReason.AFTER_FAILED_CHECKS, prompt)
-    second = run_checks(worktree, repository, SECOND_CHECKS_RUN, state.outcomes)
+    second = run_checks(worktree, repository, SECOND_ATTEMPT, state.outcomes)
     still_failed = [outcome.text for outcome in second if outcome.failed]
     if still_failed:
         raise ChecksFailedError(
@@ -171,12 +172,22 @@ def _check_output(outcome: CommandOutcome) -> str:
 
 
 def _take_new_answer(state: _Round, reason: WorkerCallReason, prompt: str) -> None:
-    """Call the worker; a valid answer replaces the current one, else it is noted."""
+    """Call the worker; a valid answer replaces the current one, else it is noted.
+
+    An invalid answer whose call changed the worktree fails the round: the
+    answer in use would no longer describe the change.
+    """
+    tree_before = state.worktree.tree_id()
     message = _call_worker(state, reason, prompt)
     reading = read_answer(message, state.findings, state.worktree.changed())
     if reading.answer is not None and not reading.reasons:
         state.answer = reading.answer
         return
+    if state.worktree.tree_id() != tree_before:
+        raise WorkerError(
+            f"the answer {reason.value} was not valid, and its call changed the "
+            "worktree: " + "; ".join(reading.reasons)
+        )
     state.notes.append(
         f"the answer {reason.value} was not valid and was dropped: "
         + "; ".join(reading.reasons)

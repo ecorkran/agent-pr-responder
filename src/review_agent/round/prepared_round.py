@@ -23,11 +23,11 @@ class PreparedRound:
     """The answer in use, the change, every outcome and call, and the failure.
 
     `worker_calls` holds each call's reason in order; its length is the
-    number of worker calls.
+    number of worker calls. `changed` is None when the worktree was not read.
     """
 
     answer: WorkerAnswer | None
-    changed: bool
+    changed: bool | None
     change: Change | None
     outcomes: tuple[CommandOutcome, ...]
     worker_calls: tuple[WorkerCallReason, ...]

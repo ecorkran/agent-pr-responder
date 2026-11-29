@@ -6,6 +6,7 @@ import logging
 import shutil
 from pathlib import Path
 
+from review_agent.encoding import TEXT_ENCODING
 from review_agent.errors import WorkspaceError
 
 logger = logging.getLogger(__name__)
@@ -35,7 +36,7 @@ def remove_tree(path: Path) -> None:
 def write_file(path: Path, text: str) -> None:
     """Write a small file."""
     try:
-        path.write_text(text, encoding="utf-8")
+        path.write_text(text, encoding=TEXT_ENCODING)
     except OSError as error:
         logger.exception("cannot write %s", path)
         raise WorkspaceError(f"cannot write {path}: {error}") from error

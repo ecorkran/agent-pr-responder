@@ -4,13 +4,12 @@ from __future__ import annotations
 
 from review_agent.config import OwnReviewPlaceholder, RepositoryConfig
 from review_agent.errors import ChecksFailedError, OwnReviewError, SetupFailedError
-from review_agent.round.command_outcome import CommandOutcome
+from review_agent.round.command_outcome import FIRST_ATTEMPT, CommandOutcome
 from review_agent.round.command_step import CommandStep
 from review_agent.round.run_command import describe_result, run_round_command
 from review_agent.workspace import Worktree
 
 OWN_REVIEW_RAN_EXIT_CODES = frozenset({0, 2})
-SINGLE_RUN = 1
 
 
 def run_setup(
@@ -27,7 +26,7 @@ def run_setup(
         worktree,
         repository.setup,
         step=CommandStep.SETUP,
-        attempt=SINGLE_RUN,
+        attempt=FIRST_ATTEMPT,
         timeout=repository.command_timeout_seconds,
         clone_change_error=SetupFailedError,
     )
@@ -62,7 +61,7 @@ def run_own_review(
         worktree,
         arguments,
         step=CommandStep.OWN_REVIEW,
-        attempt=SINGLE_RUN,
+        attempt=FIRST_ATTEMPT,
         timeout=timeout,
         clone_change_error=OwnReviewError,
     )

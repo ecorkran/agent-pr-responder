@@ -7,7 +7,14 @@ from collections.abc import Sequence
 from review_agent.config import RepositoryConfig
 from review_agent.errors import ChecksFailedError
 from review_agent.findings import Finding
-from review_agent.round import CommandOutcome, CommandStep, DryRound, PreparedRound
+from review_agent.round import (
+    FIRST_ATTEMPT,
+    SECOND_ATTEMPT,
+    CommandOutcome,
+    CommandStep,
+    DryRound,
+    PreparedRound,
+)
 from review_agent.round_record import Verdict
 from review_agent.terminal_escape import escape_control_characters as escape
 from review_agent.worker import WorkerAnswer
@@ -24,8 +31,6 @@ VERDICT_LABELS = {
     Verdict.REJECTED: "rejected",
     Verdict.NEEDS_PERSON: "needs a person",
 }
-FIRST_RUN = 1
-SECOND_RUN = 2
 
 
 def render_respond_report(dry: DryRound) -> str:
@@ -47,11 +52,16 @@ def render_respond_report(dry: DryRound) -> str:
     return "\n\n".join(section for section in sections if section) + "\n"
 
 
+def _round_number(dry: DryRound) -> int:
+    """The number the round would get: one past the rounds already recorded."""
+    record = dry.state.round_record.record
+    return 1 + (0 if record is None else len(record.rounds))
+
+
 def _header(dry: DryRound, findings: str) -> str:
     state = dry.state
     pull_request, operator = state.pull_request, state.operator
-    record = state.round_record.record
-    number = 1 + (0 if record is None else len(record.rounds))
+    number = _round_number(dry)
     return "\n".join(
         [
             _labelled(
@@ -125,8 +135,8 @@ def _check_lines(
     lines: list[str] = []
     for index, command in enumerate(repository.checks):
         runs = [o for o in checks if o.command == tuple(command)]
-        first = [o for o in runs if o.attempt == FIRST_RUN]
-        second = [o for o in runs if o.attempt == SECOND_RUN]
+        first = [o for o in runs if o.attempt == FIRST_ATTEMPT]
+        second = [o for o in runs if o.attempt == SECOND_ATTEMPT]
         text = escape(" ".join(command))
         if not first:
             value = f"{text}: {NOT_REACHED}"
@@ -176,9 +186,9 @@ def _change(prepared: PreparedRound) -> str:
         stat_lines = change.stat.strip().splitlines()
         summary = escape(stat_lines[-1].strip()) if stat_lines else ""
         return _labelled("Change", summary) + "\n" + escape(change.diff).rstrip("\n")
-    if prepared.failure is not None:
-        return _labelled("Change", "not read")
-    return _labelled("Change", "none")
+    if prepared.changed is False:
+        return _labelled("Change", "none")
+    return _labelled("Change", "not read")
 
 
 def _would_do(dry: DryRound, prepared: PreparedRound) -> str:
@@ -187,8 +197,7 @@ def _would_do(dry: DryRound, prepared: PreparedRound) -> str:
         return _labelled(
             "Would do", f"write the round record: handed to a person ({reason})"
         )
-    record = dry.state.round_record.record
-    number = 1 + (0 if record is None else len(record.rounds))
+    number = _round_number(dry)
     entries = [] if prepared.answer is None else list(prepared.answer.findings.values())
     needs_person = any(entry.verdict is Verdict.NEEDS_PERSON for entry in entries)
     resolved = sum(entry.verdict is not Verdict.NEEDS_PERSON for entry in entries)
