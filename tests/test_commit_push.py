@@ -18,16 +18,16 @@ from review_agent.workspace.repository_env import (
 )
 from tests.support.git_repos import git
 from tests.support.recording_runner import RecordingRunner, git_subcommand
+from tests.support.round_helpers import branch_head, round_workspace
 from tests.support.workspace_setup import (
     OPERATOR_EMAIL,
     OPERATOR_NAME,
-    LocalWorkspace,
+    PULL_BRANCH,
     local_workspace,
     locked_worktree,
     pull_request,
 )
 
-BRANCH = "branch"
 IDENTITY = CommitIdentity("A Person", "person@example.invalid")
 PARENT_ENV_SUBCOMMANDS = {"clone", "fetch", "push", "config"}
 NO_REPOSITORY_SUBCOMMANDS = {"clone", "--version", "config"}
@@ -52,18 +52,8 @@ class PushTimesOut(RecordingRunner):
         )
 
 
-def with_branch(local: LocalWorkspace) -> LocalWorkspace:
-    """Give the origin the pull request's branch, at the head."""
-    git(local.origin, "branch", BRANCH, local.head, env=local.env)
-    return local
-
-
 def refs(repository: Path, env: dict[str, str]) -> str:
     return git(repository, "for-each-ref", env=env)
-
-
-def branch_head(local: LocalWorkspace) -> str:
-    return git(local.origin, "rev-parse", f"refs/heads/{BRANCH}", env=local.env).strip()
 
 
 def test_identity_comes_from_the_global_configuration(tmp_path: Path) -> None:
@@ -150,18 +140,18 @@ def test_snapshot_commit_is_on_the_head(tmp_path: Path) -> None:
 
 
 def test_push_moves_the_origin_branch_and_adds_no_ref(tmp_path: Path) -> None:
-    local = with_branch(local_workspace(tmp_path))
+    local = round_workspace(tmp_path)
     with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
         (worktree.path / "file.txt").write_text("two\n", encoding="utf-8")
         commit = worktree.commit_change(worktree.tree_id(), "Change", IDENTITY)
         before = refs(local.paths.clone, local.env)
-        worktree.push(commit, BRANCH)
+        worktree.push(commit, PULL_BRANCH)
         assert branch_head(local) == commit
         assert refs(local.paths.clone, local.env) == before
 
 
 def test_push_to_a_moved_branch_is_rejected(tmp_path: Path) -> None:
-    local = with_branch(local_workspace(tmp_path))
+    local = round_workspace(tmp_path)
     with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
         commit = worktree.commit_change(worktree.tree_id(), "Mine", IDENTITY)
         theirs = git(
@@ -174,23 +164,29 @@ def test_push_to_a_moved_branch_is_rejected(tmp_path: Path) -> None:
             "Theirs",
             env=local.env,
         ).strip()
-        git(local.origin, "update-ref", f"refs/heads/{BRANCH}", theirs, env=local.env)
+        git(
+            local.origin,
+            "update-ref",
+            f"refs/heads/{PULL_BRANCH}",
+            theirs,
+            env=local.env,
+        )
         with pytest.raises(PushFailedError, match="rejected"):
-            worktree.push(commit, BRANCH)
+            worktree.push(commit, PULL_BRANCH)
         assert branch_head(local) == theirs
 
 
 def test_push_that_cannot_run_is_a_failed_push(tmp_path: Path) -> None:
-    local = with_branch(local_workspace(tmp_path, PushTimesOut()))
+    local = round_workspace(tmp_path, PushTimesOut())
     with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
         commit = worktree.commit_change(worktree.tree_id(), "Change", IDENTITY)
         with pytest.raises(PushFailedError, match="push took too long"):
-            worktree.push(commit, BRANCH)
+            worktree.push(commit, PULL_BRANCH)
 
 
 def test_every_git_call_names_its_repository(tmp_path: Path) -> None:
     runner = RecordingRunner()
-    local = with_branch(local_workspace(tmp_path, runner))
+    local = round_workspace(tmp_path, runner)
     with local.workspace.run_lock() as lock:
         identity = local.workspace.read_commit_identity()
         request = pull_request(local.head)
@@ -199,7 +195,7 @@ def test_every_git_call_names_its_repository(tmp_path: Path) -> None:
             tree = worktree.tree_id()
             worktree.read_change(tree)
             commit = worktree.commit_change(tree, "Change", identity)
-            worktree.push(commit, BRANCH)
+            worktree.push(commit, PULL_BRANCH)
     calls = runner.git_calls()
     assert {git_subcommand(call) for call in calls} >= (
         PARENT_ENV_SUBCOMMANDS | NO_REPOSITORY_SUBCOMMANDS

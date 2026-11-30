@@ -18,6 +18,7 @@ from tests.support.git_repos import git_env, make_origin
 REF = PullRequestRef("github.com", "owner", "name", 1)
 OPERATOR_NAME = "Test Operator"
 OPERATOR_EMAIL = "operator@example.invalid"
+PULL_BRANCH = "branch"
 
 
 def pull_request(head_sha: str, ref: PullRequestRef = REF) -> PullRequest:
@@ -28,7 +29,7 @@ def pull_request(head_sha: str, ref: PullRequestRef = REF) -> PullRequest:
         "Title",
         PullRequestState.OPEN,
         "operator",
-        "branch",
+        PULL_BRANCH,
         head_sha,
         False,
         RepositoryPermission.WRITE,
