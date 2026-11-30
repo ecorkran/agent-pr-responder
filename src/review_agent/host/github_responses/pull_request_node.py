@@ -14,11 +14,14 @@ from review_agent.host.port import PullRequestState
 class PullRequestNode(BaseModel):
     """The pull-request node's fields, as `PULL_REQUEST_QUERY` names them."""
 
+    id: str
     url: str
     title: str
     state: PullRequestState
     author: Author | None
+    baseRefName: str
     headRefName: str
     headRefOid: str
+    isDraft: bool
     isCrossRepository: bool
     headRepository: HeadRepositoryNode | None

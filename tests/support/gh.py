@@ -64,3 +64,18 @@ def recorded_calls(page_size: int = 100) -> list[ExpectedCall]:
         ExpectedCall(comments_argv(page_size), result(load_fixture("comments.json"))),
         ExpectedCall(threads_argv(page_size), result(load_fixture("threads.json"))),
     ]
+
+
+def reviews_argv(page_size: int, cursor: str | None = None) -> list[str]:
+    """The argv of one page of the reviews read."""
+    return list_argv(github_queries.REVIEWS_QUERY, page_size, cursor)
+
+
+def branch_head_argv(branch: str, ref: PullRequestRef = REF) -> list[str]:
+    """The argv of the branch-head read."""
+    return [
+        "gh", "api", "graphql", f"--hostname={ref.host}",
+        "-f", f"query={github_queries.BRANCH_HEAD_QUERY}",
+        "-f", f"owner={ref.owner}", "-f", f"name={ref.repository}",
+        "-f", f"qualifiedName=refs/heads/{branch}",
+    ]  # fmt: skip

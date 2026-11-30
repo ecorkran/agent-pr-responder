@@ -13,12 +13,15 @@ from pydantic import BaseModel, ValidationError
 from review_agent.errors import HostError
 from review_agent.host import github_mapping, github_queries
 from review_agent.host.github_responses import (
+    BranchHeadResponse,
     CommentNode,
     CommentsResponse,
     Connection,
     GraphQLResponse,
     PullRequestResponse,
     RepositoryData,
+    ReviewNode,
+    ReviewsResponse,
     ThreadNode,
     ThreadsResponse,
     ViewerResponse,
@@ -28,6 +31,7 @@ from review_agent.host.port import (
     PullRequest,
     PullRequestComment,
     ReviewThread,
+    SubmittedReview,
 )
 from review_agent.process import GH_ENV_OVERRIDES, CommandResult, CommandRunner
 from review_agent.target import PullRequestRef
@@ -43,6 +47,9 @@ VIEWER_READ = "viewer"
 PULL_REQUEST_READ = "pull request"
 REVIEW_THREADS_READ = "review threads"
 COMMENTS_READ = "comments"
+REVIEWS_READ = "reviews"
+BRANCH_HEAD_READ = "branch head"
+BRANCH_REF_PREFIX = "refs/heads/"
 
 
 class GitHubHost:
@@ -96,6 +103,38 @@ class GitHubHost:
 
         nodes = read_pages(fetch, COMMENTS_READ)
         return [github_mapping.to_pull_request_comment(node) for node in nodes]
+
+    def read_reviews(self, ref: PullRequestRef) -> list[SubmittedReview]:
+        """Return every submitted review of the pull request."""
+
+        def fetch(cursor: str | None) -> Connection[ReviewNode]:
+            argv = self._list_argv(ref, github_queries.REVIEWS_QUERY, cursor)
+            response = self._call(argv, REVIEWS_READ, ReviewsResponse)
+            return _pull_request_of(response.data, REVIEWS_READ, ref).reviews
+
+        nodes = read_pages(fetch, REVIEWS_READ)
+        return github_mapping.to_submitted_reviews(nodes)
+
+    def read_branch_head(self, ref: PullRequestRef, branch: str) -> str | None:
+        """Return the commit `branch` points at, or None when there is no branch."""
+        argv = build_argv(
+            ref.host,
+            github_queries.BRANCH_HEAD_QUERY,
+            {
+                "owner": ref.owner,
+                "name": ref.repository,
+                "qualifiedName": f"{BRANCH_REF_PREFIX}{branch}",
+            },
+            {},
+        )
+        response = self._call(argv, BRANCH_HEAD_READ, BranchHeadResponse)
+        if response.data is None or response.data.repository is None:
+            raise HostError(
+                f"{BRANCH_HEAD_READ}: no repository "
+                f"{ref.owner}/{ref.repository} on {ref.host}"
+            )
+        branch_ref = response.data.repository.ref
+        return None if branch_ref is None else branch_ref.target.oid
 
     def _list_argv(
         self, ref: PullRequestRef, query: str, cursor: str | None

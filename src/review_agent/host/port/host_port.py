@@ -8,6 +8,7 @@ from review_agent.host.port.operator import Operator
 from review_agent.host.port.pull_request import PullRequest
 from review_agent.host.port.pull_request_comment import PullRequestComment
 from review_agent.host.port.review_thread import ReviewThread
+from review_agent.host.port.submitted_review import SubmittedReview
 from review_agent.target import PullRequestRef
 
 
@@ -28,4 +29,12 @@ class HostPort(Protocol):
 
     def read_comments(self, ref: PullRequestRef) -> list[PullRequestComment]:
         """Return every top-level comment of the pull request."""
+        ...
+
+    def read_reviews(self, ref: PullRequestRef) -> list[SubmittedReview]:
+        """Return every submitted review of the pull request."""
+        ...
+
+    def read_branch_head(self, ref: PullRequestRef, branch: str) -> str | None:
+        """Return the commit `branch` points at, or None when there is no branch."""
         ...

@@ -36,6 +36,9 @@ ALLOWED = PullRequest(
     "abc123",
     False,
     RepositoryPermission.WRITE,
+    "PR_node_id",
+    "main",
+    False,
 )
 NO_RECORD = RoundRecordLookup(None, None, 0)
 

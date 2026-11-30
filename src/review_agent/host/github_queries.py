@@ -8,8 +8,8 @@ PULL_REQUEST_QUERY = """\
 query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
-      url title state author { login } headRefName headRefOid
-      isCrossRepository headRepository { viewerPermission }
+      id url title state author { login } baseRefName headRefName headRefOid
+      isDraft isCrossRepository headRepository { viewerPermission }
     }
   }
 }"""
@@ -45,5 +45,26 @@ query(
         nodes { id author { login } body createdAt url }
       }
     }
+  }
+}"""
+
+REVIEWS_QUERY = """\
+query(
+  $owner: String!, $name: String!, $number: Int!, $pageSize: Int!, $cursor: String
+) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      reviews(first: $pageSize, after: $cursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes { id author { login } submittedAt }
+      }
+    }
+  }
+}"""
+
+BRANCH_HEAD_QUERY = """\
+query($owner: String!, $name: String!, $qualifiedName: String!) {
+  repository(owner: $owner, name: $name) {
+    ref(qualifiedName: $qualifiedName) { target { oid } }
   }
 }"""

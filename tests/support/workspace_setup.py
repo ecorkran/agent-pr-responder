@@ -32,6 +32,9 @@ def pull_request(head_sha: str, ref: PullRequestRef = REF) -> PullRequest:
         head_sha,
         False,
         RepositoryPermission.WRITE,
+        "PR_node_id",
+        "main",
+        False,
     )
 
 
