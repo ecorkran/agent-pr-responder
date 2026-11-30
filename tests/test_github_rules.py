@@ -19,6 +19,7 @@ from tests.support.replaying_runner import (
 from tests.support.workspace_setup import pull_request
 
 RECORDED = "rules-copilot-off.json"
+RECORDED_ON = "rules-copilot-on.json"
 BASE = "main"
 
 
@@ -57,8 +58,7 @@ def test_the_recorded_rule_does_not_review_pushes() -> None:
 
 
 def test_review_on_push_brings_a_review() -> None:
-    stdout = json.dumps(recorded_rules(review_on_push=True))
-    assert bring_review(stdout) is True
+    assert bring_review(load_fixture(RECORDED_ON)) is True
 
 
 @pytest.mark.parametrize("drafts_reviewed", [True, False])
