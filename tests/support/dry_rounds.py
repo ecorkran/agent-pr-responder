@@ -63,6 +63,7 @@ def answer(
 CHANGE = Change(
     stat=" file.txt | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)\n",
     diff="diff --git a/file.txt b/file.txt\n-old\n+new\n",
+    tree="f" * 40,
 )
 
 

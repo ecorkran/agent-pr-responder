@@ -232,7 +232,7 @@ def test_notes_are_printed() -> None:
 
 
 def test_reply_and_diff_with_esc_are_escaped() -> None:
-    change = Change(stat=" 1 file changed\n", diff=f"+evil {ESC}[2J\n")
+    change = Change(stat=" 1 file changed\n", diff=f"+evil {ESC}[2J\n", tree="f" * 40)
     the_answer = answer("fixed", reply=f"Fixed {ESC}]0;title{ESC}\\ ok")
     report = render(repository(), prepared(the_answer=the_answer, change=change))
     assert ESC not in report

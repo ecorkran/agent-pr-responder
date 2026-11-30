@@ -75,17 +75,33 @@ def test_ignored_file_is_not_a_change(worktree: Worktree) -> None:
 def test_read_change_shows_modified_and_untracked(worktree: Worktree) -> None:
     (worktree.path / "file.txt").write_text("two\n")
     (worktree.path / "new.txt").write_text("new\n")
-    worktree.tree_id()
-    change = worktree.read_change()
+    tree = worktree.tree_id()
+    change = worktree.read_change(tree)
     assert "file.txt" in change.stat and "new.txt" in change.stat
     assert "+two" in change.diff and "+new" in change.diff
+    assert change.tree == tree
+
+
+def test_tracked_file_matched_by_gitignore_stays(worktree: Worktree) -> None:
+    head_tree = worktree.tree_id()
+    (worktree.path / ".gitignore").write_text("file.txt\n")
+    tree = worktree.tree_id()
+    assert worktree.changed_paths(head_tree, tree) == [".gitignore"]
+    assert "deleted" not in worktree.read_change(tree).diff
+
+
+def test_workers_git_diff_shows_the_edits_so_far(worktree: Worktree) -> None:
+    (worktree.path / "file.txt").write_text("two\n")
+    worktree.tree_id()
+    result = worktree.run(["git", "diff"], timeout=10)
+    assert "+two" in result.stdout
 
 
 def test_change_not_utf8_is_a_workspace_error(worktree: Worktree) -> None:
     (worktree.path / "file.txt").write_bytes(b"caf\xe9\n")
-    worktree.tree_id()
+    tree = worktree.tree_id()
     with pytest.raises(WorkspaceError, match="UTF-8"):
-        worktree.read_change()
+        worktree.read_change(tree)
 
 
 def test_snapshot_commit(worktree: Worktree, repos: CloneAndWorktree) -> None:

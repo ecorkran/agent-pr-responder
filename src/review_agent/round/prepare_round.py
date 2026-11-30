@@ -110,7 +110,7 @@ def _run_steps(state: _Round) -> None:
     if reasons:
         raise WorkerError("the answer does not fit the worktree: " + "; ".join(reasons))
     if state.changed:
-        state.change = worktree.read_change()
+        state.change = worktree.read_change(worktree.tree_id())
 
 
 def _read_change_after_failure(state: _Round, baseline: CloneSnapshot | None) -> None:
@@ -127,7 +127,7 @@ def _read_change_after_failure(state: _Round, baseline: CloneSnapshot | None) ->
             return
         state.changed = worktree.changed()
         if state.changed:
-            state.change = worktree.read_change()
+            state.change = worktree.read_change(worktree.tree_id())
     except WorkspaceError:
         # The round has already failed; the report says the change was not read.
         logger.exception("cannot read the change after the failure")

@@ -78,11 +78,11 @@ class Worktree:
         output = self._git(["diff", "--name-only", old_tree, new_tree])
         return output.splitlines()
 
-    def read_change(self) -> Change:
-        """The staged change against the head; call after `tree_id()`."""
-        stat = self._git(["diff", "--cached", "--stat", self.head_sha])
-        diff = self._git(["diff", "--cached", self.head_sha])
-        return Change(stat=stat, diff=diff)
+    def read_change(self, tree: str) -> Change:
+        """The change from the head to `tree`, a tree `tree_id()` returned."""
+        stat = self._git(["diff", "--stat", self.head_sha, tree])
+        diff = self._git(["diff", self.head_sha, tree])
+        return Change(stat=stat, diff=diff, tree=tree)
 
     def snapshot_commit(self) -> str:
         """Commit the worktree's tree on the head, creating no ref; return its id."""
