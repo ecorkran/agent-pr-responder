@@ -6,6 +6,7 @@ import pytest
 
 from review_agent.errors import WorkspaceError
 from review_agent.process import SubprocessCommandRunner
+from review_agent.workspace.admin_dir import read_admin_dir
 from review_agent.workspace.clone_snapshot import (
     CloneSnapshot,
     capture_clone_snapshot,
@@ -22,7 +23,14 @@ RUNNER = SubprocessCommandRunner()
 
 
 def capture(repos: CloneAndWorktree) -> CloneSnapshot:
-    return capture_clone_snapshot(RUNNER, repos.clone, repos.worktree, repos.env)
+    return capture_clone_snapshot(
+        RUNNER,
+        repos.clone,
+        read_admin_dir(repos.worktree, repos.clone),
+        repos.worktree,
+        repos.clone.parent / "index",
+        repos.env,
+    )
 
 
 @pytest.fixture

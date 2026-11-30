@@ -16,6 +16,8 @@ from review_agent.workspace.constants import (
     COMMIT_IDENTITY_NAME,
     GIT_LOCAL_TIMEOUT_SECONDS,
 )
+from review_agent.workspace.file_operations import remove_file
+from review_agent.workspace.repository_env import worktree_repository_env
 from review_agent.workspace.run_git import run_git
 
 SNAPSHOT_COMMIT_MESSAGE = "review-agent snapshot for the own review"
@@ -32,6 +34,8 @@ class Worktree:
         path: Path,
         head_sha: str,
         clone_path: Path,
+        admin_dir: Path,
+        index_path: Path,
         runner: CommandRunner,
         env: Mapping[str, str],
     ) -> None:
@@ -39,6 +43,8 @@ class Worktree:
         self.path = path
         self.head_sha = head_sha
         self.clone_path = clone_path
+        self.admin_dir = admin_dir
+        self._index_path = index_path
         self.env = dict(env)
         self._runner = runner
 
@@ -55,7 +61,10 @@ class Worktree:
         )
 
     def tree_id(self) -> str:
-        """Stage everything and return the tree it makes."""
+        """The tree of the worktree's files, built in a new index."""
+        remove_file(self._index_path)
+        # Reading the head first keeps a tracked file that `.gitignore` matches.
+        self._git(["read-tree", self.head_sha])
         self._git(["add", "--all"])
         return self._git(["write-tree"]).strip()
 
@@ -91,7 +100,12 @@ class Worktree:
     def clone_snapshot(self) -> CloneSnapshot:
         """Capture the clone's snapshot (design D8)."""
         return capture_clone_snapshot(
-            self._runner, self.clone_path, self.path, self.env
+            self._runner,
+            self.clone_path,
+            self.admin_dir,
+            self.path,
+            self._index_path,
+            self.env,
         )
 
     def _git(
@@ -103,5 +117,8 @@ class Worktree:
             arguments,
             cwd=self.path,
             env=env,
+            repository_env=worktree_repository_env(
+                self.admin_dir, self.clone_path, self.path, self._index_path
+            ),
             timeout=GIT_LOCAL_TIMEOUT_SECONDS,
         )

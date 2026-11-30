@@ -26,7 +26,17 @@ def worktree_for(
 ) -> tuple[Worktree, ReplayingCommandRunner]:
     runner = ReplayingCommandRunner([call])
     env = build_isolated_env({"PATH": "/bin", "GH_TOKEN": "secret"}, tmp_path / "gh")
-    return Worktree(tmp_path / "wt", "abc", tmp_path / "clone", runner, env), runner
+    clone = tmp_path / "clone"
+    worktree = Worktree(
+        tmp_path / "wt",
+        "abc",
+        clone,
+        clone / "worktrees" / "wt",
+        tmp_path / "index",
+        runner,
+        env,
+    )
+    return worktree, runner
 
 
 def test_call_passes_request_and_returns_final_message(tmp_path: Path) -> None:

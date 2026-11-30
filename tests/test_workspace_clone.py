@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from review_agent.errors import WorkspaceError
+from review_agent.workspace.repository_env import clone_repository_env
 from tests.support.git_repos import commit_file, git
 from tests.support.recording_runner import RecordingRunner, git_subcommand
 from tests.support.replaying_runner import RecordedCall
@@ -106,8 +107,27 @@ def test_only_clone_and_fetch_get_the_parent_environment(tmp_path: Path) -> None
         settings = call.argv[2 : 2 + 2 * len(HOOK_SETTINGS) : 2]
         assert settings == HOOK_SETTINGS, call.argv
         assert call.env is not None
-        if git_subcommand(call) in NETWORK:
+        if git_subcommand(call) == "clone":
             assert call.env == dict(os.environ)
+        elif git_subcommand(call) == "fetch":
+            overlay = clone_repository_env(local.paths.clone)
+            assert call.env == {**os.environ, **overlay}
         else:
             assert call.env["GIT_CONFIG_GLOBAL"] == os.devnull
             assert call.env["GH_CONFIG_DIR"] == str(local.paths.gh_config_dir)
+
+
+def test_end_of_run_removes_the_state_index(tmp_path: Path) -> None:
+    local = local_workspace(tmp_path)
+    with local.workspace.open_worktree(pull_request(local.head)) as worktree:
+        worktree.tree_id()
+        assert local.paths.index.is_file()
+    assert not local.paths.index.exists()
+
+
+def test_worktree_never_made_gives_no_head_read(tmp_path: Path) -> None:
+    runner = RecordingRunner()
+    local = local_workspace(tmp_path, runner)
+    with pytest.raises(WorkspaceError, match="run again"):
+        run_once(local, head="0" * 40)
+    assert not any("HEAD" in call.argv for call in runner.git_calls())

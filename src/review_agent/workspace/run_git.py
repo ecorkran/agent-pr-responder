@@ -19,9 +19,12 @@ def run_git_result(
     *,
     cwd: Path,
     env: Mapping[str, str],
+    repository_env: Mapping[str, str],
     timeout: float,
 ) -> CommandResult:
     """Run git and return its result whatever the exit code.
+
+    `repository_env` names the repository and is set over `env`.
 
     Raises:
         WorkspaceError: the runner failed (not started, timed out, output not
@@ -29,7 +32,7 @@ def run_git_result(
     """
     argv = build_git_args(arguments)
     try:
-        return runner.run(argv, timeout=timeout, env=env, cwd=cwd)
+        return runner.run(argv, timeout=timeout, env={**env, **repository_env}, cwd=cwd)
     except RUNNER_ERRORS as error:
         logger.exception("git %s failed in %s", " ".join(arguments), cwd)
         raise WorkspaceError(f"git {' '.join(arguments)} in {cwd}: {error}") from error
@@ -41,6 +44,7 @@ def run_git(
     *,
     cwd: Path,
     env: Mapping[str, str],
+    repository_env: Mapping[str, str],
     timeout: float,
 ) -> str:
     """Run git and return its stdout.
@@ -48,7 +52,14 @@ def run_git(
     Raises:
         WorkspaceError: the runner failed or git exited non-zero (with its stderr).
     """
-    result = run_git_result(runner, arguments, cwd=cwd, env=env, timeout=timeout)
+    result = run_git_result(
+        runner,
+        arguments,
+        cwd=cwd,
+        env=env,
+        repository_env=repository_env,
+        timeout=timeout,
+    )
     if result.returncode != 0:
         raise WorkspaceError(
             f"git {' '.join(arguments)} in {cwd} exited {result.returncode}: "

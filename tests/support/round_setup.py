@@ -8,6 +8,7 @@ from pathlib import Path
 from review_agent.config import RepositoryConfig
 from review_agent.process import CommandRunner, SubprocessCommandRunner
 from review_agent.workspace import Worktree, build_isolated_env
+from review_agent.workspace.admin_dir import read_admin_dir
 from tests.support.config_text import repository_config
 from tests.support.git_repos import CloneAndWorktree, make_clone_and_worktree
 
@@ -24,6 +25,8 @@ def real_worktree(
         repos.worktree,
         repos.head,
         repos.clone,
+        read_admin_dir(repos.worktree, repos.clone),
+        tmp_path / "index",
         SubprocessCommandRunner() if runner is None else runner,
         env,
     )

@@ -7,9 +7,11 @@ import logging
 from collections.abc import Callable, Generator, Mapping
 from pathlib import Path
 
+from review_agent.errors import WorkspaceError
 from review_agent.host.port import PullRequest
 from review_agent.process import CommandRunner
 from review_agent.target import PullRequestRef
+from review_agent.workspace.admin_dir import read_admin_dir
 from review_agent.workspace.build_isolated_env import build_isolated_env
 from review_agent.workspace.clone_snapshot import CloneSnapshot
 from review_agent.workspace.constants import GIT_LOCAL_TIMEOUT_SECONDS
@@ -23,6 +25,7 @@ from review_agent.workspace.file_operations import (
 )
 from review_agent.workspace.git_version import check_git_version
 from review_agent.workspace.refresh_clone import refresh_clone
+from review_agent.workspace.repository_env import clone_repository_env
 from review_agent.workspace.run_git import run_git, run_git_result
 from review_agent.workspace.run_lock import run_lock
 from review_agent.workspace.workspace_paths import WorkspacePaths
@@ -62,6 +65,7 @@ class Workspace:
             env = build_isolated_env(self._parent_env, paths.gh_config_dir)
             check_git_version(self._runner, self._state_dir, env)
             self._start_marker(paths, env)
+            worktree: Worktree | None = None
             snapshot: CloneSnapshot | None = None
             try:
                 worktree = self._prepare(paths, env, pull_request)
@@ -69,11 +73,21 @@ class Workspace:
                 yield worktree
             except BaseException:
                 # The block's error is the one raised; end failures are logged.
-                end_run(self._runner, paths, env, snapshot)
+                self._end(paths, env, snapshot, worktree)
                 raise
-            failures = end_run(self._runner, paths, env, snapshot)
+            failures = self._end(paths, env, snapshot, worktree)
             if failures:
                 raise failures[0]
+
+    def _end(
+        self,
+        paths: WorkspacePaths,
+        env: Mapping[str, str],
+        snapshot: CloneSnapshot | None,
+        worktree: Worktree | None,
+    ) -> list[WorkspaceError]:
+        admin_dir = None if worktree is None else worktree.admin_dir
+        return end_run(self._runner, paths, env, snapshot, admin_dir)
 
     def _start_marker(self, paths: WorkspacePaths, env: Mapping[str, str]) -> None:
         """A marker left by a killed run remakes the clone; then mark this run."""
@@ -99,7 +113,7 @@ class Workspace:
             env,
             pull_request.head_sha,
         )
-        self._git(paths.clone, env, ["worktree", "prune"])
+        self._clone_git(paths.clone, env, ["worktree", "prune"])
         if exists(paths.worktree):
             # A leftover may not be registered, so the exit code is not read.
             run_git_result(
@@ -107,20 +121,35 @@ class Workspace:
                 ["worktree", "remove", "--force", str(paths.worktree)],
                 cwd=paths.clone,
                 env=env,
+                repository_env=clone_repository_env(paths.clone),
                 timeout=GIT_LOCAL_TIMEOUT_SECONDS,
             )
             remove_tree(paths.worktree)
         make_directory(paths.worktree.parent)
-        self._git(
+        self._clone_git(
             paths.clone,
             env,
             ["worktree", "add", "--detach", str(paths.worktree), pull_request.head_sha],
         )
         return Worktree(
-            paths.worktree, pull_request.head_sha, paths.clone, self._runner, env
+            paths.worktree,
+            pull_request.head_sha,
+            paths.clone,
+            # Read before anything else runs in the new worktree (D4).
+            read_admin_dir(paths.worktree, paths.clone),
+            paths.index,
+            self._runner,
+            env,
         )
 
-    def _git(self, cwd: Path, env: Mapping[str, str], arguments: list[str]) -> str:
+    def _clone_git(
+        self, clone: Path, env: Mapping[str, str], arguments: list[str]
+    ) -> str:
         return run_git(
-            self._runner, arguments, cwd=cwd, env=env, timeout=GIT_LOCAL_TIMEOUT_SECONDS
+            self._runner,
+            arguments,
+            cwd=clone,
+            env=env,
+            repository_env=clone_repository_env(clone),
+            timeout=GIT_LOCAL_TIMEOUT_SECONDS,
         )

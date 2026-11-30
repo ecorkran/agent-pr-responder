@@ -13,7 +13,11 @@ from review_agent.round.round_commands import (
     run_setup,
 )
 from review_agent.workspace import Worktree
-from tests.support.recording_runner import RecordingRunner
+from review_agent.workspace.repository_env import (
+    clone_repository_env,
+    worktree_repository_env,
+)
+from tests.support.recording_runner import RecordingRunner, git_subcommand
 from tests.support.round_setup import real_worktree, repository
 
 
@@ -158,8 +162,18 @@ def test_environment_cwd_and_progress_lines(
     for call in commands:
         assert call.env == worktree.env
         assert call.cwd == worktree.path
+    clone_env = {**worktree.env, **clone_repository_env(worktree.clone_path)}
+    worktree_env = {
+        **worktree.env,
+        **worktree_repository_env(
+            worktree.admin_dir, worktree.clone_path, worktree.path, tmp_path / "index"
+        ),
+    }
     for call in runner.git_calls():
-        assert call.env == worktree.env
+        if git_subcommand(call) == "for-each-ref":
+            assert call.env == clone_env
+        else:
+            assert call.env == worktree_env
     assert "setup: true: started" in caplog.text
     assert "setup: true: passed" in caplog.text
     assert "check: false: failed (exit 1)" in caplog.text

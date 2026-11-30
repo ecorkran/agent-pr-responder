@@ -8,6 +8,7 @@ import pytest
 from review_agent.errors import WorkspaceError
 from review_agent.process import SubprocessCommandRunner
 from review_agent.workspace import Worktree, build_isolated_env
+from review_agent.workspace.admin_dir import read_admin_dir
 from tests.support.git_repos import CloneAndWorktree, git, make_clone_and_worktree
 
 RUNNER = SubprocessCommandRunner()
@@ -23,7 +24,15 @@ def worktree(repos: CloneAndWorktree, tmp_path: Path) -> Worktree:
     gh_dir = tmp_path / "isolation-gh"
     gh_dir.mkdir()
     env = build_isolated_env({"PATH": "/usr/bin:/bin"}, gh_dir)
-    return Worktree(repos.worktree, repos.head, repos.clone, RUNNER, env)
+    return Worktree(
+        repos.worktree,
+        repos.head,
+        repos.clone,
+        read_admin_dir(repos.worktree, repos.clone),
+        tmp_path / "index",
+        RUNNER,
+        env,
+    )
 
 
 def test_run_uses_worktree_environment_and_stdin(worktree: Worktree) -> None:

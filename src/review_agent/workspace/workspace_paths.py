@@ -25,6 +25,11 @@ class WorkspacePaths:
         return self.state_dir / "lock"
 
     @property
+    def index(self) -> Path:
+        """The git index review-agent stages into."""
+        return self.state_dir / "index"
+
+    @property
     def gh_config_dir(self) -> Path:
         """The worker's `gh` configuration directory."""
         return self.state_dir / "isolation" / "gh"
