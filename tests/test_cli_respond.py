@@ -1,5 +1,6 @@
 import json
 import logging
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -10,7 +11,7 @@ from review_agent import cli
 from review_agent.cli import app
 from review_agent.errors import WorkerError
 from review_agent.host.github import PAGE_SIZE
-from review_agent.round import RoundRun
+from review_agent.round import RoundRun, WriteKind, WrittenRound
 from review_agent.round_record import (
     SCHEMA_VERSION,
     Round,
@@ -55,15 +56,6 @@ def respond(home: Path, runner: ReplayingCommandRunner, *args: str) -> Result:
 
 def last_stderr_line(outcome: Result) -> str:
     return outcome.stderr.strip().splitlines()[-1]
-
-
-def test_without_dry_run_exits_before_any_call(tmp_path: Path) -> None:
-    write_config(tmp_path)
-    runner = failing_runner()
-    outcome = respond(tmp_path, runner, URL)
-    assert outcome.exit_code == 1
-    assert "only `respond --dry-run` exists yet" in outcome.stderr
-    assert runner.calls == []
 
 
 def changed_pull_request(**fields: object) -> list[ExpectedCall]:
@@ -144,6 +136,7 @@ def test_each_refusal_exits_1(
 
 
 def test_nothing_to_answer(tmp_path: Path) -> None:
+    """The runner holds only reads, so a dry run that wrote would fail the replay."""
     write_config(tmp_path)
     runner = ReplayingCommandRunner(host_calls("abc", empty_threads()))
     outcome = respond(tmp_path, runner, URL, "--dry-run")
@@ -169,15 +162,20 @@ def test_unconfigured_repository_refused_before_any_call(tmp_path: Path) -> None
 
 
 def replace_round(
-    monkeypatch: pytest.MonkeyPatch, dry: RoundRun | BaseException
-) -> None:
-    def replaced(*_: object, **__: object) -> RoundRun:
+    monkeypatch: pytest.MonkeyPatch, given: RoundRun | BaseException
+) -> list[object]:
+    """Make `run_round` give `given`; the list collects each call's `dry_run`."""
+    dry_runs: list[object] = []
+
+    def replaced(*_: object, **options: object) -> RoundRun:
+        dry_runs.append(options["dry_run"])
         logging.getLogger("review_agent.round").info("worker: call 1 (answer): started")
-        if isinstance(dry, BaseException):
-            raise dry
-        return dry
+        if isinstance(given, BaseException):
+            raise given
+        return given
 
     monkeypatch.setattr(cli, "run_round", replaced)
+    return dry_runs
 
 
 def dry_round(failure: WorkerError | None = None) -> RoundRun:
@@ -185,12 +183,21 @@ def dry_round(failure: WorkerError | None = None) -> RoundRun:
     return round_run(repository(), round_)
 
 
+def real_round(written: WrittenRound, failure: WorkerError | None = None) -> RoundRun:
+    return replace(dry_round(), written=written, failure=failure)
+
+
+def handed_off(reason: str) -> WrittenRound:
+    return WrittenRound(writes=[WriteKind.HANDED_TO_PERSON], hand_off_reason=reason)
+
+
 def test_prepared_round_is_printed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    replace_round(monkeypatch, dry_round())
+    dry_runs = replace_round(monkeypatch, dry_round())
     outcome = respond(tmp_path, failing_runner(), URL, "--dry-run")
     assert outcome.exit_code == 0, outcome.stderr
+    assert dry_runs == [True]
     assert "[1] T1  calc.py:4  rejected" in outcome.stdout
     assert "worker: call 1 (answer): started" in outcome.stderr
 
@@ -203,6 +210,46 @@ def test_failure_prints_the_report_then_the_error(
     assert outcome.exit_code == 1
     assert "handed to a person (the model gave up)" in outcome.stdout
     assert last_stderr_line(outcome) == "error: the model gave up"
+
+
+def test_real_round_prints_what_it_did(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    written = WrittenRound(writes=[WriteKind.ROUND_STARTED, WriteKind.ROUND_FINISHED])
+    dry_runs = replace_round(monkeypatch, real_round(written))
+    write_config(tmp_path)
+    outcome = respond(tmp_path, failing_runner(), URL)
+    assert outcome.exit_code == 0, outcome.stderr
+    assert dry_runs == [False]
+    assert outcome.stdout.endswith(
+        "Did\n"
+        "  wrote the round record: round 1, started\n"
+        "  wrote the round record: finished\n"
+    )
+    assert "worker: call 1 (answer): started" in outcome.stderr
+
+
+def test_carried_failure_prints_the_report_then_the_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    failure = WorkerError("the model gave up")
+    replace_round(
+        monkeypatch, real_round(handed_off("the model gave up"), failure=failure)
+    )
+    outcome = respond(tmp_path, failing_runner(), URL)
+    assert outcome.exit_code == 1
+    assert "handed to a person (the model gave up)" in outcome.stdout
+    assert last_stderr_line(outcome) == "error: the model gave up"
+
+
+def test_hand_off_by_verdict_exits_0(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    replace_round(monkeypatch, real_round(handed_off("T1 needs a person")))
+    outcome = respond(tmp_path, failing_runner(), URL)
+    assert outcome.exit_code == 0, outcome.stderr
+    assert "handed to a person (T1 needs a person)" in outcome.stdout
+    assert "error:" not in outcome.stderr
 
 
 def test_ctrl_c_prints_no_report(

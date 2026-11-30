@@ -77,7 +77,3 @@ class ChecksFailedError(ReviewAgentError):
 
 class PushFailedError(ReviewAgentError):
     """git's push failed or did not reach the branch."""
-
-
-class NotBuiltYetError(ReviewAgentError):
-    """The command was asked for something a later slice builds."""

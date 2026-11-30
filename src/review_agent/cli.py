@@ -16,7 +16,7 @@ import typer
 
 from review_agent.config import config_path
 from review_agent.encoding import TEXT_ENCODING
-from review_agent.errors import NotBuiltYetError, ReviewAgentError
+from review_agent.errors import ReviewAgentError
 from review_agent.findings_report import render_findings_report
 from review_agent.host.github import PAGE_SIZE, GitHubHost
 from review_agent.log_formatter import OneLineFormatter
@@ -107,12 +107,8 @@ def respond(
         ),
     ] = False,
 ) -> None:
-    """Judge every finding, fix the real ones, and print the round."""
+    """Judge every finding, fix the real ones, and write the round."""
     with report_errors():
-        if not dry_run:
-            raise NotBuiltYetError(
-                "only `respond --dry-run` exists yet; writing the round comes later"
-            )
         _show_progress()
         runner: CommandRunner = ctx.obj
         host = GitHubHost(runner, PAGE_SIZE)
@@ -124,11 +120,16 @@ def respond(
             workspace,
             ProcessWorker(),
             partial(datetime.now, UTC),
-            dry_run=True,
+            dry_run=dry_run,
         )
         typer.echo(render_respond_report(run), nl=False)
-        if run.prepared is not None and run.prepared.failure is not None:
-            raise run.prepared.failure
+        # A real round records a failure and carries it; a dry run's is the one
+        # the preparation carried.
+        failure = run.failure
+        if failure is None and dry_run and run.prepared is not None:
+            failure = run.prepared.failure
+        if failure is not None:
+            raise failure
 
 
 def clone_url(ref: PullRequestRef) -> str:
