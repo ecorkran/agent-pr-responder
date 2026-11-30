@@ -55,7 +55,8 @@ def run_round(
     The run lock is held from before the first read until the return.
 
     A real run records a `FindingError`, and every failure once the round has
-    started, as a hand-off, and carries it in the result's `failure`.
+    started, as a hand-off, and carries it in the result's `failure`, which
+    the caller must raise.
 
     Raises, with nothing recorded:
         TargetError, ConfigError, RepositoryNotConfiguredError, WorkspaceError

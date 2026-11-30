@@ -32,7 +32,7 @@ from review_agent.workspace.repository_env import clone_repository_env
 from review_agent.workspace.run_git import run_git, run_git_result
 from review_agent.workspace.run_lock import run_lock
 from review_agent.workspace.run_lock_token import RunLock
-from review_agent.workspace.workspace_paths import WorkspacePaths
+from review_agent.workspace.workspace_paths import WorkspacePaths, lock_path
 from review_agent.workspace.worktree import Worktree
 
 logger = logging.getLogger(__name__)
@@ -96,12 +96,18 @@ class Workspace:
     ) -> Generator[Worktree]:
         """Refresh the clone, add the worktree; remove it however it ends.
 
-        `lock` shows that the caller holds the run lock: a marker makes this
-        delete a clone, which is safe only under it.
+        `lock` is the held run lock: a marker makes this delete a clone, which
+        is safe only under it. A lock on another file is refused; one kept
+        after its block is not detected.
 
         Raises:
-            WorkspaceError: any step failed.
+            WorkspaceError: `lock` is not this workspace's, or any step failed.
         """
+        if lock.path != lock_path(self._state_dir):
+            raise WorkspaceError(
+                f"the run lock {lock.path} is not this workspace's: "
+                "take it with Workspace.run_lock()"
+            )
         paths = WorkspacePaths(self._state_dir, pull_request.ref)
         remove_tree(paths.gh_config_dir)
         make_directory(paths.gh_config_dir)

@@ -21,7 +21,7 @@ KEY_NOT_SET_EXIT_CODE = 1
 def read_commit_identity(
     runner: CommandRunner, cwd: Path, parent_env: Mapping[str, str]
 ) -> CommitIdentity:
-    """The operator's name and email, as git itself would read them.
+    """The operator's name and email from git's global configuration.
 
     Raises:
         WorkspaceError: a value is not set, or git cannot read the configuration.

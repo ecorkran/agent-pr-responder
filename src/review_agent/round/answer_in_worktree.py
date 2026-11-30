@@ -75,8 +75,9 @@ def answer_in_worktree(
                     written=real.written,
                 )
     except ReviewAgentError as error:
-        # Not raised here: the round started, so its end is recorded and the
-        # report printed before the command raises the failure.
+        # A deliberate exception to the re-raise rule (design D8): the round
+        # started, so its end is recorded and the error returned in `failure`.
+        # The caller of `run_round` must raise it, after the report.
         logger.exception("round %d failed", started.number)
         failure = failure or error
         record_hand_off(real, started, failure, workspace)

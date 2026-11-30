@@ -89,6 +89,23 @@ def test_lock_released_after_exception(tmp_path: Path) -> None:
     assert lock_is_free(lock_path(local.paths.state_dir))
 
 
+def test_open_worktree_refuses_another_state_directorys_lock(tmp_path: Path) -> None:
+    local = local_workspace(tmp_path)
+    other = Workspace(
+        SubprocessCommandRunner(),
+        tmp_path / "other",
+        lambda ref: str(local.origin),
+        local.parent_env,
+    )
+    with (
+        other.run_lock() as lock,
+        pytest.raises(WorkspaceError, match="is not this workspace's"),
+        local.workspace.open_worktree(pull_request(local.head), lock),
+    ):
+        pytest.fail("the block must not run")
+    assert not local.paths.state_dir.exists()
+
+
 def test_isolation_gh_is_emptied(tmp_path: Path) -> None:
     local = local_workspace(tmp_path)
     leftover = local.paths.gh_config_dir / "hosts.yml"
