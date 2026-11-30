@@ -9,14 +9,19 @@ from review_agent.workspace.repository_env import clone_repository_env
 from tests.support.git_repos import commit_file, git
 from tests.support.recording_runner import RecordingRunner, git_subcommand
 from tests.support.replaying_runner import RecordedCall
-from tests.support.workspace_setup import LocalWorkspace, local_workspace, pull_request
+from tests.support.workspace_setup import (
+    LocalWorkspace,
+    local_workspace,
+    locked_worktree,
+    pull_request,
+)
 
 NETWORK = {"clone", "fetch"}
 HOOK_SETTINGS = [f"core.hooksPath={os.devnull}", "core.fsmonitor=false"]
 
 
 def run_once(local: LocalWorkspace, head: str | None = None) -> None:
-    with local.workspace.open_worktree(pull_request(head or local.head)):
+    with locked_worktree(local.workspace, pull_request(head or local.head)):
         pass
 
 
@@ -26,7 +31,7 @@ def test_first_run_clones_and_second_refreshes(tmp_path: Path) -> None:
     assert (local.paths.clone / "HEAD").is_file()
     new_head = commit_file(local.origin, "file.txt", "two\n", local.env)
     git(local.origin, "update-ref", "refs/pull/1/head", new_head, env=local.env)
-    with local.workspace.open_worktree(pull_request(new_head)) as worktree:
+    with locked_worktree(local.workspace, pull_request(new_head)) as worktree:
         assert (
             git(worktree.path, "rev-parse", "HEAD", env=local.env).strip() == new_head
         )
@@ -72,7 +77,7 @@ def test_marker_at_start_remakes_the_clone(tmp_path: Path) -> None:
     run_once(local)
     plant_ref(local)
     local.paths.marker.write_text("")
-    with local.workspace.open_worktree(pull_request(local.head)):
+    with locked_worktree(local.workspace, pull_request(local.head)):
         assert not planted_ref_exists(local)
 
 
@@ -92,7 +97,7 @@ def test_marker_exists_during_clone_and_fetch(tmp_path: Path) -> None:
     # A run killed during the fetch leaves its marker; the next run remakes.
     shutil.copy(saved_marker, local.paths.marker)
     plant_ref(local)
-    with local.workspace.open_worktree(pull_request(local.head)):
+    with locked_worktree(local.workspace, pull_request(local.head)):
         assert not planted_ref_exists(local)
 
 
@@ -119,7 +124,7 @@ def test_only_clone_and_fetch_get_the_parent_environment(tmp_path: Path) -> None
 
 def test_end_of_run_removes_the_state_index(tmp_path: Path) -> None:
     local = local_workspace(tmp_path)
-    with local.workspace.open_worktree(pull_request(local.head)) as worktree:
+    with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
         worktree.tree_id()
         assert local.paths.index.is_file()
     assert not local.paths.index.exists()

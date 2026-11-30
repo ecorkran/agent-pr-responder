@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import logging
 from collections.abc import Callable, Generator, Mapping
+from contextlib import AbstractContextManager
 from pathlib import Path
 
 from review_agent.errors import WorkspaceError
@@ -28,6 +29,7 @@ from review_agent.workspace.refresh_clone import refresh_clone
 from review_agent.workspace.repository_env import clone_repository_env
 from review_agent.workspace.run_git import run_git, run_git_result
 from review_agent.workspace.run_lock import run_lock
+from review_agent.workspace.run_lock_token import RunLock
 from review_agent.workspace.workspace_paths import WorkspacePaths
 from review_agent.workspace.worktree import Worktree
 
@@ -50,34 +52,45 @@ class Workspace:
         self._clone_url_for = clone_url_for
         self._parent_env = dict(parent_env)
 
-    @contextlib.contextmanager
-    def open_worktree(self, pull_request: PullRequest) -> Generator[Worktree]:
-        """Lock, refresh the clone, add the worktree; remove it however it ends.
+    def run_lock(self) -> AbstractContextManager[RunLock]:
+        """Hold the run lock for the block, making the state directory first.
 
         Raises:
-            WorkspaceError: any step failed, or a run is in progress.
+            WorkspaceError: the lock cannot be taken, or a run is in progress.
+        """
+        return run_lock(self._state_dir)
+
+    @contextlib.contextmanager
+    def open_worktree(
+        self, pull_request: PullRequest, lock: RunLock
+    ) -> Generator[Worktree]:
+        """Refresh the clone, add the worktree; remove it however it ends.
+
+        `lock` shows that the caller holds the run lock: a marker makes this
+        delete a clone, which is safe only under it.
+
+        Raises:
+            WorkspaceError: any step failed.
         """
         paths = WorkspacePaths(self._state_dir, pull_request.ref)
-        make_directory(self._state_dir)
-        with run_lock(paths.lock):
-            remove_tree(paths.gh_config_dir)
-            make_directory(paths.gh_config_dir)
-            env = build_isolated_env(self._parent_env, paths.gh_config_dir)
-            check_git_version(self._runner, self._state_dir, env)
-            self._start_marker(paths, env)
-            worktree: Worktree | None = None
-            snapshot: CloneSnapshot | None = None
-            try:
-                worktree = self._prepare(paths, env, pull_request)
-                snapshot = worktree.clone_snapshot()
-                yield worktree
-            except BaseException:
-                # The block's error is the one raised; end failures are logged.
-                self._end(paths, env, snapshot, worktree)
-                raise
-            failures = self._end(paths, env, snapshot, worktree)
-            if failures:
-                raise failures[0]
+        remove_tree(paths.gh_config_dir)
+        make_directory(paths.gh_config_dir)
+        env = build_isolated_env(self._parent_env, paths.gh_config_dir)
+        check_git_version(self._runner, self._state_dir, env)
+        self._start_marker(paths, env)
+        worktree: Worktree | None = None
+        snapshot: CloneSnapshot | None = None
+        try:
+            worktree = self._prepare(paths, env, pull_request)
+            snapshot = worktree.clone_snapshot()
+            yield worktree
+        except BaseException:
+            # The block's error is the one raised; end failures are logged.
+            self._end(paths, env, snapshot, worktree)
+            raise
+        failures = self._end(paths, env, snapshot, worktree)
+        if failures:
+            raise failures[0]
 
     def _end(
         self,

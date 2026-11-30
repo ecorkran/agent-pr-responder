@@ -11,7 +11,11 @@ import pytest
 from review_agent.workspace import Worktree
 from tests.support.git_repos import CloneAndWorktree, git
 from tests.support.round_setup import real_worktree
-from tests.support.workspace_setup import local_workspace, pull_request
+from tests.support.workspace_setup import (
+    local_workspace,
+    locked_worktree,
+    pull_request,
+)
 
 CHANGED = {"file.txt": "changed\n", ".gitattributes": "* filter=planted\n"}
 
@@ -80,14 +84,14 @@ def test_commondir_in_the_administrative_directory(
 def test_commondir_at_the_clones_root(tmp_path: Path) -> None:
     local = local_workspace(tmp_path)
     head = pull_request(local.head)
-    with local.workspace.open_worktree(head):
+    with locked_worktree(local.workspace, head):
         pass
     marker = tmp_path / "filter-ran"
     planted = planted_repository(tmp_path, local.paths.clone, marker)
     # A `rev-parse` that read this would look for the fetched ref here.
     git(planted, "remote", "set-url", "origin", str(tmp_path / "absent"))
     (local.paths.clone / "commondir").write_text(f"{planted}\n", encoding="utf-8")
-    with local.workspace.open_worktree(head) as worktree:
+    with locked_worktree(local.workspace, head) as worktree:
         write_changes(worktree.path)
         assert worktree.tree_id() == untouched_tree(tmp_path)
     assert not marker.exists()

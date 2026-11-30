@@ -12,17 +12,17 @@ TEMPORARY_CLONE_SUFFIX = ".git.tmp"
 MARKER_SUFFIX = ".in-use"
 
 
+def lock_path(state_dir: Path) -> Path:
+    """The run lock's file, one for the whole state directory."""
+    return state_dir / "lock"
+
+
 @dataclass(frozen=True)
 class WorkspacePaths:
     """The state directory's paths for one pull request."""
 
     state_dir: Path
     ref: PullRequestRef
-
-    @property
-    def lock(self) -> Path:
-        """The run lock's file."""
-        return self.state_dir / "lock"
 
     @property
     def index(self) -> Path:

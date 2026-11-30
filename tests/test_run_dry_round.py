@@ -8,7 +8,7 @@ from review_agent.errors import RoundRefusedError, SetupFailedError
 from review_agent.host.github import PAGE_SIZE, GitHubHost
 from review_agent.round import run_dry_round
 from review_agent.workspace import Workspace
-from review_agent.workspace.workspace_paths import WorkspacePaths
+from review_agent.workspace.workspace_paths import WorkspacePaths, lock_path
 from tests.support.dry_round_setup import (
     NUMBER,
     URL,
@@ -46,8 +46,12 @@ def assert_nothing_left(tmp_path: Path) -> None:
     paths = WorkspacePaths(tmp_path / "state", REF)
     assert not paths.worktree.exists()
     assert not paths.marker.exists()
-    with paths.lock.open("a") as handle:
+    with lock_path(paths.state_dir).open("a") as handle:
         fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def assert_only_the_lock(state_dir: Path) -> None:
+    assert [path.name for path in state_dir.iterdir()] == ["lock"]
 
 
 def test_nothing_to_answer_opens_nothing(tmp_path: Path) -> None:
@@ -57,7 +61,7 @@ def test_nothing_to_answer_opens_nothing(tmp_path: Path) -> None:
     dry = run_dry_round(URL, write_config(tmp_path), host, workspace, worker)
     assert dry.prepared is None and dry.findings == ()
     assert worker.prompts == []
-    assert not (tmp_path / "state").exists()
+    assert_only_the_lock(tmp_path / "state")
 
 
 def test_full_run(tmp_path: Path) -> None:
@@ -98,7 +102,7 @@ def test_refusal_before_threads_and_clone(tmp_path: Path) -> None:
             RejectingWorker(),
         )
     assert len(host_runner.calls) == 3
-    assert not (tmp_path / "state").exists()
+    assert_only_the_lock(tmp_path / "state")
 
 
 def test_setup_failure_raises_before_the_worker(tmp_path: Path) -> None:

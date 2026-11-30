@@ -131,7 +131,8 @@ def test_each_refusal_exits_1(
     assert outcome.exit_code == 1
     assert message in last_stderr_line(outcome)
     runner.assert_all_called()
-    assert not (tmp_path / "state").exists()
+    state_dir = tmp_path / "state" / "review-agent"
+    assert [path.name for path in state_dir.iterdir()] == ["lock"]
 
 
 def test_nothing_to_answer(tmp_path: Path) -> None:

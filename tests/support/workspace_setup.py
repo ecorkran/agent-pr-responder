@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
+from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
 
 from review_agent.host.port import PullRequest, PullRequestState, RepositoryPermission
 from review_agent.process import CommandRunner, SubprocessCommandRunner
 from review_agent.target import PullRequestRef
-from review_agent.workspace import Workspace
+from review_agent.workspace import Workspace, Worktree
 from review_agent.workspace.workspace_paths import WorkspacePaths
 from tests.support.git_repos import git_env, make_origin
 
@@ -56,3 +58,13 @@ def local_workspace(
         dict(os.environ),
     )
     return LocalWorkspace(workspace, origin, head, WorkspacePaths(state, REF), env)
+
+
+@contextlib.contextmanager
+def locked_worktree(workspace: Workspace, request: PullRequest) -> Generator[Worktree]:
+    """The worktree opened under the run lock, as a round opens it."""
+    with (
+        workspace.run_lock() as lock,
+        workspace.open_worktree(request, lock) as worktree,
+    ):
+        yield worktree

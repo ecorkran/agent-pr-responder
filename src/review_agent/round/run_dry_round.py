@@ -20,17 +20,20 @@ def run_dry_round(
 ) -> DryRound:
     """Read, refuse or prepare the round; the worktree is gone when this returns.
 
+    The run lock is held from before the first read until the return.
+
     Raises:
         RoundRefusedError, the read errors, WorkspaceError (before the worker),
         SetupFailedError. A failure after the worker starts is in `prepared`.
     """
-    state = read_review_state(
-        url, config_path, host, before_findings=check_round_can_start
-    )
-    findings = tuple(unanswered_findings(state.selection))
-    if not findings:
-        return DryRound(state=state, findings=(), setup=None, prepared=None)
-    with workspace.open_worktree(state.pull_request) as worktree:
-        setup = run_setup(worktree, state.repository)
-        prepared = prepare_round(findings, state.repository, worktree, worker)
-    return DryRound(state=state, findings=findings, setup=setup, prepared=prepared)
+    with workspace.run_lock() as lock:
+        state = read_review_state(
+            url, config_path, host, before_findings=check_round_can_start
+        )
+        findings = tuple(unanswered_findings(state.selection))
+        if not findings:
+            return DryRound(state=state, findings=(), setup=None, prepared=None)
+        with workspace.open_worktree(state.pull_request, lock) as worktree:
+            setup = run_setup(worktree, state.repository)
+            prepared = prepare_round(findings, state.repository, worktree, worker)
+        return DryRound(state=state, findings=findings, setup=setup, prepared=prepared)
