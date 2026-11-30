@@ -8,8 +8,8 @@ PULL_REQUEST_QUERY = """\
 query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
-      url title state author { login } headRefName headRefOid
-      isCrossRepository headRepository { viewerPermission }
+      id url title state author { login } baseRefName headRefName headRefOid
+      isDraft isCrossRepository headRepository { viewerPermission }
     }
   }
 }"""
@@ -45,5 +45,39 @@ query(
         nodes { id author { login } body createdAt url }
       }
     }
+  }
+}"""
+
+REVIEWS_QUERY = """\
+query(
+  $owner: String!, $name: String!, $number: Int!, $pageSize: Int!, $cursor: String
+) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      reviews(first: $pageSize, after: $cursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes { id author { login } submittedAt }
+      }
+    }
+  }
+}"""
+
+# `totalCount` here counts events the query does not return, so the newest
+# event's id is what shows that a request was recorded.
+LATEST_REVIEW_REQUEST_QUERY = """\
+query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      timelineItems(itemTypes: [REVIEW_REQUESTED_EVENT], last: 1) {
+        nodes { ... on ReviewRequestedEvent { id } }
+      }
+    }
+  }
+}"""
+
+BRANCH_HEAD_QUERY = """\
+query($owner: String!, $name: String!, $qualifiedName: String!) {
+  repository(owner: $owner, name: $name) {
+    ref(qualifiedName: $qualifiedName) { target { oid } }
   }
 }"""

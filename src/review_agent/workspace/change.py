@@ -7,7 +7,8 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Change:
-    """`git diff --cached {head}` with `--stat`, and in full."""
+    """`git diff {head} {tree}` with `--stat`, and in full."""
 
     stat: str
     diff: str
+    tree: str

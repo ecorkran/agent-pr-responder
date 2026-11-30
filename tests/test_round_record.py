@@ -142,12 +142,15 @@ GOOD = render_round_record(sample_record())
 def test_find_none() -> None:
     lookup = find_round_record([comment("hello")], OPERATOR)
     assert (lookup.record, lookup.error, lookup.ignored_count) == (None, None, 0)
+    assert lookup.comment is None
 
 
 def test_find_one_by_operator() -> None:
-    lookup = find_round_record([comment("hi", n=1), comment(GOOD, n=2)], OPERATOR)
+    record_comment = comment(GOOD, n=2)
+    lookup = find_round_record([comment("hi", n=1), record_comment], OPERATOR)
     assert lookup.record == sample_record()
     assert lookup.error is None
+    assert lookup.comment == record_comment
 
 
 def test_find_login_differing_in_case() -> None:
@@ -162,12 +165,15 @@ def test_find_two_by_operator() -> None:
     assert lookup.error is not None
     assert first.url in str(lookup.error)
     assert second.url in str(lookup.error)
+    assert lookup.comment is None
 
 
 def test_find_unparsable_returns_error() -> None:
-    lookup = find_round_record([comment(block("{bad"))], OPERATOR)
+    unreadable = comment(block("{bad"))
+    lookup = find_round_record([unreadable], OPERATOR)
     assert lookup.record is None
     assert isinstance(lookup.error, RoundRecordError)
+    assert lookup.comment == unreadable
 
 
 def test_find_ignores_other_author() -> None:

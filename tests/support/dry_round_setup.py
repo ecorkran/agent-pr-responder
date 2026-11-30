@@ -14,6 +14,7 @@ from tests.support.gh import (
     comments_argv,
     pull_request_argv,
     result,
+    reviews_argv,
     threads_argv,
     viewer_argv,
 )
@@ -58,12 +59,13 @@ def empty_threads() -> str:
 
 
 def host_calls(head_sha: str, threads: str | None = None) -> list[ExpectedCall]:
-    """Exactly the four reads `findings` makes, over the changed responses."""
+    """The reads of a dry round with findings, over the changed responses."""
     page = 100
     return [
         ExpectedCall(viewer_argv(), result(load_fixture("viewer.json"))),
         ExpectedCall(pull_request_argv(), result(open_pull_request(head_sha))),
         ExpectedCall(comments_argv(page), result(load_fixture("comments.json"))),
+        ExpectedCall(reviews_argv(page), result(load_fixture("reviews.json"))),
         ExpectedCall(
             threads_argv(page), result(threads or load_fixture("threads.json"))
         ),

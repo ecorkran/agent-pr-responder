@@ -8,7 +8,9 @@ import pytest
 from review_agent.errors import WorkspaceError
 from review_agent.process import SubprocessCommandRunner
 from review_agent.workspace import Worktree, build_isolated_env
+from review_agent.workspace.admin_dir import read_admin_dir
 from tests.support.git_repos import CloneAndWorktree, git, make_clone_and_worktree
+from tests.support.workspace_setup import parent_environment, write_global_config
 
 RUNNER = SubprocessCommandRunner()
 
@@ -23,7 +25,16 @@ def worktree(repos: CloneAndWorktree, tmp_path: Path) -> Worktree:
     gh_dir = tmp_path / "isolation-gh"
     gh_dir.mkdir()
     env = build_isolated_env({"PATH": "/usr/bin:/bin"}, gh_dir)
-    return Worktree(repos.worktree, repos.head, repos.clone, RUNNER, env)
+    return Worktree(
+        repos.worktree,
+        repos.head,
+        repos.clone,
+        read_admin_dir(repos.worktree, repos.clone),
+        tmp_path / "index",
+        RUNNER,
+        env,
+        parent_env=parent_environment(write_global_config(tmp_path)),
+    )
 
 
 def test_run_uses_worktree_environment_and_stdin(worktree: Worktree) -> None:
@@ -66,17 +77,33 @@ def test_ignored_file_is_not_a_change(worktree: Worktree) -> None:
 def test_read_change_shows_modified_and_untracked(worktree: Worktree) -> None:
     (worktree.path / "file.txt").write_text("two\n")
     (worktree.path / "new.txt").write_text("new\n")
-    worktree.tree_id()
-    change = worktree.read_change()
+    tree = worktree.tree_id()
+    change = worktree.read_change(tree)
     assert "file.txt" in change.stat and "new.txt" in change.stat
     assert "+two" in change.diff and "+new" in change.diff
+    assert change.tree == tree
+
+
+def test_tracked_file_matched_by_gitignore_stays(worktree: Worktree) -> None:
+    head_tree = worktree.tree_id()
+    (worktree.path / ".gitignore").write_text("file.txt\n")
+    tree = worktree.tree_id()
+    assert worktree.changed_paths(head_tree, tree) == [".gitignore"]
+    assert "deleted" not in worktree.read_change(tree).diff
+
+
+def test_workers_git_diff_shows_the_edits_so_far(worktree: Worktree) -> None:
+    (worktree.path / "file.txt").write_text("two\n")
+    worktree.tree_id()
+    result = worktree.run(["git", "diff"], timeout=10)
+    assert "+two" in result.stdout
 
 
 def test_change_not_utf8_is_a_workspace_error(worktree: Worktree) -> None:
     (worktree.path / "file.txt").write_bytes(b"caf\xe9\n")
-    worktree.tree_id()
+    tree = worktree.tree_id()
     with pytest.raises(WorkspaceError, match="UTF-8"):
-        worktree.read_change()
+        worktree.read_change(tree)
 
 
 def test_snapshot_commit(worktree: Worktree, repos: CloneAndWorktree) -> None:

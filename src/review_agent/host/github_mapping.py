@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from review_agent.host.github_responses import (
     Author,
     CommentNode,
     PullRequestNode,
+    ReviewNode,
     ThreadCommentNode,
     ThreadNode,
 )
@@ -14,6 +17,7 @@ from review_agent.host.port import (
     PullRequest,
     PullRequestComment,
     ReviewThread,
+    SubmittedReview,
     ThreadComment,
 )
 from review_agent.target import PullRequestRef
@@ -40,6 +44,9 @@ def to_pull_request(ref: PullRequestRef, node: PullRequestNode) -> PullRequest:
             if node.headRepository is None
             else node.headRepository.viewerPermission
         ),
+        id=node.id,
+        base_ref=node.baseRefName,
+        is_draft=node.isDraft,
     )
 
 
@@ -75,6 +82,19 @@ def to_pull_request_comment(node: CommentNode) -> PullRequestComment:
         created_at=node.createdAt,
         url=node.url,
     )
+
+
+def to_submitted_reviews(nodes: Sequence[ReviewNode]) -> list[SubmittedReview]:
+    """Return the port's reviews, leaving out those not submitted yet."""
+    return [
+        SubmittedReview(
+            id=node.id,
+            author_login=_login(node.author),
+            submitted_at=node.submittedAt,
+        )
+        for node in nodes
+        if node.submittedAt is not None
+    ]
 
 
 def _login(author: Author | None) -> str | None:

@@ -6,6 +6,7 @@ from pydantic import ValidationError
 from review_agent.host.github_responses import (
     CommentsResponse,
     PullRequestResponse,
+    ReviewsResponse,
     ThreadsResponse,
     ViewerResponse,
 )
@@ -80,5 +81,21 @@ def test_unknown_permission_fails() -> None:
     data["data"]["repository"]["pullRequest"]["headRepository"] = {
         "viewerPermission": "OWNER"
     }
+    with pytest.raises(ValidationError):
+        PullRequestResponse.model_validate(data)
+
+
+def test_recorded_reviews() -> None:
+    response = ReviewsResponse.model_validate_json(load_fixture("reviews.json"))
+    assert response.data is not None and response.data.repository is not None
+    pull_request = response.data.repository.pullRequest
+    assert pull_request is not None
+    assert len(pull_request.reviews.nodes) == 6
+
+
+@pytest.mark.parametrize("field", ["id", "baseRefName", "isDraft"])
+def test_pull_request_without_a_new_field_fails(field: str) -> None:
+    data = json.loads(load_fixture("pull-request.json"))
+    del data["data"]["repository"]["pullRequest"][field]
     with pytest.raises(ValidationError):
         PullRequestResponse.model_validate(data)

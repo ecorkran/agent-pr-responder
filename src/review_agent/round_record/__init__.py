@@ -9,6 +9,7 @@ from review_agent.round_record.round import Round
 from review_agent.round_record.round_record import SCHEMA_VERSION, RoundRecord
 from review_agent.round_record.round_state import RoundState
 from review_agent.round_record.verdict import Verdict
+from review_agent.round_record.writer import RoundRecordWriter
 
 __all__ = [
     "ROUND_RECORD_MARKER",
@@ -16,6 +17,7 @@ __all__ = [
     "Round",
     "RoundRecord",
     "RoundRecordLookup",
+    "RoundRecordWriter",
     "RoundState",
     "Verdict",
     "find_round_record",

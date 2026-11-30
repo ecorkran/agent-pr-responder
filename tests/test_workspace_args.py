@@ -35,7 +35,12 @@ def test_local_calls_get_hook_settings_only(arguments: list[str]) -> None:
 
 
 @pytest.mark.parametrize(
-    "arguments", [["clone", "--bare", "url", "path"], ["fetch", "origin", "ref"]]
+    "arguments",
+    [
+        ["clone", "--bare", "url", "path"],
+        ["fetch", "origin", "ref"],
+        ["push", "origin", "abc:refs/heads/branch"],
+    ],
 )
-def test_clone_and_fetch_get_the_credential_settings(arguments: list[str]) -> None:
+def test_network_calls_get_the_credential_settings(arguments: list[str]) -> None:
     assert build_git_args(arguments) == ["git", *HOOKS, *CREDENTIALS, *arguments]

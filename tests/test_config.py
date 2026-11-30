@@ -21,6 +21,7 @@ checks = [["uv", "run", "pytest"], ["uv", "run", "ruff", "check"]]
 own_review = ["sq", "review", "code", "--cwd", "{worktree}", "--diff", \
 "{head}..{change}", "--no-save", "--profile", "sdk", "--model", "claude-sonnet-5-5"]
 command_timeout_seconds = 1800
+crashed_round_age_seconds = 14400
 
 [repositories."github.com/cli/cli".worker]
 profile = "sdk"
@@ -169,6 +170,7 @@ BASE_LINES = {
     "round_limit": "round_limit = 2",
     "checks": 'checks = [["true"]]',
     "command_timeout_seconds": "command_timeout_seconds = 60",
+    "crashed_round_age_seconds": "crashed_round_age_seconds = 14400",
     "setup": 'setup = ["uv", "sync"]',
     "own_review": 'own_review = ["sq", "{worktree}", "{head}..{change}"]',
 }
@@ -233,7 +235,15 @@ def test_section_without_setup_and_own_review(tmp_path: Path) -> None:
     assert loaded.own_review is None
 
 
-@pytest.mark.parametrize("key", ["round_limit", "checks", "command_timeout_seconds"])
+@pytest.mark.parametrize(
+    "key",
+    [
+        "round_limit",
+        "checks",
+        "command_timeout_seconds",
+        "crashed_round_age_seconds",
+    ],
+)
 def test_missing_required_key(tmp_path: Path, key: str) -> None:
     message = load_error(tmp_path, section_text({key: None}))
     assert f"{TOML_KEY}.{key}" in message
@@ -263,6 +273,24 @@ INVALID_VALUES: list[tuple[str, dict[str, str | None], dict[str, str | None], st
         {"command_timeout_seconds": "command_timeout_seconds = 0"},
         {},
         "command_timeout_seconds",
+    ),
+    (
+        "zero crashed-round age",
+        {"crashed_round_age_seconds": "crashed_round_age_seconds = 0"},
+        {},
+        "crashed_round_age_seconds",
+    ),
+    (
+        "empty requested reviewer",
+        {"request_review_from": 'request_review_from = ""'},
+        {},
+        "request_review_from",
+    ),
+    (
+        "requested reviewer with a space",
+        {"request_review_from": 'request_review_from = "a b"'},
+        {},
+        "request_review_from",
     ),
     ("zero worker timeout", {}, {"timeout_seconds": "timeout_seconds = 0"}, "worker"),
     ("empty profile", {}, {"profile": 'profile = ""'}, "worker.profile"),
@@ -307,3 +335,41 @@ def test_slice_100_section_names_every_missing_key(tmp_path: Path) -> None:
     message = load_error(tmp_path, f'[{TOML_KEY}]\nreviewers = ["x"]\n')
     for key in ("round_limit", "checks", "command_timeout_seconds", "worker"):
         assert f"{TOML_KEY}.{key}" in message
+
+
+def test_review_request_keys_load(tmp_path: Path) -> None:
+    loaded = load_section(
+        tmp_path,
+        section_text(
+            {
+                "request_review_from": 'request_review_from = "@copilot"',
+                "request_review": "request_review = true",
+            }
+        ),
+    )
+    assert loaded.crashed_round_age_seconds == 14400
+    assert loaded.request_review_from == "@copilot"
+    assert loaded.request_review is True
+
+
+def test_review_request_keys_are_optional(tmp_path: Path) -> None:
+    loaded = load_section(tmp_path, section_text())
+    assert loaded.request_review_from is None
+    assert loaded.request_review is None
+
+
+def test_request_review_false_loads_without_a_reviewer(tmp_path: Path) -> None:
+    text = section_text({"request_review": "request_review = false"})
+    assert load_section(tmp_path, text).request_review is False
+
+
+def test_request_review_true_needs_a_reviewer(tmp_path: Path) -> None:
+    text = section_text({"request_review": "request_review = true"})
+    message = load_error(tmp_path, text)
+    assert TOML_KEY in message
+    assert "request_review = true needs request_review_from" in message
+
+
+def test_slice_101_section_stops_loading(tmp_path: Path) -> None:
+    text = section_text({"crashed_round_age_seconds": None})
+    assert f"{TOML_KEY}.crashed_round_age_seconds" in load_error(tmp_path, text)

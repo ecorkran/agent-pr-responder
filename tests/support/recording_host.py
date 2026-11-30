@@ -1,0 +1,226 @@
+"""A HostPort held in memory, recording every call and applying every write."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field, replace
+from enum import StrEnum
+from pathlib import Path
+
+from review_agent.host.port import (
+    Operator,
+    PullRequest,
+    PullRequestComment,
+    ReviewThread,
+    SubmittedReview,
+    ThreadComment,
+)
+from review_agent.target import PullRequestRef
+from tests.support.findings import CREATED_AT
+from tests.support.git_repos import git
+
+
+class HostMethod(StrEnum):
+    """The methods of `HostPort`."""
+
+    IDENTIFY_OPERATOR = "identify_operator"
+    READ_PULL_REQUEST = "read_pull_request"
+    READ_REVIEW_THREADS = "read_review_threads"
+    READ_COMMENTS = "read_comments"
+    READ_REVIEWS = "read_reviews"
+    READ_BRANCH_HEAD = "read_branch_head"
+    PUSHES_BRING_REVIEW = "pushes_bring_review"
+    REPLY_TO_THREAD = "reply_to_thread"
+    RESOLVE_THREAD = "resolve_thread"
+    CREATE_COMMENT = "create_comment"
+    UPDATE_COMMENT = "update_comment"
+    REQUEST_REVIEW = "request_review"
+
+
+WRITE_METHODS = frozenset(
+    {
+        HostMethod.REPLY_TO_THREAD,
+        HostMethod.RESOLVE_THREAD,
+        HostMethod.CREATE_COMMENT,
+        HostMethod.UPDATE_COMMENT,
+        HostMethod.REQUEST_REVIEW,
+    }
+)
+
+
+@dataclass(frozen=True)
+class HostCall:
+    """One call and its arguments, without `ref`."""
+
+    method: HostMethod
+    arguments: tuple[object, ...]
+
+
+@dataclass(frozen=True)
+class Failure:
+    """Raise `error` on the nth call of `method`, before or after it applies."""
+
+    method: HostMethod
+    error: BaseException
+    on_call: int
+    after: bool
+
+
+@dataclass
+class RecordingHost:
+    """The pull request's state on a host, as one test sets it up.
+
+    A branch's head comes from `branch_heads` when it names the branch, else
+    from the repository at `origin`.
+    """
+
+    operator: Operator
+    pull_request: PullRequest
+    comments: list[PullRequestComment] = field(default_factory=list[PullRequestComment])
+    threads: list[ReviewThread] = field(default_factory=list[ReviewThread])
+    reviews: list[SubmittedReview] = field(default_factory=list[SubmittedReview])
+    origin: Path | None = None
+    git_env: Mapping[str, str] | None = None
+    branch_heads: dict[str, str | None] = field(default_factory=dict[str, str | None])
+    brings_review: bool = False
+    review_requests: list[str] = field(default_factory=list[str])
+    calls: list[HostCall] = field(default_factory=list[HostCall])
+    failures: list[Failure] = field(default_factory=list[Failure])
+
+    def fail(
+        self,
+        method: HostMethod,
+        error: BaseException,
+        *,
+        on_call: int = 1,
+        after: bool = False,
+    ) -> None:
+        """Script one failure."""
+        self.failures.append(Failure(method, error, on_call, after))
+
+    def methods(self) -> list[HostMethod]:
+        """The methods called, in order."""
+        return [call.method for call in self.calls]
+
+    def writes(self) -> list[HostCall]:
+        """The calls that write, in order."""
+        return [call for call in self.calls if call.method in WRITE_METHODS]
+
+    def identify_operator(self, host: str) -> Operator:
+        return self._call(HostMethod.IDENTIFY_OPERATOR, (host,), lambda: self.operator)
+
+    def read_pull_request(self, ref: PullRequestRef) -> PullRequest:
+        return self._call(HostMethod.READ_PULL_REQUEST, (), lambda: self.pull_request)
+
+    def read_review_threads(self, ref: PullRequestRef) -> list[ReviewThread]:
+        return self._call(
+            HostMethod.READ_REVIEW_THREADS, (), lambda: list(self.threads)
+        )
+
+    def read_comments(self, ref: PullRequestRef) -> list[PullRequestComment]:
+        return self._call(HostMethod.READ_COMMENTS, (), lambda: list(self.comments))
+
+    def read_reviews(self, ref: PullRequestRef) -> list[SubmittedReview]:
+        return self._call(HostMethod.READ_REVIEWS, (), lambda: list(self.reviews))
+
+    def read_branch_head(self, ref: PullRequestRef, branch: str) -> str | None:
+        return self._call(
+            HostMethod.READ_BRANCH_HEAD, (branch,), lambda: self._head_of(branch)
+        )
+
+    def pushes_bring_review(self, pull_request: PullRequest) -> bool:
+        return self._call(
+            HostMethod.PUSHES_BRING_REVIEW, (), lambda: self.brings_review
+        )
+
+    def reply_to_thread(self, ref: PullRequestRef, thread_id: str, body: str) -> None:
+        def apply() -> None:
+            index, thread = self._thread(thread_id)
+            number = len(thread.comments) + 1
+            url = f"{self.pull_request.url}#reply-{thread_id}-{number}"
+            reply = ThreadComment(self.operator.login, body, CREATED_AT, url)
+            self.threads[index] = replace(thread, comments=(*thread.comments, reply))
+
+        self._call(HostMethod.REPLY_TO_THREAD, (thread_id, body), apply)
+
+    def resolve_thread(self, ref: PullRequestRef, thread_id: str) -> None:
+        def apply() -> None:
+            index, thread = self._thread(thread_id)
+            self.threads[index] = replace(thread, is_resolved=True)
+
+        self._call(HostMethod.RESOLVE_THREAD, (thread_id,), apply)
+
+    def create_comment(
+        self, ref: PullRequestRef, pull_request_id: str, body: str
+    ) -> PullRequestComment:
+        def apply() -> PullRequestComment:
+            number = len(self.comments) + 1
+            comment = PullRequestComment(
+                f"IC_{number}",
+                self.operator.login,
+                body,
+                CREATED_AT,
+                f"{self.pull_request.url}#issuecomment-{number}",
+            )
+            self.comments.append(comment)
+            return comment
+
+        return self._call(HostMethod.CREATE_COMMENT, (pull_request_id, body), apply)
+
+    def update_comment(self, ref: PullRequestRef, comment_id: str, body: str) -> None:
+        def apply() -> None:
+            ids = [comment.id for comment in self.comments]
+            if comment_id not in ids:
+                raise AssertionError(f"no comment {comment_id}")
+            index = ids.index(comment_id)
+            self.comments[index] = replace(self.comments[index], body=body)
+
+        self._call(HostMethod.UPDATE_COMMENT, (comment_id, body), apply)
+
+    def request_review(self, ref: PullRequestRef, reviewer: str) -> None:
+        self._call(
+            HostMethod.REQUEST_REVIEW,
+            (reviewer,),
+            lambda: self.review_requests.append(reviewer),
+        )
+
+    def _call[T](
+        self,
+        method: HostMethod,
+        arguments: tuple[object, ...],
+        apply: Callable[[], T],
+    ) -> T:
+        self.calls.append(HostCall(method, arguments))
+        number = self.methods().count(method)
+        due = [
+            failure
+            for failure in self.failures
+            if failure.method is method and failure.on_call == number
+        ]
+        if due and not due[0].after:
+            raise due[0].error
+        value = apply()
+        if due:
+            raise due[0].error
+        return value
+
+    def _thread(self, thread_id: str) -> tuple[int, ReviewThread]:
+        for index, thread in enumerate(self.threads):
+            if thread.id == thread_id:
+                return index, thread
+        raise AssertionError(f"no thread {thread_id}")
+
+    def _head_of(self, branch: str) -> str | None:
+        if branch in self.branch_heads:
+            return self.branch_heads[branch]
+        if self.origin is None or self.git_env is None:
+            raise AssertionError(f"no head set for {branch} and no origin")
+        listed = git(
+            self.origin,
+            "for-each-ref",
+            "--format=%(refname) %(objectname)",
+            "refs/heads",
+            env=dict(self.git_env),
+        )
+        heads = dict(line.split(" ") for line in listed.splitlines())
+        return heads.get(f"refs/heads/{branch}")

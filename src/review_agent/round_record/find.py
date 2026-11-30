@@ -20,20 +20,20 @@ def find_round_record(
     own = [c for c in marked if login_in(c.author_login, [operator.login])]
     ignored_count = len(marked) - len(own)
     if not own:
-        return RoundRecordLookup(record=None, error=None, ignored_count=ignored_count)
+        return RoundRecordLookup(None, None, ignored_count, None)
     if len(own) > 1:
         urls = ", ".join(comment.url for comment in own)
         error = RoundRecordError(
             f"more than one round record by {operator.login}: {urls}; "
             "delete all but one"
         )
-        return RoundRecordLookup(record=None, error=error, ignored_count=ignored_count)
+        return RoundRecordLookup(None, error, ignored_count, None)
     try:
         record = parse_round_record(own[0])
     except RoundRecordError as error:
         # Returned, not raised: `findings` prints the report first, then raises it.
-        return RoundRecordLookup(record=None, error=error, ignored_count=ignored_count)
-    return RoundRecordLookup(record=record, error=None, ignored_count=ignored_count)
+        return RoundRecordLookup(None, error, ignored_count, own[0])
+    return RoundRecordLookup(record, None, ignored_count, own[0])
 
 
 def _is_record(comment: PullRequestComment) -> bool:

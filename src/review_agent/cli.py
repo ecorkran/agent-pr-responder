@@ -8,20 +8,22 @@ import os
 import sys
 from collections.abc import Generator
 from contextlib import contextmanager
+from datetime import UTC, datetime
+from functools import partial
 from typing import Annotated
 
 import typer
 
 from review_agent.config import config_path
 from review_agent.encoding import TEXT_ENCODING
-from review_agent.errors import NotBuiltYetError, ReviewAgentError
+from review_agent.errors import ReviewAgentError
 from review_agent.findings_report import render_findings_report
 from review_agent.host.github import PAGE_SIZE, GitHubHost
 from review_agent.log_formatter import OneLineFormatter
 from review_agent.process import CommandRunner, SubprocessCommandRunner
 from review_agent.respond_report import render_respond_report
 from review_agent.review_state import read_review_state
-from review_agent.round import run_dry_round
+from review_agent.round import run_round
 from review_agent.target import PullRequestRef
 from review_agent.terminal_escape import escape_control_characters
 from review_agent.worker import ProcessWorker
@@ -89,8 +91,8 @@ def findings(
         host = GitHubHost(runner, PAGE_SIZE)
         state = read_review_state(url, config_path(), host)
         typer.echo(render_findings_report(state), nl=False)
-        if state.round_record.error is not None:
-            raise state.round_record.error
+        if state.context.round_record.error is not None:
+            raise state.context.round_record.error
 
 
 @app.command()
@@ -105,20 +107,29 @@ def respond(
         ),
     ] = False,
 ) -> None:
-    """Judge every finding, fix the real ones, and print the round."""
+    """Judge every finding, fix the real ones, and write the round."""
     with report_errors():
-        if not dry_run:
-            raise NotBuiltYetError(
-                "only `respond --dry-run` exists yet; writing the round comes later"
-            )
         _show_progress()
         runner: CommandRunner = ctx.obj
         host = GitHubHost(runner, PAGE_SIZE)
         workspace = Workspace(runner, state_dir(os.environ), clone_url, os.environ)
-        dry = run_dry_round(url, config_path(), host, workspace, ProcessWorker())
-        typer.echo(render_respond_report(dry), nl=False)
-        if dry.prepared is not None and dry.prepared.failure is not None:
-            raise dry.prepared.failure
+        run = run_round(
+            url,
+            config_path(),
+            host,
+            workspace,
+            ProcessWorker(),
+            partial(datetime.now, UTC),
+            dry_run=dry_run,
+        )
+        typer.echo(render_respond_report(run), nl=False)
+        # A real round records a failure and carries it; a dry run's is the one
+        # the preparation carried.
+        failure = run.failure
+        if failure is None and dry_run and run.prepared is not None:
+            failure = run.prepared.failure
+        if failure is not None:
+            raise failure
 
 
 def clone_url(ref: PullRequestRef) -> str:

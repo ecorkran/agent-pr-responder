@@ -27,6 +27,10 @@ class FindingError(ReviewAgentError):
     """A review thread cannot be treated as a finding."""
 
 
+class HostWriteError(ReviewAgentError):
+    """A write to the code host failed."""
+
+
 class RoundRecordError(ReviewAgentError):
     """The round-record comment cannot be read."""
 
@@ -71,5 +75,5 @@ class ChecksFailedError(ReviewAgentError):
     """The repository's checks failed after the worker's second pass."""
 
 
-class NotBuiltYetError(ReviewAgentError):
-    """The command was asked for something a later slice builds."""
+class PushFailedError(ReviewAgentError):
+    """git's push failed or did not reach the branch."""

@@ -10,14 +10,20 @@ import review_agent.workspace.end_run as end_run_module
 from review_agent.errors import WorkspaceError
 from review_agent.process import CommandResult, SubprocessCommandRunner
 from review_agent.workspace import Worktree
+from review_agent.workspace.workspace_paths import lock_path
 from tests.support.git_repos import commit_file, git
 from tests.support.recording_runner import git_subcommand
 from tests.support.replaying_runner import RecordedCall
-from tests.support.workspace_setup import LocalWorkspace, local_workspace, pull_request
+from tests.support.workspace_setup import (
+    LocalWorkspace,
+    local_workspace,
+    locked_worktree,
+    pull_request,
+)
 
 
 def lock_is_free(local: LocalWorkspace) -> bool:
-    with local.paths.lock.open("a") as handle:
+    with lock_path(local.paths.state_dir).open("a") as handle:
         try:
             fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
@@ -38,7 +44,7 @@ def local(tmp_path: Path) -> LocalWorkspace:
 
 
 def test_worktree_lifecycle(local: LocalWorkspace) -> None:
-    with local.workspace.open_worktree(pull_request(local.head)) as worktree:
+    with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
         assert worktree.path == local.paths.worktree
         assert git(worktree.path, "rev-parse", "HEAD", env=local.env).strip() == (
             local.head
@@ -54,13 +60,13 @@ def test_worktree_lifecycle(local: LocalWorkspace) -> None:
 def test_unregistered_leftover_worktree_is_replaced(local: LocalWorkspace) -> None:
     local.paths.worktree.mkdir(parents=True)
     (local.paths.worktree / "stale").write_text("x")
-    with local.workspace.open_worktree(pull_request(local.head)) as worktree:
+    with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
         assert not (worktree.path / "stale").exists()
         assert (worktree.path / "file.txt").is_file()
 
 
 def test_registered_leftover_worktree_is_replaced(local: LocalWorkspace) -> None:
-    with local.workspace.open_worktree(pull_request(local.head)):
+    with locked_worktree(local.workspace, pull_request(local.head)):
         pass
     git(local.paths.clone, "worktree", "prune", env=local.env)
     git(
@@ -73,7 +79,7 @@ def test_registered_leftover_worktree_is_replaced(local: LocalWorkspace) -> None
         env=local.env,
     )
     (local.paths.worktree / "stale").write_text("x")
-    with local.workspace.open_worktree(pull_request(local.head)) as worktree:
+    with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
         assert not (worktree.path / "stale").exists()
 
 
@@ -107,7 +113,7 @@ def test_clone_change_deletes_the_clone(
 ) -> None:
     with (
         caplog.at_level(logging.ERROR),
-        local.workspace.open_worktree(pull_request(local.head)),
+        locked_worktree(local.workspace, pull_request(local.head)),
     ):
         (local.paths.clone / "info").mkdir(exist_ok=True)
         change(local)
@@ -117,7 +123,7 @@ def test_clone_change_deletes_the_clone(
 
 
 def test_commit_on_detached_head_keeps_the_clone(local: LocalWorkspace) -> None:
-    with local.workspace.open_worktree(pull_request(local.head)) as worktree:
+    with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
         (local.paths.clone / "info").mkdir(exist_ok=True)
         commit_file(worktree.path, "new.txt", "new\n", local.env)
     assert local.paths.clone.exists()
@@ -125,7 +131,7 @@ def test_commit_on_detached_head_keeps_the_clone(local: LocalWorkspace) -> None:
 
 
 def test_unreadable_snapshot_deletes_the_clone(local: LocalWorkspace) -> None:
-    with local.workspace.open_worktree(pull_request(local.head)):
+    with locked_worktree(local.workspace, pull_request(local.head)):
         (local.paths.clone / "config").unlink()
         (local.paths.clone / "config").mkdir()
     assert not local.paths.clone.exists()
@@ -145,7 +151,7 @@ def test_marker_stays_when_deleting_the_clone_fails(
     monkeypatch.setattr(end_run_module, "remove_tree", refuse_clone)
     with (
         pytest.raises(WorkspaceError, match="cannot remove"),
-        local.workspace.open_worktree(pull_request(local.head)),
+        locked_worktree(local.workspace, pull_request(local.head)),
     ):
         new_ref(local)
     assert local.paths.marker.exists()
@@ -154,7 +160,7 @@ def test_marker_stays_when_deleting_the_clone_fails(
 
 
 def test_worker_deleting_its_worktree(local: LocalWorkspace) -> None:
-    with local.workspace.open_worktree(pull_request(local.head)) as worktree:
+    with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
         shutil.rmtree(worktree.path)
         with pytest.raises(WorkspaceError):
             worktree.tree_id()
@@ -167,7 +173,7 @@ def test_cleanup_when_the_block_raises(
 ) -> None:
     with (
         pytest.raises(type(error)),
-        local.workspace.open_worktree(pull_request(local.head)),
+        locked_worktree(local.workspace, pull_request(local.head)),
     ):
         raise error
     assert_cleaned_up(local)
@@ -195,7 +201,7 @@ def test_removal_failure_while_raising_keeps_the_block_error(
     with (
         caplog.at_level(logging.ERROR),
         pytest.raises(RuntimeError, match="block failed"),
-        local.workspace.open_worktree(pull_request(local.head)),
+        locked_worktree(local.workspace, pull_request(local.head)),
     ):
         raise RuntimeError("block failed")
     assert "cannot remove" in caplog.text
@@ -207,7 +213,7 @@ def test_failed_worktree_removal_still_removes_marker_and_lock(
     refuse_worktree_removal(local, monkeypatch)
     with (
         pytest.raises(WorkspaceError, match="cannot remove"),
-        local.workspace.open_worktree(pull_request(local.head)),
+        locked_worktree(local.workspace, pull_request(local.head)),
     ):
         pass
     assert not local.paths.marker.exists()
@@ -247,7 +253,7 @@ def test_failure_before_the_yield_leaves_nothing(tmp_path: Path) -> None:
     for local, head in cases:
         with (
             pytest.raises(WorkspaceError),
-            local.workspace.open_worktree(pull_request(head)) as worktree,
+            locked_worktree(local.workspace, pull_request(head)) as worktree,
         ):
             assert isinstance(worktree, Worktree)
             pytest.fail("the block must not run")

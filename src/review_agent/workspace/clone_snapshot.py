@@ -10,6 +10,10 @@ from pathlib import Path
 from review_agent.errors import WorkspaceError
 from review_agent.process import CommandRunner
 from review_agent.workspace.constants import GIT_LOCAL_TIMEOUT_SECONDS
+from review_agent.workspace.repository_env import (
+    clone_repository_env,
+    worktree_repository_env,
+)
 from review_agent.workspace.run_git import run_git
 
 logger = logging.getLogger(__name__)
@@ -33,10 +37,14 @@ class CloneSnapshot:
 def capture_clone_snapshot(
     runner: CommandRunner,
     clone_path: Path,
+    admin_dir: Path,
     worktree_path: Path,
+    index_path: Path,
     env: Mapping[str, str],
 ) -> CloneSnapshot:
     """Read the files first, then the git parts, with the isolated environment.
+
+    The worktree's `HEAD` is read through `admin_dir`, never its `.git` file.
 
     Raises:
         WorkspaceError: a file cannot be read or a git call fails.
@@ -46,14 +54,28 @@ def capture_clone_snapshot(
     for directory in WATCHED_DIRECTORIES:
         files.update(_read_directory(clone_path, directory))
 
-    def git(arguments: list[str], cwd: Path) -> str:
+    def git(arguments: list[str], cwd: Path, repository_env: Mapping[str, str]) -> str:
         return run_git(
-            runner, arguments, cwd=cwd, env=env, timeout=GIT_LOCAL_TIMEOUT_SECONDS
+            runner,
+            arguments,
+            cwd=cwd,
+            env=env,
+            repository_env=repository_env,
+            timeout=GIT_LOCAL_TIMEOUT_SECONDS,
         )
 
-    head = git(["rev-parse", "HEAD"], worktree_path).strip()
-    symbolic = git(["rev-parse", "--symbolic-full-name", "HEAD"], worktree_path)
-    refs = git(["for-each-ref", "--format=%(objectname) %(refname)"], clone_path)
+    on_worktree = worktree_repository_env(
+        admin_dir, clone_path, worktree_path, index_path
+    )
+    head = git(["rev-parse", "HEAD"], worktree_path, on_worktree).strip()
+    symbolic = git(
+        ["rev-parse", "--symbolic-full-name", "HEAD"], worktree_path, on_worktree
+    )
+    refs = git(
+        ["for-each-ref", "--format=%(objectname) %(refname)"],
+        clone_path,
+        clone_repository_env(clone_path),
+    )
     return CloneSnapshot(
         head=head,
         detached=symbolic.strip() == DETACHED_HEAD_NAME,

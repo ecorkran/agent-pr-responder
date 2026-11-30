@@ -1,4 +1,4 @@
-"""The host port: the reads review-agent makes and the values they return."""
+"""The host port: the reads and writes review-agent makes, and their values."""
 
 from review_agent.host.port.host_port import HostPort
 from review_agent.host.port.limits import THREAD_COMMENTS_LIMIT
@@ -8,6 +8,7 @@ from review_agent.host.port.pull_request_comment import PullRequestComment
 from review_agent.host.port.pull_request_state import PullRequestState
 from review_agent.host.port.repository_permission import RepositoryPermission
 from review_agent.host.port.review_thread import ReviewThread
+from review_agent.host.port.submitted_review import SubmittedReview
 from review_agent.host.port.thread_comment import ThreadComment
 
 __all__ = [
@@ -19,5 +20,6 @@ __all__ = [
     "PullRequestState",
     "RepositoryPermission",
     "ReviewThread",
+    "SubmittedReview",
     "ThreadComment",
 ]

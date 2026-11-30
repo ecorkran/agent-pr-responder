@@ -1,49 +1,33 @@
-"""Everything `findings` and slice 101's `respond` read about a pull request."""
+"""Everything `findings` and `respond` read about a pull request."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from review_agent.config import RepositoryConfig, load_config, lookup_repository
+from review_agent.config import load_config, lookup_repository
 from review_agent.findings import FindingSelection, select_findings
-from review_agent.host.port import HostPort, Operator, PullRequest
-from review_agent.round_record import RoundRecordLookup, find_round_record
-from review_agent.target import PullRequestRef, parse_pull_request_url
-
-BeforeFindings = Callable[
-    [RepositoryConfig, Operator, PullRequest, RoundRecordLookup], None
-]
+from review_agent.host.port import HostPort
+from review_agent.round_context import RoundContext
+from review_agent.round_record import find_round_record
+from review_agent.target import parse_pull_request_url
 
 
 @dataclass(frozen=True)
 class ReviewState:
-    """The pull request, its configuration, the round record and the findings."""
+    """A round's context and the findings."""
 
-    ref: PullRequestRef
-    repository: RepositoryConfig
-    operator: Operator
-    pull_request: PullRequest
-    round_record: RoundRecordLookup
+    context: RoundContext
     selection: FindingSelection
 
 
-def read_review_state(
-    url: str,
-    config_path: Path,
-    host: HostPort,
-    before_findings: BeforeFindings | None = None,
-) -> ReviewState:
-    """Read everything about the pull request at `url`, refusing before any host call.
-
-    `before_findings`, when given, runs after the round record is looked up and
-    before the review threads are read; whatever it raises stops the read.
+def read_round_context(url: str, config_path: Path, host: HostPort) -> RoundContext:
+    """Read up to the round record, refusing a bad target before any host call.
 
     Raises:
         TargetError, ConfigError, RepositoryNotConfiguredError: before the host
             is contacted.
-        HostError, FindingError, and the command errors: from the host reads.
+        HostError and the command errors: from the host reads.
     """
     ref = parse_pull_request_url(url)
     config = load_config(config_path)
@@ -51,16 +35,33 @@ def read_review_state(
     operator = host.identify_operator(ref.host)
     pull_request = host.read_pull_request(ref)
     round_record = find_round_record(host.read_comments(ref), operator)
-    if before_findings is not None:
-        before_findings(repository, operator, pull_request, round_record)
-    selection = select_findings(
-        host.read_review_threads(ref), repository.reviewers, operator
-    )
-    return ReviewState(
+    return RoundContext(
         ref=ref,
         repository=repository,
         operator=operator,
         pull_request=pull_request,
         round_record=round_record,
-        selection=selection,
     )
+
+
+def read_findings(context: RoundContext, host: HostPort) -> FindingSelection:
+    """Read the review threads and select the findings.
+
+    Raises:
+        HostError, FindingError and the command errors.
+    """
+    return select_findings(
+        host.read_review_threads(context.ref),
+        context.repository.reviewers,
+        context.operator,
+    )
+
+
+def read_review_state(url: str, config_path: Path, host: HostPort) -> ReviewState:
+    """Read everything about the pull request at `url`.
+
+    Raises:
+        The errors of `read_round_context` and `read_findings`.
+    """
+    context = read_round_context(url, config_path, host)
+    return ReviewState(context=context, selection=read_findings(context, host))

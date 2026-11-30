@@ -22,3 +22,6 @@ class PullRequest:
     head_sha: str
     is_cross_repository: bool
     viewer_permission: RepositoryPermission | None
+    id: str
+    base_ref: str
+    is_draft: bool

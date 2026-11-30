@@ -12,6 +12,7 @@ from review_agent.workspace.constants import (
     GIT_LOCAL_TIMEOUT_SECONDS,
     MINIMUM_GIT_VERSION,
 )
+from review_agent.workspace.repository_env import NO_REPOSITORY
 from review_agent.workspace.run_git import run_git
 
 _VERSION = re.compile(r"git version (\d+)\.(\d+)")
@@ -20,7 +21,12 @@ _VERSION = re.compile(r"git version (\d+)\.(\d+)")
 def check_git_version(runner: CommandRunner, cwd: Path, env: Mapping[str, str]) -> None:
     """Raise when `git --version` is older than the minimum or unreadable."""
     output = run_git(
-        runner, ["--version"], cwd=cwd, env=env, timeout=GIT_LOCAL_TIMEOUT_SECONDS
+        runner,
+        ["--version"],
+        cwd=cwd,
+        env=env,
+        repository_env=NO_REPOSITORY,
+        timeout=GIT_LOCAL_TIMEOUT_SECONDS,
     )
     match = _VERSION.search(output)
     minimum = ".".join(str(part) for part in MINIMUM_GIT_VERSION)

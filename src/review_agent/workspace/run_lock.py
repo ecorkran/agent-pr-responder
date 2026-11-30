@@ -9,13 +9,25 @@ from collections.abc import Generator
 from pathlib import Path
 
 from review_agent.errors import WorkspaceError
+from review_agent.workspace.file_operations import make_directory
+from review_agent.workspace.run_lock_token import RunLock
+from review_agent.workspace.workspace_paths import lock_path
 
 logger = logging.getLogger(__name__)
 
 
 @contextlib.contextmanager
-def run_lock(path: Path) -> Generator[None]:
-    """Hold an exclusive, non-blocking `flock` on `path` for the block."""
+def run_lock(state_dir: Path) -> Generator[RunLock]:
+    """Hold an exclusive, non-blocking `flock` on the state directory's lock.
+
+    The state directory is made first, with its parents.
+
+    Raises:
+        WorkspaceError: the directory or the lock cannot be made, or another
+            run holds the lock.
+    """
+    make_directory(state_dir)
+    path = lock_path(state_dir)
     try:
         handle = path.open("a")
     except OSError as error:
@@ -33,4 +45,4 @@ def run_lock(path: Path) -> Generator[None]:
             logger.exception("cannot lock %s", path)
             raise WorkspaceError(f"cannot lock {path}: {error}") from error
         # Closing the file releases the lock, on any exit from the block.
-        yield
+        yield RunLock(path)

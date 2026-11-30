@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `review-agent respond <pull-request-url> --dry-run`: refuses pull requests it may not act on, has a model judge and fix every finding in an isolated worktree, runs the setup command, own review and checks, and prints the verdicts, replies, change and what a real round would write. Writes nothing to the host.
 - Configuration keys `round_limit`, `setup`, `checks`, `own_review`, `command_timeout_seconds` and the `worker` table; a slice 100 section no longer loads until they are added.
 - `squadron-ai` 0.24.38 as a dependency, used only by the worker child process.
+- `review-agent respond <pull-request-url>` writes the round: the round record, a commit pushed without force, a reply on every finding's thread, resolves for fixed and rejected findings, a review request when one is needed (confirmed on the pull request's timeline), and the round as finished or handed to a person. A failure after the round starts is recorded as a hand-off.
+- A started round older than `crashed_round_age_seconds` is closed as handed to a person; a review that left nothing to answer is recorded as a finished round.
+- Configuration keys `crashed_round_age_seconds` (required: a slice 101 section no longer loads without it), `request_review_from` and `request_review`.
 
 ### Changed
 - Command runner: working directory, stdin text, and the child's process group killed however a command ends.
+- `respond` takes the run lock before any host call; a real round also needs `user.name` and `user.email` in git's global configuration. `HOME` must be set.
+- Git calls on a worktree name their repository and build the index afresh, so a worker that rewrites `.git`, `commondir` or the index cannot change what is committed.

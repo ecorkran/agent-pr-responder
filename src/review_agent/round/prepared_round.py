@@ -13,7 +13,7 @@ from review_agent.errors import (
 from review_agent.round.command_outcome import CommandOutcome
 from review_agent.round.worker_call_reason import WorkerCallReason
 from review_agent.worker import WorkerAnswer
-from review_agent.workspace import Change
+from review_agent.workspace import Change, CloneSnapshot
 
 RoundFailure = WorkerError | OwnReviewError | ChecksFailedError | WorkspaceError
 
@@ -24,6 +24,8 @@ class PreparedRound:
 
     `worker_calls` holds each call's reason in order; its length is the
     number of worker calls. `changed` is None when the worktree was not read.
+    `baseline` is the clone before the first worker call; None only when it
+    could not be taken, which `failure` then says.
     """
 
     answer: WorkerAnswer | None
@@ -33,3 +35,4 @@ class PreparedRound:
     worker_calls: tuple[WorkerCallReason, ...]
     notes: tuple[str, ...]
     failure: RoundFailure | None
+    baseline: CloneSnapshot | None

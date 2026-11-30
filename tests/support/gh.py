@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 from review_agent.host import github_queries
 from review_agent.process import CommandResult
 from review_agent.target import PullRequestRef
@@ -64,3 +66,64 @@ def recorded_calls(page_size: int = 100) -> list[ExpectedCall]:
         ExpectedCall(comments_argv(page_size), result(load_fixture("comments.json"))),
         ExpectedCall(threads_argv(page_size), result(load_fixture("threads.json"))),
     ]
+
+
+def reviews_argv(page_size: int, cursor: str | None = None) -> list[str]:
+    """The argv of one page of the reviews read."""
+    return list_argv(github_queries.REVIEWS_QUERY, page_size, cursor)
+
+
+def branch_head_argv(branch: str, ref: PullRequestRef = REF) -> list[str]:
+    """The argv of the branch-head read."""
+    return [
+        "gh", "api", "graphql", f"--hostname={ref.host}",
+        "-f", f"query={github_queries.BRANCH_HEAD_QUERY}",
+        "-f", f"owner={ref.owner}", "-f", f"name={ref.repository}",
+        "-f", f"qualifiedName=refs/heads/{branch}",
+    ]  # fmt: skip
+
+
+def mutation_argv(
+    mutation: str, fields: dict[str, str], ref: PullRequestRef = REF
+) -> list[str]:
+    """The argv of one mutation: every variable a string, passed by `-f`."""
+    argv = [
+        "gh", "api", "graphql", f"--hostname={ref.host}", "-f", f"query={mutation}",
+    ]  # fmt: skip
+    for name, value in fields.items():
+        argv += ["-f", f"{name}={value}"]
+    return argv
+
+
+def review_request_argv(reviewer: str, ref: PullRequestRef = REF) -> list[str]:
+    """The argv of the review request."""
+    return [
+        "gh", "pr", "edit", str(ref.number),
+        "--repo", f"{ref.host}/{ref.owner}/{ref.repository}",
+        "--add-reviewer", reviewer,
+    ]  # fmt: skip
+
+
+def latest_review_request_call(
+    event_id: str | None, ref: PullRequestRef = REF
+) -> ExpectedCall:
+    """The read of the newest review-request event, answering `event_id`."""
+    argv = [
+        "gh", "api", "graphql", f"--hostname={ref.host}",
+        "-f", f"query={github_queries.LATEST_REVIEW_REQUEST_QUERY}",
+        "-f", f"owner={ref.owner}", "-f", f"name={ref.repository}",
+        "-F", f"number={ref.number}",
+    ]  # fmt: skip
+    nodes = [] if event_id is None else [{"id": event_id}]
+    pull = {"timelineItems": {"nodes": nodes}}
+    body = json.dumps({"data": {"repository": {"pullRequest": pull}}})
+    return ExpectedCall(argv, result(body))
+
+
+def rules_argv(encoded_branch: str, ref: PullRequestRef = REF) -> list[str]:
+    """The argv of the branch-rules read, with the branch as the path holds it."""
+    return [
+        "gh", "api", f"--hostname={ref.host}",
+        f"repos/{ref.owner}/{ref.repository}/rules/branches/{encoded_branch}"
+        "?per_page=100",
+    ]  # fmt: skip

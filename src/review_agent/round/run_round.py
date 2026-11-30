@@ -1,0 +1,186 @@
+"""One run of a round on a pull request (slice 102 design, Data Flow)."""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from dataclasses import replace
+from datetime import datetime
+from pathlib import Path
+
+from review_agent.errors import FindingError
+from review_agent.findings import unanswered_findings
+from review_agent.host.port import HostPort, SubmittedReview
+from review_agent.review_state import read_findings, read_round_context
+from review_agent.round.answer_in_worktree import (
+    answer_in_worktree,
+    read_brings_review,
+)
+from review_agent.round.answered_review import answered_review
+from review_agent.round.check_round_can_start import check_round_can_start
+from review_agent.round.hand_off import record_hand_off
+from review_agent.round.prepare_round import prepare_round
+from review_agent.round.prepared_round import PreparedRound
+from review_agent.round.real_run import RealRun
+from review_agent.round.record_facts import next_round_number
+from review_agent.round.review_request import decide_review_request
+from review_agent.round.review_request_decision import ReviewRequestDecision
+from review_agent.round.round_commands import run_setup
+from review_agent.round.round_run import RoundRun
+from review_agent.round.short_runs import (
+    close_crashed_round,
+    record_nothing_to_answer,
+)
+from review_agent.round.written_round import WrittenRound
+from review_agent.round_context import RoundContext
+from review_agent.round_record import Round, RoundRecordWriter, RoundState, Verdict
+from review_agent.worker import Worker
+from review_agent.workspace import RunLock, Workspace
+
+logger = logging.getLogger(__name__)
+
+
+def run_round(
+    url: str,
+    config_path: Path,
+    host: HostPort,
+    workspace: Workspace,
+    worker: Worker,
+    now: Callable[[], datetime],
+    *,
+    dry_run: bool,
+) -> RoundRun:
+    """Run one round on the pull request; a dry run writes nothing.
+
+    The run lock is held from before the first read until the return.
+
+    A real run records a `FindingError`, and every failure once the round has
+    started, as a hand-off, and carries it in the result's `failure`, which
+    the caller must raise.
+
+    Raises, with nothing recorded:
+        TargetError, ConfigError, RepositoryNotConfiguredError, WorkspaceError
+        (the lock is held, or no commit identity), RoundRefusedError, the host
+        and command errors of the reads, and HostWriteError from closing a
+        crashed round or recording a review with nothing to answer. In a dry
+        run also FindingError and the errors of preparing the round.
+    """
+    with workspace.run_lock() as lock:
+        # Read before any host read: a round that cannot commit must not start.
+        identity = None if dry_run else workspace.read_commit_identity()
+        context = read_round_context(url, config_path, host)
+        # The refusal comes before the review threads are read.
+        crashed = check_round_can_start(
+            context.repository,
+            context.operator,
+            context.pull_request,
+            context.round_record,
+            now(),
+        )
+        real = None
+        if identity is not None:
+            writer = _record_writer(host, context)
+            real = RealRun(identity, writer, WrittenRound())
+        run = _nothing_read(context, None if real is None else real.written)
+        if crashed is not None:
+            if real is not None:
+                close_crashed_round(real.writer, crashed)
+            return run
+        reviews = host.read_reviews(context.ref)
+        review = answered_review(reviews, context.repository.reviewers)
+        started = _started_round(context, review, now())
+        run = replace(run, review=review)
+        try:
+            selection = read_findings(context, host)
+        except FindingError as error:
+            if real is None:
+                raise
+            # Not raised: a second run would meet the same thread, so the round
+            # is recorded, and the command raises it after the report.
+            logger.exception("round %d cannot read its findings", started.number)
+            record_hand_off(real, started, error, workspace)
+            return replace(run, failure=error)
+        findings = tuple(unanswered_findings(selection))
+        run = replace(run, selection=selection, findings=findings)
+        if not findings:
+            if real is not None:
+                record_nothing_to_answer(
+                    real.writer, started, review, context.round_record
+                )
+            return run
+        if real is None:
+            return _preview(run, host, workspace, worker, lock, started.number)
+        return answer_in_worktree(run, real, started, host, workspace, worker, lock)
+
+
+def _record_writer(host: HostPort, context: RoundContext) -> RoundRecordWriter:
+    return RoundRecordWriter(
+        host,
+        context.ref,
+        context.operator,
+        context.pull_request.id,
+        context.round_record,
+    )
+
+
+def _nothing_read(context: RoundContext, written: WrittenRound | None) -> RoundRun:
+    """The run as it stands once the round may start."""
+    return RoundRun(
+        context=context,
+        selection=None,
+        findings=(),
+        review=None,
+        setup=None,
+        prepared=None,
+        written=written,
+        failure=None,
+        review_request=None,
+    )
+
+
+def _started_round(
+    context: RoundContext, review: SubmittedReview | None, started_at: datetime
+) -> Round:
+    """The round of this run as it starts: its number, review and head."""
+    return Round(
+        number=next_round_number(context.round_record),
+        state=RoundState.STARTED,
+        review_id=None if review is None else review.id,
+        review_submitted_at=None if review is None else review.submitted_at,
+        head_before=context.pull_request.head_sha,
+        started_at=started_at,
+    )
+
+
+def _preview(
+    run: RoundRun,
+    host: HostPort,
+    workspace: Workspace,
+    worker: Worker,
+    lock: RunLock,
+    number: int,
+) -> RoundRun:
+    """Prepare the round and decide its review request, writing nothing."""
+    repository, pull_request = run.context.repository, run.context.pull_request
+    brings_review = read_brings_review(host, run.context, number)
+    with workspace.open_worktree(pull_request, lock) as worktree:
+        setup = run_setup(worktree, repository)
+        prepared = prepare_round(run.findings, repository, worktree, worker)
+    decision = _preview_decision(run, prepared, number, brings_review)
+    return replace(run, setup=setup, prepared=prepared, review_request=decision)
+
+
+def _preview_decision(
+    run: RoundRun, prepared: PreparedRound, number: int, brings_review: bool | None
+) -> ReviewRequestDecision | None:
+    """The request a real run would make; None for a round that failed."""
+    if prepared.failure is not None or prepared.answer is None:
+        return None
+    entries = prepared.answer.findings.values()
+    return decide_review_request(
+        run.context.repository,
+        number,
+        pushed=prepared.change is not None,
+        needs_person=any(entry.verdict is Verdict.NEEDS_PERSON for entry in entries),
+        pushes_bring_review=brings_review,
+    )

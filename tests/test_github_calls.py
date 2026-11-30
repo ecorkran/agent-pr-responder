@@ -3,11 +3,8 @@ import os
 import pytest
 
 from review_agent.errors import CommandStartError, CommandTimedOutError, HostError
-from review_agent.host.github import (
-    GH_TIMEOUT_SECONDS,
-    PAGE_SIZE,
-    GitHubHost,
-)
+from review_agent.host.gh_calls import GH_TIMEOUT_SECONDS
+from review_agent.host.github import PAGE_SIZE, GitHubHost
 from review_agent.host.github_queries import PULL_REQUEST_QUERY, REVIEW_THREADS_QUERY
 from review_agent.target import PullRequestRef
 from tests.support.gh import REF, pull_request_argv, result, viewer_argv

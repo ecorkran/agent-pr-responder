@@ -1,4 +1,4 @@
-"""Dry rounds built by hand, for the report and command tests."""
+"""Round runs built by hand, for the report and command tests."""
 
 from __future__ import annotations
 
@@ -11,8 +11,10 @@ from review_agent.round import (
     CommandStep,
     PreparedRound,
     RoundFailure,
+    RoundRun,
     WorkerCallReason,
 )
+from review_agent.round_context import RoundContext
 from review_agent.round_record import RoundRecordLookup
 from review_agent.worker import WorkerAnswer
 from review_agent.workspace import Change
@@ -27,14 +29,14 @@ REVIEW = ["sq", "review"]
 
 
 def state(section: RepositoryConfig) -> ReviewState:
-    return ReviewState(
+    context = RoundContext(
         ref=REF,
         repository=section,
         operator=Operator("github.com", "operator"),
         pull_request=pull_request("abc123"),
-        round_record=RoundRecordLookup(None, None, 0),
-        selection=FindingSelection(FINDINGS, ()),
+        round_record=RoundRecordLookup(None, None, 0, None),
     )
+    return ReviewState(context, FindingSelection(FINDINGS, ()))
 
 
 def outcome(
@@ -63,6 +65,7 @@ def answer(
 CHANGE = Change(
     stat=" file.txt | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)\n",
     diff="diff --git a/file.txt b/file.txt\n-old\n+new\n",
+    tree="f" * 40,
 )
 
 
@@ -83,4 +86,25 @@ def prepared(
         worker_calls=calls,
         notes=notes,
         failure=failure,
+        baseline=None,
+    )
+
+
+def round_run(
+    section: RepositoryConfig,
+    round_: PreparedRound | None,
+    setup: CommandOutcome | None = None,
+) -> RoundRun:
+    """A dry run holding `round_`, with nothing to answer when there is none."""
+    read = state(section)
+    return RoundRun(
+        context=read.context,
+        selection=read.selection,
+        findings=FINDINGS if round_ is not None else (),
+        review=None,
+        setup=setup,
+        prepared=round_,
+        written=None,
+        failure=None,
+        review_request=None,
     )

@@ -12,6 +12,7 @@ from review_agent.host.port import (
     ThreadComment,
 )
 from review_agent.review_state import ReviewState
+from review_agent.round_context import RoundContext
 from review_agent.round_record import (
     Round,
     RoundRecord,
@@ -26,7 +27,7 @@ REF = PullRequestRef("github.com", "cli", "cli", 15081)
 REVIEWER = "copilot-pull-request-reviewer"
 OPERATOR = Operator("github.com", "operator-login")
 CREATED = datetime(2026, 11, 17, 17, 25, 16, tzinfo=UTC)
-NO_RECORD = RoundRecordLookup(record=None, error=None, ignored_count=0)
+NO_RECORD = RoundRecordLookup(record=None, error=None, ignored_count=0, comment=None)
 
 
 def comment(author: str | None, body: str) -> ThreadComment:
@@ -49,7 +50,7 @@ def state(
     lookup: RoundRecordLookup = NO_RECORD,
     author: str | None = "babakks",
 ) -> ReviewState:
-    return ReviewState(
+    context = RoundContext(
         ref=REF,
         repository=repository_config([REVIEWER]),
         operator=OPERATOR,
@@ -63,10 +64,13 @@ def state(
             "abc123",
             False,
             RepositoryPermission.WRITE,
+            "PR_node_id",
+            "main",
+            False,
         ),
         round_record=lookup,
-        selection=select_findings(threads, [REVIEWER], OPERATOR),
     )
+    return ReviewState(context, select_findings(threads, [REVIEWER], OPERATOR))
 
 
 def test_escapes_control_characters_and_crlf() -> None:
@@ -86,7 +90,7 @@ def test_escapes_control_characters_and_crlf() -> None:
 
 
 def test_ignored_line_only_when_count_not_zero() -> None:
-    one = RoundRecordLookup(record=None, error=None, ignored_count=1)
+    one = RoundRecordLookup(record=None, error=None, ignored_count=1, comment=None)
     assert "Ignored       1 round-record comment by another author" in (
         render_findings_report(state([], one))
     )
@@ -95,7 +99,7 @@ def test_ignored_line_only_when_count_not_zero() -> None:
 
 def test_round_record_error_line() -> None:
     error = RoundRecordError("round record https://x is not valid")
-    lookup = RoundRecordLookup(record=None, error=error, ignored_count=0)
+    lookup = RoundRecordLookup(record=None, error=error, ignored_count=0, comment=None)
     text = render_findings_report(state([], lookup))
     assert "Round record  error: round record https://x is not valid" in text
 
@@ -122,7 +126,7 @@ def test_round_record_one_line_per_round() -> None:
             ),
         ],
     )
-    lookup = RoundRecordLookup(record=record, error=None, ignored_count=0)
+    lookup = RoundRecordLookup(record=record, error=None, ignored_count=0, comment=None)
     lines = render_findings_report(state([], lookup)).splitlines()
     first = next(i for i, line in enumerate(lines) if line.startswith("Round record"))
     assert "round 1  finished  review PRR_1  head aaa -> bbb  fixed 1" in lines[first]

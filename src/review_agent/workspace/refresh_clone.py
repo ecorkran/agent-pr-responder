@@ -12,6 +12,10 @@ from review_agent.workspace.constants import (
     GIT_NETWORK_TIMEOUT_SECONDS,
 )
 from review_agent.workspace.file_operations import exists, remove_tree, rename
+from review_agent.workspace.repository_env import (
+    NO_REPOSITORY,
+    clone_repository_env,
+)
 from review_agent.workspace.run_git import run_git
 from review_agent.workspace.workspace_paths import WorkspacePaths
 
@@ -30,7 +34,7 @@ def refresh_clone(
 ) -> None:
     """Clone when needed, fetch the head, and confirm it is `head_sha`.
 
-    `clone` and `fetch` get the parent's environment; nothing else does.
+    `clone` and `fetch` get the parent's environment.
     """
     if not exists(paths.clone):
         _clone(runner, paths, clone_url, parent_env)
@@ -42,6 +46,7 @@ def refresh_clone(
             ["fetch", "origin", f"+refs/pull/{number}/head:{local_ref}"],
             cwd=paths.clone,
             env=parent_env,
+            repository_env=clone_repository_env(paths.clone),
             timeout=GIT_NETWORK_TIMEOUT_SECONDS,
         )
     except WorkspaceError as error:
@@ -55,6 +60,7 @@ def refresh_clone(
         ["rev-parse", local_ref],
         cwd=paths.clone,
         env=isolated_env,
+        repository_env=clone_repository_env(paths.clone),
         timeout=GIT_LOCAL_TIMEOUT_SECONDS,
     ).strip()
     if fetched != head_sha:
@@ -77,6 +83,7 @@ def _clone(
         ["clone", "--bare", clone_url, str(paths.temporary_clone)],
         cwd=paths.clones_dir,
         env=parent_env,
+        repository_env=NO_REPOSITORY,
         timeout=GIT_NETWORK_TIMEOUT_SECONDS,
     )
     rename(paths.temporary_clone, paths.clone)
