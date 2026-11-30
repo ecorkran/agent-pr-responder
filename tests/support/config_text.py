@@ -8,6 +8,7 @@ REQUIRED_KEYS = (
     "round_limit = 2\n"
     'checks = [["true"]]\n'
     "command_timeout_seconds = 60\n"
+    "crashed_round_age_seconds = 14400\n"
     'worker = { profile = "sdk", model = "claude-sonnet-5-5", timeout_seconds = 600 }\n'
 )
 
@@ -24,6 +25,7 @@ def repository_config(reviewers: list[str]) -> RepositoryConfig:
         round_limit=2,
         checks=[["true"]],
         command_timeout_seconds=60,
+        crashed_round_age_seconds=14400,
         worker=WorkerConfig(
             profile="sdk", model="claude-sonnet-5-5", timeout_seconds=600
         ),
