@@ -13,6 +13,7 @@ from review_agent.round import (
     RoundFailure,
     WorkerCallReason,
 )
+from review_agent.round_context import RoundContext
 from review_agent.round_record import RoundRecordLookup
 from review_agent.worker import WorkerAnswer
 from review_agent.workspace import Change
@@ -27,14 +28,14 @@ REVIEW = ["sq", "review"]
 
 
 def state(section: RepositoryConfig) -> ReviewState:
-    return ReviewState(
+    context = RoundContext(
         ref=REF,
         repository=section,
         operator=Operator("github.com", "operator"),
         pull_request=pull_request("abc123"),
         round_record=RoundRecordLookup(None, None, 0),
-        selection=FindingSelection(FINDINGS, ()),
     )
+    return ReviewState(context, FindingSelection(FINDINGS, ()))
 
 
 def outcome(

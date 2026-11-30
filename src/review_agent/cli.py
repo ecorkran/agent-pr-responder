@@ -89,8 +89,8 @@ def findings(
         host = GitHubHost(runner, PAGE_SIZE)
         state = read_review_state(url, config_path(), host)
         typer.echo(render_findings_report(state), nl=False)
-        if state.round_record.error is not None:
-            raise state.round_record.error
+        if state.context.round_record.error is not None:
+            raise state.context.round_record.error
 
 
 @app.command()

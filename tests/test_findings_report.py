@@ -12,6 +12,7 @@ from review_agent.host.port import (
     ThreadComment,
 )
 from review_agent.review_state import ReviewState
+from review_agent.round_context import RoundContext
 from review_agent.round_record import (
     Round,
     RoundRecord,
@@ -49,7 +50,7 @@ def state(
     lookup: RoundRecordLookup = NO_RECORD,
     author: str | None = "babakks",
 ) -> ReviewState:
-    return ReviewState(
+    context = RoundContext(
         ref=REF,
         repository=repository_config([REVIEWER]),
         operator=OPERATOR,
@@ -65,8 +66,8 @@ def state(
             RepositoryPermission.WRITE,
         ),
         round_record=lookup,
-        selection=select_findings(threads, [REVIEWER], OPERATOR),
     )
+    return ReviewState(context, select_findings(threads, [REVIEWER], OPERATOR))
 
 
 def test_escapes_control_characters_and_crlf() -> None:

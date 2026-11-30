@@ -37,7 +37,8 @@ def render_findings_report(state: ReviewState) -> str:
 
 def _header(state: ReviewState) -> str:
     """The pull request, operator and round-record lines."""
-    pull_request, operator = state.pull_request, state.operator
+    context = state.context
+    pull_request, operator = context.pull_request, context.operator
     author = _login(pull_request.author_login)
     if not login_in(pull_request.author_login, [operator.login]):
         author += "  (not the operator)"
@@ -56,9 +57,9 @@ def _header(state: ReviewState) -> str:
             "Operator",
             f"{escape(operator.login)} on {escape(operator.host)}",
         ),
-        *_round_record_lines(state.round_record),
+        *_round_record_lines(context.round_record),
     ]
-    ignored = state.round_record.ignored_count
+    ignored = context.round_record.ignored_count
     if ignored:
         noun = "comment" if ignored == 1 else "comments"
         lines.append(
@@ -96,7 +97,7 @@ def _round_line(round_: Round) -> str:
 
 def _summary(state: ReviewState) -> str:
     """The `Findings` line and, when threads were left out, the `Left out` line."""
-    reviewers = ", ".join(escape(login) for login in state.repository.reviewers)
+    reviewers = ", ".join(escape(login) for login in state.context.repository.reviewers)
     count = len(state.selection.findings)
     lines = [f"Findings: {count}   (unresolved threads started by: {reviewers})"]
     excluded = state.selection.excluded

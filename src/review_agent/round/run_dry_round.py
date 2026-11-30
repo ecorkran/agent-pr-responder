@@ -6,7 +6,11 @@ from pathlib import Path
 
 from review_agent.findings import unanswered_findings
 from review_agent.host.port import HostPort
-from review_agent.review_state import read_review_state
+from review_agent.review_state import (
+    ReviewState,
+    read_findings,
+    read_round_context,
+)
 from review_agent.round.check_round_can_start import check_round_can_start
 from review_agent.round.dry_round import DryRound
 from review_agent.round.prepare_round import prepare_round
@@ -27,13 +31,19 @@ def run_dry_round(
         SetupFailedError. A failure after the worker starts is in `prepared`.
     """
     with workspace.run_lock() as lock:
-        state = read_review_state(
-            url, config_path, host, before_findings=check_round_can_start
+        context = read_round_context(url, config_path, host)
+        # The refusal comes before the review threads are read.
+        check_round_can_start(
+            context.repository,
+            context.operator,
+            context.pull_request,
+            context.round_record,
         )
+        state = ReviewState(context, read_findings(context, host))
         findings = tuple(unanswered_findings(state.selection))
         if not findings:
             return DryRound(state=state, findings=(), setup=None, prepared=None)
-        with workspace.open_worktree(state.pull_request, lock) as worktree:
-            setup = run_setup(worktree, state.repository)
-            prepared = prepare_round(findings, state.repository, worktree, worker)
+        with workspace.open_worktree(context.pull_request, lock) as worktree:
+            setup = run_setup(worktree, context.repository)
+            prepared = prepare_round(findings, context.repository, worktree, worker)
         return DryRound(state=state, findings=findings, setup=setup, prepared=prepared)

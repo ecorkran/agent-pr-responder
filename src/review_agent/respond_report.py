@@ -54,13 +54,13 @@ def render_respond_report(dry: DryRound) -> str:
 
 def _round_number(dry: DryRound) -> int:
     """The number the round would get: one past the rounds already recorded."""
-    record = dry.state.round_record.record
+    record = dry.state.context.round_record.record
     return 1 + (0 if record is None else len(record.rounds))
 
 
 def _header(dry: DryRound, findings: str) -> str:
-    state = dry.state
-    pull_request, operator = state.pull_request, state.operator
+    context = dry.state.context
+    pull_request, operator = context.pull_request, context.operator
     number = _round_number(dry)
     return "\n".join(
         [
@@ -77,7 +77,7 @@ def _header(dry: DryRound, findings: str) -> str:
             ),
             _labelled(
                 "Round",
-                f"{number} of {state.repository.round_limit}   "
+                f"{number} of {context.repository.round_limit}   "
                 "(dry run: nothing is written to the host)",
             ),
             _labelled("Findings", findings),
@@ -91,7 +91,7 @@ def _findings_count(dry: DryRound) -> str:
 
 
 def _steps(dry: DryRound, prepared: PreparedRound) -> str:
-    repository = dry.state.repository
+    repository = dry.state.context.repository
     calls = prepared.worker_calls
     noun = "call" if len(calls) == 1 else "calls"
     reasons = ", ".join(reason.value for reason in calls)
@@ -203,7 +203,7 @@ def _would_do(dry: DryRound, prepared: PreparedRound) -> str:
     resolved = sum(entry.verdict is not Verdict.NEEDS_PERSON for entry in entries)
     lines = [f"write the round record: round {number}, started"]
     if prepared.change is not None:
-        branch = escape(dry.state.pull_request.head_ref)
+        branch = escape(dry.state.context.pull_request.head_ref)
         lines.append(f"commit, and push to {branch} without force")
     noun = "thread" if len(entries) == 1 else "threads"
     lines.append(f"reply on {len(entries)} {noun} and resolve {resolved}")
