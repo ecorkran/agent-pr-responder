@@ -79,3 +79,24 @@ def branch_head_argv(branch: str, ref: PullRequestRef = REF) -> list[str]:
         "-f", f"owner={ref.owner}", "-f", f"name={ref.repository}",
         "-f", f"qualifiedName=refs/heads/{branch}",
     ]  # fmt: skip
+
+
+def mutation_argv(
+    mutation: str, fields: dict[str, str], ref: PullRequestRef = REF
+) -> list[str]:
+    """The argv of one mutation: every variable a string, passed by `-f`."""
+    argv = [
+        "gh", "api", "graphql", f"--hostname={ref.host}", "-f", f"query={mutation}",
+    ]  # fmt: skip
+    for name, value in fields.items():
+        argv += ["-f", f"{name}={value}"]
+    return argv
+
+
+def review_request_argv(reviewer: str, ref: PullRequestRef = REF) -> list[str]:
+    """The argv of the review request."""
+    return [
+        "gh", "pr", "edit", str(ref.number),
+        "--repo", f"{ref.host}/{ref.owner}/{ref.repository}",
+        "--add-reviewer", reviewer,
+    ]  # fmt: skip

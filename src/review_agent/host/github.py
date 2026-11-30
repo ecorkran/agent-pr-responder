@@ -1,29 +1,38 @@
-"""GitHubHost: the host port over `gh api graphql`."""
+"""GitHubHost: the host port over `gh`."""
 
 from __future__ import annotations
 
-import json
 import logging
-import os
-from collections.abc import Callable, Mapping
-from typing import Any
+from collections.abc import Mapping
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
-from review_agent.errors import HostError
-from review_agent.host import github_mapping, github_queries
+from review_agent.errors import HostError, HostWriteError
+from review_agent.host import github_mapping, github_mutations, github_queries
+from review_agent.host.call_kind import READ_CALL, WRITE_CALL
+from review_agent.host.gh_calls import (
+    GH_TIMEOUT_SECONDS,
+    build_argv,
+    exit_error,
+    gh_env,
+    read_pages,
+    read_response,
+)
 from review_agent.host.github_responses import (
+    AddCommentResponse,
     BranchHeadResponse,
     CommentNode,
     CommentsResponse,
     Connection,
-    GraphQLResponse,
     PullRequestResponse,
+    ReplyResponse,
     RepositoryData,
+    ResolveThreadResponse,
     ReviewNode,
     ReviewsResponse,
     ThreadNode,
     ThreadsResponse,
+    UpdateCommentResponse,
     ViewerResponse,
 )
 from review_agent.host.port import (
@@ -33,15 +42,12 @@ from review_agent.host.port import (
     ReviewThread,
     SubmittedReview,
 )
-from review_agent.process import GH_ENV_OVERRIDES, CommandResult, CommandRunner
+from review_agent.process import CommandRunner
 from review_agent.target import PullRequestRef
-from review_agent.validation_message import describe_validation_error
 
 logger = logging.getLogger(__name__)
 
 PAGE_SIZE = 100
-MAX_PAGES = 10
-GH_TIMEOUT_SECONDS = 60
 
 VIEWER_READ = "viewer"
 PULL_REQUEST_READ = "pull request"
@@ -51,9 +57,15 @@ REVIEWS_READ = "reviews"
 BRANCH_HEAD_READ = "branch head"
 BRANCH_REF_PREFIX = "refs/heads/"
 
+REPLY_WRITE = "the reply to thread"
+RESOLVE_WRITE = "the resolve of thread"
+NEW_COMMENT_WRITE = "a new comment on pull request"
+UPDATE_COMMENT_WRITE = "the update of comment"
+REVIEW_REQUEST_WRITE = "the review request"
+
 
 class GitHubHost:
-    """The one `HostPort` implementation, reading GitHub through `gh`."""
+    """The one `HostPort` implementation, reading and writing GitHub through `gh`."""
 
     def __init__(self, runner: CommandRunner, page_size: int) -> None:
         """Run `gh` through `runner`, reading lists `page_size` nodes at a time."""
@@ -136,6 +148,79 @@ class GitHubHost:
         branch_ref = response.data.repository.ref
         return None if branch_ref is None else branch_ref.target.oid
 
+    def reply_to_thread(self, ref: PullRequestRef, thread_id: str, body: str) -> None:
+        """Post `body` as a reply on the review thread."""
+        self._mutate(
+            ref,
+            github_mutations.REPLY_TO_THREAD_MUTATION,
+            {"threadId": thread_id, "body": body},
+            f"{REPLY_WRITE} {thread_id}",
+            ReplyResponse,
+        )
+
+    def resolve_thread(self, ref: PullRequestRef, thread_id: str) -> None:
+        """Mark the review thread resolved."""
+        self._mutate(
+            ref,
+            github_mutations.RESOLVE_THREAD_MUTATION,
+            {"threadId": thread_id},
+            f"{RESOLVE_WRITE} {thread_id}",
+            ResolveThreadResponse,
+        )
+
+    def create_comment(
+        self, ref: PullRequestRef, pull_request_id: str, body: str
+    ) -> PullRequestComment:
+        """Post a top-level comment and return it."""
+        name = f"{NEW_COMMENT_WRITE} {pull_request_id}"
+        data = self._mutate(
+            ref,
+            github_mutations.ADD_COMMENT_MUTATION,
+            {"subjectId": pull_request_id, "body": body},
+            name,
+            AddCommentResponse,
+        ).data
+        if data is None:
+            raise HostWriteError(f"writing {name}: response has no data")
+        node = data.addComment.commentEdge.node
+        return github_mapping.to_pull_request_comment(node)
+
+    def update_comment(self, ref: PullRequestRef, comment_id: str, body: str) -> None:
+        """Replace the body of a top-level comment."""
+        self._mutate(
+            ref,
+            github_mutations.UPDATE_COMMENT_MUTATION,
+            {"id": comment_id, "body": body},
+            f"{UPDATE_COMMENT_WRITE} {comment_id}",
+            UpdateCommentResponse,
+        )
+
+    def request_review(self, ref: PullRequestRef, reviewer: str) -> None:
+        """Ask `reviewer` to review the pull request, again if they already did."""
+        repository = f"{ref.host}/{ref.owner}/{ref.repository}"
+        argv = ["gh", "pr", "edit", str(ref.number), "--repo", repository]
+        argv += ["--add-reviewer", reviewer]
+        result = self._runner.run(argv, timeout=GH_TIMEOUT_SECONDS, env=gh_env())
+        name = f"{REVIEW_REQUEST_WRITE} to {reviewer} on {repository}#{ref.number}"
+        if result.returncode != 0:
+            raise exit_error(result, name, WRITE_CALL)
+        logger.info("wrote %s", name)
+
+    def _mutate[ResponseT: BaseModel](
+        self,
+        ref: PullRequestRef,
+        mutation: str,
+        fields: Mapping[str, str],
+        name: str,
+        model: type[ResponseT],
+    ) -> ResponseT:
+        """Run one mutation, check its response, and log it."""
+        argv = build_argv(ref.host, mutation, fields, {})
+        result = self._runner.run(argv, timeout=GH_TIMEOUT_SECONDS, env=gh_env())
+        response = read_response(result, name, model, WRITE_CALL)
+        logger.info("wrote %s", name)
+        return response
+
     def _list_argv(
         self, ref: PullRequestRef, query: str, cursor: str | None
     ) -> list[str]:
@@ -151,92 +236,7 @@ class GitHubHost:
     ) -> ResponseT:
         """Run one `gh` call and read its response."""
         result = self._runner.run(argv, timeout=GH_TIMEOUT_SECONDS, env=gh_env())
-        return read_response(result, read_name, model)
-
-
-def build_argv(
-    host: str, query: str, fields: Mapping[str, str], typed: Mapping[str, int]
-) -> list[str]:
-    """Return the `gh api graphql` argv: `-f` for strings, `-F` for integers."""
-    argv = ["gh", "api", "graphql", f"--hostname={host}", "-f", f"query={query}"]
-    for name, value in fields.items():
-        argv += ["-f", f"{name}={value}"]
-    for name, number in typed.items():
-        argv += ["-F", f"{name}={number}"]
-    return argv
-
-
-def gh_env() -> dict[str, str]:
-    """Return the parent's environment with prompts, banners and colour off."""
-    return {**os.environ, **GH_ENV_OVERRIDES}
-
-
-def read_response[ResponseT: BaseModel](
-    result: CommandResult, read_name: str, model: type[ResponseT]
-) -> ResponseT:
-    """Check a `gh` result and validate it against `model`.
-
-    In order: stdout must parse as JSON (else the exit code or the decoder's
-    message is reported); a non-empty `errors` array fails whatever the exit
-    code; a non-zero exit fails with `gh`'s stderr; then `model` validates.
-    """
-    try:
-        payload = json.loads(result.stdout)
-    except json.JSONDecodeError as error:
-        if result.returncode != 0:
-            logger.exception("%s: gh exited %s", read_name, result.returncode)
-            raise _exit_error(result, read_name) from error
-        logger.exception("%s: response is not JSON", read_name)
-        raise HostError(f"{read_name}: response is not JSON: {error}") from error
-    envelope = _validate(GraphQLResponse[Any], payload, read_name)
-    if envelope.errors:
-        messages = "; ".join(item.message for item in envelope.errors)
-        raise HostError(f"{read_name} failed: {messages}")
-    if result.returncode != 0:
-        raise _exit_error(result, read_name)
-    return _validate(model, payload, read_name)
-
-
-def read_pages[NodeT](
-    fetch_page: Callable[[str | None], Connection[NodeT]], read_name: str
-) -> list[NodeT]:
-    """Read every page of a list, at most `MAX_PAGES`, joining nodes in order."""
-    nodes: list[NodeT] = []
-    cursor: str | None = None
-    for page_number in range(1, MAX_PAGES + 1):
-        page = fetch_page(cursor)
-        nodes.extend(page.nodes)
-        if not page.pageInfo.hasNextPage:
-            return nodes
-        if page.pageInfo.endCursor is None:
-            raise HostError(
-                f"{read_name}: page {page_number} reports a further page "
-                "but gives no cursor"
-            )
-        cursor = page.pageInfo.endCursor
-    raise HostError(f"{read_name}: more than {MAX_PAGES} pages; stopped at the bound")
-
-
-def _validate[ModelT: BaseModel](
-    model: type[ModelT], payload: object, read_name: str
-) -> ModelT:
-    """Validate a parsed response, mapping a failure to `HostError`."""
-    try:
-        return model.model_validate(payload)
-    except ValidationError as error:
-        logger.exception("%s: response does not match", read_name)
-        raise HostError(
-            f"{read_name}: response does not match the query: "
-            f"{describe_validation_error(error)}"
-        ) from error
-
-
-def _exit_error(result: CommandResult, read_name: str) -> HostError:
-    """Return the error for a non-zero `gh` exit."""
-    return HostError(
-        f"gh failed reading {read_name} (exit {result.returncode}): "
-        f"{' '.join(result.stderr.split())}"
-    )
+        return read_response(result, read_name, model, READ_CALL)
 
 
 def _pull_request_of[PullRequestT](

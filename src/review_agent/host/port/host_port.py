@@ -1,4 +1,4 @@
-"""The reads review-agent makes from a code host."""
+"""The reads and writes review-agent makes on a code host."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from review_agent.target import PullRequestRef
 
 
 class HostPort(Protocol):
-    """A code host, as review-agent reads it."""
+    """A code host, as review-agent uses it."""
 
     def identify_operator(self, host: str) -> Operator:
         """Return the login signed in to `host`."""
@@ -37,4 +37,26 @@ class HostPort(Protocol):
 
     def read_branch_head(self, ref: PullRequestRef, branch: str) -> str | None:
         """Return the commit `branch` points at, or None when there is no branch."""
+        ...
+
+    def reply_to_thread(self, ref: PullRequestRef, thread_id: str, body: str) -> None:
+        """Post `body` as a reply on the review thread."""
+        ...
+
+    def resolve_thread(self, ref: PullRequestRef, thread_id: str) -> None:
+        """Mark the review thread resolved."""
+        ...
+
+    def create_comment(
+        self, ref: PullRequestRef, pull_request_id: str, body: str
+    ) -> PullRequestComment:
+        """Post a top-level comment and return it."""
+        ...
+
+    def update_comment(self, ref: PullRequestRef, comment_id: str, body: str) -> None:
+        """Replace the body of a top-level comment."""
+        ...
+
+    def request_review(self, ref: PullRequestRef, reviewer: str) -> None:
+        """Ask `reviewer` to review the pull request, again if they already did."""
         ...

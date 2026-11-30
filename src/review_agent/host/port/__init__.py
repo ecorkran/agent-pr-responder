@@ -1,4 +1,4 @@
-"""The host port: the reads review-agent makes and the values they return."""
+"""The host port: the reads and writes review-agent makes, and their values."""
 
 from review_agent.host.port.host_port import HostPort
 from review_agent.host.port.limits import THREAD_COMMENTS_LIMIT
