@@ -85,4 +85,5 @@ def prepared(
         worker_calls=calls,
         notes=notes,
         failure=failure,
+        baseline=None,
     )

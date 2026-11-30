@@ -42,6 +42,11 @@ class RoundRecordWriter:
         self._record: RoundRecord | None = None
         self._take(lookup)
 
+    @property
+    def comment_url(self) -> str | None:
+        """The record comment's URL; None while there is no comment."""
+        return None if self._comment is None else self._comment.url
+
     def write(self, round_: Round) -> None:
         """Put `round_` into the record, replacing the round with its number.
 

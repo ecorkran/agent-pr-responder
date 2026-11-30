@@ -86,6 +86,7 @@ def prepare_round(
         worker_calls=tuple(state.calls),
         notes=tuple(state.notes),
         failure=failure,
+        baseline=baseline,
     )
 
 

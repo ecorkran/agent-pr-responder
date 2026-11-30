@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from review_agent.errors import ReviewAgentError
 from review_agent.round.review_request_decision import ReviewRequestDecision
 from review_agent.round.write_kind import WriteKind
+from review_agent.round_record import Round
 
 
 @dataclass
@@ -14,8 +15,10 @@ class WrittenRound:
     """The writes made, in order, and what the report needs to name them.
 
     The caller creates it, so it holds the writes made when an error is raised.
-    `record_url` is the record comment's URL; `record_error` is why the
-    hand-off could not be written.
+    `round` is what a hand-off keeps: the verdicts once written as started, and
+    `head_after` once pushed; a state other than started means the record holds
+    the round's last state. `record_url` is the record comment's URL;
+    `record_error` is why the hand-off could not be written.
     """
 
     writes: list[WriteKind] = field(default_factory=list[WriteKind])
@@ -26,6 +29,12 @@ class WrittenRound:
     hand_off_reason: str | None = None
     record_url: str | None = None
     record_error: ReviewAgentError | None = None
+    round: Round | None = None
+
+    def wrote_record(self, round_: Round, url: str | None) -> None:
+        """Note that the record now holds `round_`, in the comment at `url`."""
+        self.round = round_
+        self.record_url = url
 
     def count_reply(self) -> None:
         """Count one reply; all replies are one entry in `writes`."""

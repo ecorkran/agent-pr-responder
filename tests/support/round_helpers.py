@@ -7,10 +7,17 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from review_agent.errors import CommandTimedOutError
-from review_agent.host.port import Operator
+from review_agent.host.port import (
+    Operator,
+    PullRequestComment,
+    ReviewThread,
+    ThreadComment,
+)
 from review_agent.process import CommandResult, CommandRunner
+from review_agent.round_record import Round, find_round_record
+from tests.support.findings import CREATED_AT
 from tests.support.git_repos import git
-from tests.support.recording_host import RecordingHost
+from tests.support.recording_host import HostMethod, RecordingHost
 from tests.support.recording_runner import RecordingRunner
 from tests.support.workspace_setup import (
     PULL_BRANCH,
@@ -55,6 +62,32 @@ def host_for(local: LocalWorkspace) -> RecordingHost:
         origin=local.origin,
         git_env=local.env,
     )
+
+
+def open_thread(thread_id: str) -> ReviewThread:
+    """An unresolved thread with one comment by the allowed reviewer."""
+    comment = ThreadComment(
+        "reviewer",
+        f"comment on {thread_id}",
+        CREATED_AT,
+        f"https://host/c/{thread_id}",
+    )
+    return ReviewThread(thread_id, False, False, "file.txt", 1, (comment,), False)
+
+
+def rounds_written(host: RecordingHost) -> list[Round]:
+    """The last round of each record body written, in order, failed or not."""
+    record_writes = {HostMethod.CREATE_COMMENT, HostMethod.UPDATE_COMMENT}
+    written: list[Round] = []
+    for call in host.writes():
+        if call.method not in record_writes:
+            continue
+        body = str(call.arguments[1])
+        comment = PullRequestComment("IC", host.operator.login, body, CREATED_AT, "")
+        record = find_round_record([comment], host.operator).record
+        assert record is not None
+        written.append(record.rounds[-1])
+    return written
 
 
 class PushThenTimeout(RecordingRunner):
