@@ -1,5 +1,5 @@
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -26,6 +26,7 @@ OPERATOR = Operator("github.com", "Operator-Login")
 REPOSITORY = repository_config(["reviewer"])
 ROUND_LIMIT = REPOSITORY.round_limit
 STARTED_AT = datetime(2026, 11, 27, tzinfo=UTC)
+WITHIN_AGE = STARTED_AT + timedelta(hours=1)
 ALLOWED = PullRequest(
     REF,
     "https://github.com/owner/name/pull/7",
@@ -57,7 +58,7 @@ def rounds(*states: RoundState) -> RoundRecordLookup:
 def check(
     pull_request: PullRequest = ALLOWED, lookup: RoundRecordLookup = NO_RECORD
 ) -> None:
-    check_round_can_start(REPOSITORY, OPERATOR, pull_request, lookup)
+    check_round_can_start(REPOSITORY, OPERATOR, pull_request, lookup, WITHIN_AGE)
 
 
 REFUSALS: list[tuple[str, PullRequest, RoundRecordLookup, str]] = [
@@ -150,3 +151,67 @@ def test_record_with_no_rounds_allowed() -> None:
 
 def test_author_differing_in_case_allowed() -> None:
     check(replace(ALLOWED, author_login="OPERATOR-LOGIN"))
+
+
+MAX_AGE = timedelta(seconds=REPOSITORY.crashed_round_age_seconds)
+PAST_AGE = STARTED_AT + MAX_AGE + timedelta(seconds=1)
+
+
+def start_check(
+    now: datetime,
+    pull_request: PullRequest = ALLOWED,
+    lookup: RoundRecordLookup = NO_RECORD,
+) -> Round | None:
+    return check_round_can_start(REPOSITORY, OPERATOR, pull_request, lookup, now)
+
+
+def last_round(lookup: RoundRecordLookup) -> Round:
+    assert lookup.record is not None
+    return lookup.record.rounds[-1]
+
+
+def test_unreadable_record_refused_before_everything() -> None:
+    merged = replace(ALLOWED, state=PullRequestState.MERGED, is_cross_repository=True)
+    lookup = RoundRecordLookup(None, RoundRecordError("bad json"), 0, None)
+    with pytest.raises(RoundRefusedError, match="bad json"):
+        start_check(PAST_AGE, merged, lookup)
+
+
+@pytest.mark.parametrize(
+    "pull_request",
+    [
+        ALLOWED,
+        replace(ALLOWED, state=PullRequestState.CLOSED),
+        replace(ALLOWED, author_login="someone"),
+        replace(ALLOWED, is_cross_repository=True),
+        replace(ALLOWED, viewer_permission=None),
+    ],
+    ids=["open", "closed", "other author", "fork", "no permission"],
+)
+def test_crashed_round_returned_before_pull_request_refusals(
+    pull_request: PullRequest,
+) -> None:
+    lookup = rounds(RoundState.STARTED)
+    assert start_check(PAST_AGE, pull_request, lookup) == last_round(lookup)
+
+
+def test_crashed_round_returned_at_the_round_limit() -> None:
+    finished = [RoundState.FINISHED] * (ROUND_LIMIT - 1)
+    lookup = rounds(*finished, RoundState.STARTED)
+    assert start_check(PAST_AGE, lookup=lookup) == last_round(lookup)
+
+
+def test_younger_started_round_refused_with_the_age() -> None:
+    age = str(REPOSITORY.crashed_round_age_seconds)
+    with pytest.raises(RoundRefusedError, match=f"older than {age} seconds"):
+        start_check(WITHIN_AGE, lookup=rounds(RoundState.STARTED))
+
+
+def test_round_exactly_at_the_age_is_not_crashed() -> None:
+    # A round is crashed only once it is older than the age.
+    with pytest.raises(RoundRefusedError, match="still recorded as started"):
+        start_check(STARTED_AT + MAX_AGE, lookup=rounds(RoundState.STARTED))
+
+
+def test_old_round_that_is_not_started_is_not_returned() -> None:
+    assert start_check(PAST_AGE, lookup=rounds(RoundState.FINISHED)) is None

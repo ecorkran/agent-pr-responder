@@ -1,6 +1,8 @@
-"""The refusals checked before a round starts (design D2)."""
+"""Whether a round may start, and which round crashed (design D3)."""
 
 from __future__ import annotations
+
+from datetime import datetime, timedelta
 
 from review_agent.config import RepositoryConfig
 from review_agent.errors import RoundRefusedError
@@ -11,7 +13,11 @@ from review_agent.host.port import (
     RepositoryPermission,
 )
 from review_agent.logins import login_in
-from review_agent.round_record import RoundRecordLookup, RoundState
+from review_agent.round_record import Round, RoundRecordLookup, RoundState
+
+CRASHED_ROUND_REASON = (
+    "the run that started this round did not finish; its threads may be unanswered"
+)
 
 PUSH_PERMISSIONS = frozenset(
     {
@@ -27,12 +33,45 @@ def check_round_can_start(
     operator: Operator,
     pull_request: PullRequest,
     round_record: RoundRecordLookup,
-) -> None:
+    now: datetime,
+) -> Round | None:
     """Raise for the first reason a round may not start on the pull request.
+
+    A crashed round is one recorded as started for longer than the configured
+    age. It is returned, to be closed, before the pull request and the limit are
+    looked at. None means a new round may start.
 
     Raises:
         RoundRefusedError: naming the cause.
     """
+    url = pull_request.url
+    if round_record.error is not None:
+        raise RoundRefusedError(
+            f"the round record of {url} cannot be read: {round_record.error}"
+        )
+    rounds = [] if round_record.record is None else round_record.record.rounds
+    started = None
+    if rounds and rounds[-1].state is RoundState.STARTED:
+        started = rounds[-1]
+    age_limit = timedelta(seconds=repository.crashed_round_age_seconds)
+    if started is not None and now - started.started_at > age_limit:
+        return started
+    _check_pull_request(operator, pull_request)
+    if started is not None:
+        raise RoundRefusedError(
+            f"round {started.number} of {url} is still recorded as started; it counts "
+            f"as crashed once it is older than {repository.crashed_round_age_seconds} "
+            "seconds (crashed_round_age_seconds)"
+        )
+    if len(rounds) >= repository.round_limit:
+        raise RoundRefusedError(
+            f"{url} has had {len(rounds)} rounds; the limit is {repository.round_limit}"
+        )
+    return None
+
+
+def _check_pull_request(operator: Operator, pull_request: PullRequest) -> None:
+    """Refuse a pull request that is not open, not the operator's, or not pushable."""
     url = pull_request.url
     if pull_request.state is not PullRequestState.OPEN:
         raise RoundRefusedError(
@@ -53,17 +92,4 @@ def check_round_can_start(
         raise RoundRefusedError(
             f"{operator.login} has {held} on the repository of {url}; "
             "ADMIN, MAINTAIN or WRITE is needed to push"
-        )
-    if round_record.error is not None:
-        raise RoundRefusedError(
-            f"the round record of {url} cannot be read: {round_record.error}"
-        )
-    rounds = [] if round_record.record is None else round_record.record.rounds
-    if rounds and rounds[-1].state is RoundState.STARTED:
-        raise RoundRefusedError(
-            f"round {rounds[-1].number} of {url} is still recorded as started"
-        )
-    if len(rounds) >= repository.round_limit:
-        raise RoundRefusedError(
-            f"{url} has had {len(rounds)} rounds; the limit is {repository.round_limit}"
         )

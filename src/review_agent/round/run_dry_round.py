@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from pathlib import Path
 
+from review_agent.errors import RoundRefusedError
 from review_agent.findings import unanswered_findings
 from review_agent.host.port import HostPort
 from review_agent.review_state import (
@@ -33,12 +35,18 @@ def run_dry_round(
     with workspace.run_lock() as lock:
         context = read_round_context(url, config_path, host)
         # The refusal comes before the review threads are read.
-        check_round_can_start(
+        crashed = check_round_can_start(
             context.repository,
             context.operator,
             context.pull_request,
             context.round_record,
+            datetime.now(UTC),
         )
+        if crashed is not None:
+            raise RoundRefusedError(
+                f"round {crashed.number} of {context.pull_request.url} "
+                "is still recorded as started"
+            )
         state = ReviewState(context, read_findings(context, host))
         findings = tuple(unanswered_findings(state.selection))
         if not findings:
