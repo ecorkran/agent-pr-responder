@@ -10,7 +10,7 @@ from review_agent import cli
 from review_agent.cli import app
 from review_agent.errors import WorkerError
 from review_agent.host.github import PAGE_SIZE
-from review_agent.round import DryRound
+from review_agent.round import RoundRun
 from review_agent.round_record import (
     SCHEMA_VERSION,
     Round,
@@ -26,7 +26,7 @@ from tests.support.dry_round_setup import (
     host_calls,
     open_pull_request,
 )
-from tests.support.dry_rounds import answer, prepared, state
+from tests.support.dry_rounds import answer, prepared, round_run
 from tests.support.gh import comments_argv, pull_request_argv, recorded_calls, result
 from tests.support.replaying_runner import (
     ExpectedCall,
@@ -141,9 +141,7 @@ def test_nothing_to_answer(tmp_path: Path) -> None:
     outcome = respond(tmp_path, runner, URL, "--dry-run")
     assert outcome.exit_code == 0, outcome.stderr
     assert "Findings      nothing to answer" in outcome.stdout
-    assert "Would do      write the round record: finished, nothing to do" in (
-        outcome.stdout
-    )
+    assert "Would do      nothing: no review to record" in outcome.stdout
     runner.assert_all_called()
 
 
@@ -160,9 +158,9 @@ def test_unconfigured_repository_refused_before_any_call(tmp_path: Path) -> None
 
 
 def replace_round(
-    monkeypatch: pytest.MonkeyPatch, dry: DryRound | BaseException
+    monkeypatch: pytest.MonkeyPatch, dry: RoundRun | BaseException
 ) -> None:
-    def replaced(*_: object) -> DryRound:
+    def replaced(*_: object) -> RoundRun:
         logging.getLogger("review_agent.round").info("worker: call 1 (answer): started")
         if isinstance(dry, BaseException):
             raise dry
@@ -171,10 +169,9 @@ def replace_round(
     monkeypatch.setattr(cli, "run_dry_round", replaced)
 
 
-def dry_round(failure: WorkerError | None = None) -> DryRound:
-    section_state = state(repository())
+def dry_round(failure: WorkerError | None = None) -> RoundRun:
     round_ = prepared(the_answer=answer("rejected"), failure=failure)
-    return DryRound(section_state, section_state.selection.findings, None, round_)
+    return round_run(repository(), round_)
 
 
 def test_prepared_round_is_printed(

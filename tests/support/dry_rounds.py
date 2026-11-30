@@ -1,4 +1,4 @@
-"""Dry rounds built by hand, for the report and command tests."""
+"""Round runs built by hand, for the report and command tests."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from review_agent.round import (
     CommandStep,
     PreparedRound,
     RoundFailure,
+    RoundRun,
     WorkerCallReason,
 )
 from review_agent.round_context import RoundContext
@@ -86,4 +87,24 @@ def prepared(
         notes=notes,
         failure=failure,
         baseline=None,
+    )
+
+
+def round_run(
+    section: RepositoryConfig,
+    round_: PreparedRound | None,
+    setup: CommandOutcome | None = None,
+) -> RoundRun:
+    """A dry run holding `round_`, with nothing to answer when there is none."""
+    read = state(section)
+    return RoundRun(
+        context=read.context,
+        selection=read.selection,
+        findings=FINDINGS if round_ is not None else (),
+        review=None,
+        setup=setup,
+        prepared=round_,
+        written=None,
+        failure=None,
+        review_request=None,
     )

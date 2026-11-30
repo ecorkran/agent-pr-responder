@@ -1,32 +1,50 @@
+from dataclasses import replace
+
 import pytest
 
 from review_agent.config import RepositoryConfig
 from review_agent.errors import (
     ChecksFailedError,
+    FindingError,
+    HostWriteError,
     OwnReviewError,
+    PushFailedError,
+    ReviewAgentError,
     WorkerError,
 )
+from review_agent.host.port import SubmittedReview
 from review_agent.respond_report import render_respond_report
 from review_agent.round import (
     CommandOutcome,
     CommandStep,
-    DryRound,
     PreparedRound,
+    ReviewRequestDecision,
+    RoundRun,
     WorkerCallReason,
+    WriteKind,
+    WrittenRound,
+)
+from review_agent.round.review_request import ReviewRequestReason
+from review_agent.round_record import (
+    SCHEMA_VERSION,
+    Round,
+    RoundRecord,
+    RoundRecordLookup,
+    RoundState,
 )
 from review_agent.workspace import Change
 from tests.support.dry_rounds import (
     CHANGE,
     CHECK,
     ESC,
-    FINDINGS,
     REVIEW,
     SETUP,
     answer,
     outcome,
     prepared,
-    state,
+    round_run,
 )
+from tests.support.findings import CREATED_AT
 from tests.support.round_setup import repository
 
 
@@ -35,8 +53,7 @@ def render(
     round_: PreparedRound | None,
     setup: CommandOutcome | None = None,
 ) -> str:
-    findings = FINDINGS if round_ is not None else ()
-    return render_respond_report(DryRound(state(section), findings, setup, round_))
+    return render_respond_report(round_run(section, round_, setup))
 
 
 def line(report: str, label: str) -> str:
@@ -47,9 +64,7 @@ def line(report: str, label: str) -> str:
 def test_nothing_to_answer() -> None:
     report = render(repository(), None)
     assert line(report, "Findings") == "Findings      nothing to answer"
-    assert report.rstrip().endswith(
-        "Would do      write the round record: finished, nothing to do"
-    )
+    assert report.rstrip().endswith("Would do      nothing: no review to record")
 
 
 def test_header_lines() -> None:
@@ -237,3 +252,222 @@ def test_reply_and_diff_with_esc_are_escaped() -> None:
     report = render(repository(), prepared(the_answer=the_answer, change=change))
     assert ESC not in report
     assert "evil" in report and "Fixed" in report
+
+
+PUSHED = "a" * 40
+RECORD_URL = "https://github.com/o/n/pull/1#issuecomment-1"
+REQUESTED = ReviewRequestDecision("second-reader", ReviewRequestReason.BY_DEFAULT)
+NOT_REQUESTED = ReviewRequestDecision(None, ReviewRequestReason.NOTHING_PUSHED)
+
+
+def real_run(written: WrittenRound, failure: ReviewAgentError | None = None) -> str:
+    round_ = prepared(the_answer=answer(), change=CHANGE)
+    run = round_run(repository(), round_)
+    return render_respond_report(replace(run, written=written, failure=failure))
+
+
+def test_did_lists_every_write_in_order() -> None:
+    written = WrittenRound(
+        writes=[
+            WriteKind.ROUND_STARTED,
+            WriteKind.PUSH,
+            WriteKind.REPLIES,
+            WriteKind.REVIEW_DECISION,
+            WriteKind.HANDED_TO_PERSON,
+        ],
+        commit=PUSHED,
+        replied=3,
+        resolved=2,
+        review_request=REQUESTED,
+        hand_off_reason="1 of 3 findings needs a person",
+        record_url=RECORD_URL,
+    )
+    report = real_run(written)
+    assert line(report, "Round  ") == "Round         1 of 2"
+    assert "Would do" not in report
+    assert report.endswith(
+        "Did\n"
+        "  wrote the round record: round 1, started\n"
+        f"  committed {PUSHED}, and pushed to branch without force\n"
+        "  replied on 3 threads and resolved 2\n"
+        "  requested a review from second-reader\n"
+        "  wrote the round record: handed to a person "
+        "(1 of 3 findings needs a person)\n"
+        f"Round record  {RECORD_URL}\n"
+    )
+
+
+def test_did_finished_with_no_review_requested() -> None:
+    written = WrittenRound(
+        writes=[
+            WriteKind.REPLIES,
+            WriteKind.REVIEW_DECISION,
+            WriteKind.ROUND_FINISHED,
+        ],
+        replied=1,
+        resolved=1,
+        review_request=NOT_REQUESTED,
+    )
+    report = real_run(written)
+    assert report.endswith(
+        "  replied on 1 thread and resolved 1\n"
+        f"  review not requested: {ReviewRequestReason.NOTHING_PUSHED.value}\n"
+        "  wrote the round record: finished\n"
+    )
+    assert "Round record" not in report
+
+
+@pytest.mark.parametrize(
+    ("decision", "expected"),
+    [
+        (REQUESTED, "requested a review from second-reader"),
+        (
+            NOT_REQUESTED,
+            f"review not requested: {ReviewRequestReason.NOTHING_PUSHED.value}",
+        ),
+    ],
+)
+def test_would_do_review_line(decision: ReviewRequestDecision, expected: str) -> None:
+    run = round_run(repository(), prepared(the_answer=answer("rejected")))
+    report = render_respond_report(replace(run, review_request=decision))
+    assert report.endswith(f"  {expected}\n  write the round record: finished\n")
+
+
+def test_failure_after_the_started_record() -> None:
+    written = WrittenRound(
+        writes=[WriteKind.ROUND_STARTED, WriteKind.HANDED_TO_PERSON],
+        hand_off_reason="the push failed",
+        record_url=RECORD_URL,
+    )
+    report = real_run(written, PushFailedError("the push failed"))
+    assert report.endswith(
+        "Did\n"
+        "  wrote the round record: round 1, started\n"
+        "  wrote the round record: handed to a person (the push failed)\n"
+        f"Round record  {RECORD_URL}\n"
+    )
+
+
+def test_hand_off_that_could_not_be_written() -> None:
+    written = WrittenRound(
+        writes=[WriteKind.ROUND_STARTED],
+        record_error=HostWriteError(f"no {ESC} write\nsecond line"),
+    )
+    report = real_run(written, PushFailedError("the push failed"))
+    assert report.endswith(
+        "  wrote the round record: round 1, started\n"
+        "  could not write the round record: no \\x1b write\n"
+    )
+    assert "handed to a person" not in report
+
+
+def test_reason_and_reviewer_are_escaped() -> None:
+    written = WrittenRound(
+        writes=[WriteKind.REVIEW_DECISION, WriteKind.HANDED_TO_PERSON],
+        review_request=ReviewRequestDecision(
+            f"who{ESC}", ReviewRequestReason.BY_DEFAULT
+        ),
+        hand_off_reason=f"why{ESC}",
+    )
+    report = real_run(written)
+    assert ESC not in report
+    assert "requested a review from who\\x1b" in report
+    assert "handed to a person (why\\x1b)" in report
+
+
+def recorded(state_: RoundState, review_id: str | None = None) -> RoundRecordLookup:
+    round_ = Round(
+        number=1,
+        state=state_,
+        review_id=review_id,
+        head_before="h",
+        started_at=CREATED_AT,
+    )
+    record = RoundRecord(schema_version=SCHEMA_VERSION, rounds=[round_])
+    return RoundRecordLookup(record, None, 0, None)
+
+
+def short_run(
+    lookup: RoundRecordLookup,
+    review_id: str | None,
+    *,
+    findings_read: bool = True,
+) -> RoundRun:
+    """A run that ended before a worktree was opened."""
+    run = round_run(repository(), None)
+    assert run.selection is not None
+    review = None
+    if review_id is not None:
+        review = SubmittedReview(review_id, "reviewer", CREATED_AT)
+    return replace(
+        run,
+        context=replace(run.context, round_record=lookup),
+        selection=run.selection if findings_read else None,
+        review=review,
+    )
+
+
+SHORT_RUNS: list[tuple[str, RoundRun, str, str, str]] = [
+    (
+        "crashed",
+        short_run(recorded(RoundState.STARTED), None, findings_read=False),
+        "closed round 1: handed to a person (crashed)",
+        "1 of 2",
+        "not read",
+    ),
+    (
+        "newer review",
+        short_run(recorded(RoundState.FINISHED, "PRR_1"), "PRR_2"),
+        "wrote the round record: round 2, finished, nothing to answer",
+        "2 of 2",
+        "nothing to answer",
+    ),
+    (
+        "review already recorded",
+        short_run(recorded(RoundState.FINISHED, "PRR_1"), "PRR_1"),
+        "nothing: no review to record",
+        "2 of 2",
+        "nothing to answer",
+    ),
+    (
+        "no review",
+        short_run(RoundRecordLookup(None, None, 0, None), None),
+        "nothing: no review to record",
+        "1 of 2",
+        "nothing to answer",
+    ),
+]
+
+
+@pytest.mark.parametrize("dry_run", [True, False], ids=["dry", "real"])
+@pytest.mark.parametrize(
+    ("run", "expected", "round_line", "findings"),
+    [(run, *rest) for _, run, *rest in SHORT_RUNS],
+    ids=[name for name, *_ in SHORT_RUNS],
+)
+def test_short_runs(
+    run: RoundRun, expected: str, round_line: str, findings: str, dry_run: bool
+) -> None:
+    written = None if dry_run else WrittenRound()
+    report = render_respond_report(replace(run, written=written))
+    heading = "Would do      " if dry_run else "Did           "
+    assert report.endswith(f"\n\n{heading}{expected}\n")
+    assert line(report, "Round  ").startswith(f"Round         {round_line}")
+    assert line(report, "Findings") == f"Findings      {findings}"
+    assert "Setup" not in report
+
+
+def test_failure_before_the_findings_is_not_a_crashed_round() -> None:
+    run = short_run(
+        recorded(RoundState.FINISHED, "PRR_1"), "PRR_2", findings_read=False
+    )
+    written = WrittenRound(
+        writes=[WriteKind.HANDED_TO_PERSON], hand_off_reason="too many comments"
+    )
+    failure = FindingError("too many comments")
+    report = render_respond_report(replace(run, written=written, failure=failure))
+    assert "crashed" not in report
+    assert line(report, "Round  ") == "Round         2 of 2"
+    assert report.endswith(
+        "Did\n  wrote the round record: handed to a person (too many comments)\n"
+    )

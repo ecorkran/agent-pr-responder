@@ -1,4 +1,4 @@
-"""The text `respond --dry-run` prints (design "Command output"). No I/O."""
+"""The text `respond` prints (design "Command output"). No I/O."""
 
 from __future__ import annotations
 
@@ -7,22 +7,24 @@ from collections.abc import Sequence
 from review_agent.config import RepositoryConfig
 from review_agent.errors import ChecksFailedError
 from review_agent.findings import Finding
+from review_agent.report_actions import actions_section
+from review_agent.report_layout import labelled
 from review_agent.round import (
     FIRST_ATTEMPT,
     SECOND_ATTEMPT,
     CommandOutcome,
     CommandStep,
-    DryRound,
     PreparedRound,
+    RoundRun,
+    last_round,
+    next_round_number,
 )
 from review_agent.round_record import Verdict
 from review_agent.terminal_escape import escape_control_characters as escape
 from review_agent.worker import WorkerAnswer
 
-LABEL_WIDTH = 14
 URL_INDENT = "    "
 REPLY_INDENT = "        "
-LIST_INDENT = "  "
 NONE_CONFIGURED = "none configured"
 NOT_REACHED = "not reached"
 NOT_RUN_NO_CHANGE = "not run (no change)"
@@ -33,74 +35,73 @@ VERDICT_LABELS = {
 }
 
 
-def render_respond_report(dry: DryRound) -> str:
-    """Return the whole report for a dry round."""
-    if dry.prepared is None:
-        sections = [
-            _header(dry, "nothing to answer"),
-            _labelled("Would do", "write the round record: finished, nothing to do"),
+def render_respond_report(run: RoundRun) -> str:
+    """Return the whole report for a run."""
+    sections = [_header(run)]
+    if run.prepared is not None:
+        sections += [
+            _steps(run, run.prepared),
+            *_verdicts(run.findings, run.prepared.answer),
+            _change(run.prepared),
         ]
-        return "\n\n".join(sections) + "\n"
-    prepared = dry.prepared
-    sections = [
-        _header(dry, _findings_count(dry)),
-        _steps(dry, prepared),
-        *_verdicts(dry.findings, prepared.answer),
-        _change(prepared),
-        _would_do(dry, prepared),
-    ]
+    sections.append(actions_section(run))
     return "\n\n".join(section for section in sections if section) + "\n"
 
 
-def _round_number(dry: DryRound) -> int:
-    """The number the round would get: one past the rounds already recorded."""
-    record = dry.state.context.round_record.record
-    return 1 + (0 if record is None else len(record.rounds))
+def _round_number(run: RoundRun) -> int:
+    """The round this run is about: the crashed one it closed, else the next."""
+    record = run.context.round_record
+    last = last_round(record)
+    if run.selection is None and run.failure is None and last is not None:
+        return last.number
+    return next_round_number(record)
 
 
-def _header(dry: DryRound, findings: str) -> str:
-    context = dry.state.context
+def _header(run: RoundRun) -> str:
+    context = run.context
     pull_request, operator = context.pull_request, context.operator
-    number = _round_number(dry)
+    round_ = f"{_round_number(run)} of {context.repository.round_limit}"
+    if run.written is None:
+        round_ += "   (dry run: nothing is written to the host)"
     return "\n".join(
         [
-            _labelled(
+            labelled(
                 "Pull request",
                 f"{escape(pull_request.url)}  ({pull_request.state.lower()})",
             ),
-            _labelled(
+            labelled(
                 "Head",
                 f"{escape(pull_request.head_ref)} @ {escape(pull_request.head_sha)}",
             ),
-            _labelled(
+            labelled(
                 "Operator", f"{escape(operator.login)} on {escape(operator.host)}"
             ),
-            _labelled(
-                "Round",
-                f"{number} of {context.repository.round_limit}   "
-                "(dry run: nothing is written to the host)",
-            ),
-            _labelled("Findings", findings),
+            labelled("Round", round_),
+            labelled("Findings", _findings_count(run)),
         ]
     )
 
 
-def _findings_count(dry: DryRound) -> str:
-    answered = sum(finding.answered for finding in dry.state.selection.findings)
-    return f"{len(dry.findings)} to answer, {answered} already answered"
+def _findings_count(run: RoundRun) -> str:
+    if run.selection is None:
+        return "not read"
+    if not run.findings:
+        return "nothing to answer"
+    answered = sum(finding.answered for finding in run.selection.findings)
+    return f"{len(run.findings)} to answer, {answered} already answered"
 
 
-def _steps(dry: DryRound, prepared: PreparedRound) -> str:
-    repository = dry.state.context.repository
+def _steps(run: RoundRun, prepared: PreparedRound) -> str:
+    repository = run.context.repository
     calls = prepared.worker_calls
     noun = "call" if len(calls) == 1 else "calls"
     reasons = ", ".join(reason.value for reason in calls)
     lines = [
-        _labelled("Setup", _setup_line(repository, dry.setup)),
-        _labelled("Worker", f"{len(calls)} {noun} ({reasons})"),
-        _labelled("Own review", _own_review_line(repository, prepared)),
+        labelled("Setup", _setup_line(repository, run.setup)),
+        labelled("Worker", f"{len(calls)} {noun} ({reasons})"),
+        labelled("Own review", _own_review_line(repository, prepared)),
         *_check_lines(repository, prepared.outcomes),
-        *(_labelled("Note", escape(note)) for note in prepared.notes),
+        *(labelled("Note", escape(note)) for note in prepared.notes),
     ]
     return "\n".join(lines)
 
@@ -145,7 +146,7 @@ def _check_lines(
         else:
             value = f"{text}: {_result(first[0])}, then {_result(second[0])}"
         label = "Checks" if index == 0 else ""
-        lines.append(_labelled(label, value))
+        lines.append(labelled(label, value))
     return lines
 
 
@@ -185,32 +186,7 @@ def _change(prepared: PreparedRound) -> str:
     if change is not None:
         stat_lines = change.stat.strip().splitlines()
         summary = escape(stat_lines[-1].strip()) if stat_lines else ""
-        return _labelled("Change", summary) + "\n" + escape(change.diff).rstrip("\n")
+        return labelled("Change", summary) + "\n" + escape(change.diff).rstrip("\n")
     if prepared.changed is False:
-        return _labelled("Change", "none")
-    return _labelled("Change", "not read")
-
-
-def _would_do(dry: DryRound, prepared: PreparedRound) -> str:
-    if prepared.failure is not None:
-        reason = escape(str(prepared.failure).split("\n")[0])
-        return _labelled(
-            "Would do", f"write the round record: handed to a person ({reason})"
-        )
-    number = _round_number(dry)
-    entries = [] if prepared.answer is None else list(prepared.answer.findings.values())
-    needs_person = any(entry.verdict is Verdict.NEEDS_PERSON for entry in entries)
-    resolved = sum(entry.verdict is not Verdict.NEEDS_PERSON for entry in entries)
-    lines = [f"write the round record: round {number}, started"]
-    if prepared.change is not None:
-        branch = escape(dry.state.context.pull_request.head_ref)
-        lines.append(f"commit, and push to {branch} without force")
-    noun = "thread" if len(entries) == 1 else "threads"
-    lines.append(f"reply on {len(entries)} {noun} and resolve {resolved}")
-    last = "handed to a person" if needs_person else "finished"
-    lines.append(f"write the round record: {last}")
-    return "Would do\n" + "\n".join(LIST_INDENT + line for line in lines)
-
-
-def _labelled(label: str, value: str) -> str:
-    return f"{label:<{LABEL_WIDTH}}{value}".rstrip()
+        return labelled("Change", "none")
+    return labelled("Change", "not read")
