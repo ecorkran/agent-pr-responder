@@ -1,6 +1,6 @@
 import json
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -74,7 +74,9 @@ def changed_pull_request(**fields: object) -> list[ExpectedCall]:
     return calls
 
 
-def with_round_record(*states: RoundState) -> list[ExpectedCall]:
+def with_round_record(
+    *states: RoundState, started_at: datetime = datetime(2026, 11, 27, tzinfo=UTC)
+) -> list[ExpectedCall]:
     record = RoundRecord(
         schema_version=SCHEMA_VERSION,
         rounds=[
@@ -82,7 +84,7 @@ def with_round_record(*states: RoundState) -> list[ExpectedCall]:
                 number=index + 1,
                 state=state,
                 head_before="h",
-                started_at=datetime(2026, 11, 27, tzinfo=UTC),
+                started_at=started_at,
             )
             for index, state in enumerate(states)
         ],
@@ -114,7 +116,13 @@ def with_round_record(*states: RoundState) -> list[ExpectedCall]:
             changed_pull_request(headRepository={"viewerPermission": "READ"}),
             "READ permission",
         ),
-        (with_round_record(RoundState.STARTED), "still recorded as started"),
+        (
+            # Younger than the configured age, so not a crashed round.
+            with_round_record(
+                RoundState.STARTED, started_at=datetime.now(UTC) - timedelta(hours=1)
+            ),
+            "older than 14400 seconds",
+        ),
         (
             with_round_record(RoundState.FINISHED, RoundState.FINISHED),
             "the limit is 2",
@@ -141,7 +149,10 @@ def test_nothing_to_answer(tmp_path: Path) -> None:
     outcome = respond(tmp_path, runner, URL, "--dry-run")
     assert outcome.exit_code == 0, outcome.stderr
     assert "Findings      nothing to answer" in outcome.stdout
-    assert "Would do      nothing: no review to record" in outcome.stdout
+    assert (
+        "Would do      wrote the round record: round 1, finished, nothing to answer"
+        in outcome.stdout
+    )
     runner.assert_all_called()
 
 
@@ -153,20 +164,20 @@ def test_unconfigured_repository_refused_before_any_call(tmp_path: Path) -> None
     assert runner.calls == []
 
 
-# The paths below need a real clone and worker otherwise, so run_dry_round is
+# The paths below need a real clone and worker otherwise, so run_round is
 # replaced; the paths before the workspace opens are tested above.
 
 
 def replace_round(
     monkeypatch: pytest.MonkeyPatch, dry: RoundRun | BaseException
 ) -> None:
-    def replaced(*_: object) -> RoundRun:
+    def replaced(*_: object, **__: object) -> RoundRun:
         logging.getLogger("review_agent.round").info("worker: call 1 (answer): started")
         if isinstance(dry, BaseException):
             raise dry
         return dry
 
-    monkeypatch.setattr(cli, "run_dry_round", replaced)
+    monkeypatch.setattr(cli, "run_round", replaced)
 
 
 def dry_round(failure: WorkerError | None = None) -> RoundRun:

@@ -31,7 +31,7 @@ from review_agent.round.round_commands import (
     run_setup,
 )
 from review_agent.round.round_run import RoundRun
-from review_agent.round.run_dry_round import run_dry_round
+from review_agent.round.run_round import run_round
 from review_agent.round.worker_call_reason import WorkerCallReason
 from review_agent.round.write_kind import WriteKind
 from review_agent.round.write_round import write_round
@@ -61,8 +61,8 @@ __all__ = [
     "own_review_ran",
     "prepare_round",
     "run_checks",
-    "run_dry_round",
     "run_own_review",
+    "run_round",
     "run_setup",
     "write_round",
 ]

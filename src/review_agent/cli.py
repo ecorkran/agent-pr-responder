@@ -8,6 +8,8 @@ import os
 import sys
 from collections.abc import Generator
 from contextlib import contextmanager
+from datetime import UTC, datetime
+from functools import partial
 from typing import Annotated
 
 import typer
@@ -21,7 +23,7 @@ from review_agent.log_formatter import OneLineFormatter
 from review_agent.process import CommandRunner, SubprocessCommandRunner
 from review_agent.respond_report import render_respond_report
 from review_agent.review_state import read_review_state
-from review_agent.round import run_dry_round
+from review_agent.round import run_round
 from review_agent.target import PullRequestRef
 from review_agent.terminal_escape import escape_control_characters
 from review_agent.worker import ProcessWorker
@@ -115,10 +117,18 @@ def respond(
         runner: CommandRunner = ctx.obj
         host = GitHubHost(runner, PAGE_SIZE)
         workspace = Workspace(runner, state_dir(os.environ), clone_url, os.environ)
-        dry = run_dry_round(url, config_path(), host, workspace, ProcessWorker())
-        typer.echo(render_respond_report(dry), nl=False)
-        if dry.prepared is not None and dry.prepared.failure is not None:
-            raise dry.prepared.failure
+        run = run_round(
+            url,
+            config_path(),
+            host,
+            workspace,
+            ProcessWorker(),
+            partial(datetime.now, UTC),
+            dry_run=True,
+        )
+        typer.echo(render_respond_report(run), nl=False)
+        if run.prepared is not None and run.prepared.failure is not None:
+            raise run.prepared.failure
 
 
 def clone_url(ref: PullRequestRef) -> str:
