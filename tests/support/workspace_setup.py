@@ -89,6 +89,11 @@ def parent_environment(global_config: Path) -> dict[str, str]:
     return {**os.environ, "GIT_CONFIG_GLOBAL": str(global_config)}
 
 
+def home_env(home: Path) -> dict[str, str]:
+    """The smallest environment a `Workspace` can be built with."""
+    return {"HOME": str(home)}
+
+
 @contextlib.contextmanager
 def locked_worktree(workspace: Workspace, request: PullRequest) -> Generator[Worktree]:
     """The worktree opened under the run lock, as a round opens it."""

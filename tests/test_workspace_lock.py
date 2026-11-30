@@ -11,6 +11,7 @@ from review_agent.workspace import Workspace, build_git_args
 from review_agent.workspace.workspace_paths import lock_path
 from tests.support.replaying_runner import ExpectedCall, ReplayingCommandRunner
 from tests.support.workspace_setup import (
+    home_env,
     local_workspace,
     locked_worktree,
     pull_request,
@@ -108,7 +109,9 @@ def test_old_or_unreadable_git_version(
     runner = ReplayingCommandRunner(
         [ExpectedCall(build_git_args(["--version"]), CommandResult(0, output, ""))]
     )
-    workspace = Workspace(runner, tmp_path / "state", lambda ref: "", {})
+    workspace = Workspace(
+        runner, tmp_path / "state", lambda ref: "", home_env(tmp_path)
+    )
     with (
         pytest.raises(WorkspaceError, match=message),
         locked_worktree(workspace, pull_request("abc")),
@@ -122,7 +125,9 @@ def test_unwritable_state_directory(tmp_path: Path) -> None:
     parent.mkdir()
     parent.chmod(0o500)
     state = parent / "state"
-    workspace = Workspace(SubprocessCommandRunner(), state, lambda ref: "", {})
+    workspace = Workspace(
+        SubprocessCommandRunner(), state, lambda ref: "", home_env(tmp_path)
+    )
     try:
         with (
             pytest.raises(WorkspaceError, match=str(state)),

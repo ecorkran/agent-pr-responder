@@ -37,6 +37,8 @@ from review_agent.workspace.worktree import Worktree
 
 logger = logging.getLogger(__name__)
 
+HOME = "HOME"
+
 
 class Workspace:
     """The one holder of the runner and of the parent's environment."""
@@ -48,11 +50,29 @@ class Workspace:
         clone_url_for: Callable[[PullRequestRef], str],
         parent_env: Mapping[str, str],
     ) -> None:
-        """Hold what every run needs; nothing is touched until a run opens."""
+        """Hold what every run needs; nothing is touched until a run opens.
+
+        Raises:
+            WorkspaceError: `HOME` is not set in the parent's environment.
+        """
+        home = parent_env.get(HOME)
+        if not home:
+            raise WorkspaceError(f"{HOME} is not set; set it to your home directory")
+        self._home = Path(home)
         self._runner = runner
         self._state_dir = state_dir
         self._clone_url_for = clone_url_for
         self._parent_env = dict(parent_env)
+
+    @property
+    def state_dir(self) -> Path:
+        """The directory that holds the lock, the clones and the worktrees."""
+        return self._state_dir
+
+    @property
+    def home(self) -> Path:
+        """The operator's home directory, from the parent's environment."""
+        return self._home
 
     def run_lock(self) -> AbstractContextManager[RunLock]:
         """Hold the run lock for the block, making the state directory first.

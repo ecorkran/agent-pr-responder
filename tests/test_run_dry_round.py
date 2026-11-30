@@ -20,7 +20,11 @@ from tests.support.gh import REF, recorded_calls
 from tests.support.git_repos import git_env, make_origin
 from tests.support.recording_runner import RecordingRunner, git_subcommand
 from tests.support.replaying_runner import ReplayingCommandRunner, failing_runner
-from tests.support.workspace_setup import parent_environment, write_global_config
+from tests.support.workspace_setup import (
+    home_env,
+    parent_environment,
+    write_global_config,
+)
 
 
 def host_over(runner: ReplayingCommandRunner) -> GitHubHost:
@@ -56,7 +60,9 @@ def assert_only_the_lock(state_dir: Path) -> None:
 
 def test_nothing_to_answer_opens_nothing(tmp_path: Path) -> None:
     host = host_over(ReplayingCommandRunner(host_calls("abc", empty_threads())))
-    workspace = Workspace(failing_runner(), tmp_path / "state", lambda ref: "", {})
+    workspace = Workspace(
+        failing_runner(), tmp_path / "state", lambda ref: "", home_env(tmp_path)
+    )
     worker = RejectingWorker()
     dry = run_dry_round(URL, write_config(tmp_path), host, workspace, worker)
     assert dry.prepared is None and dry.findings == ()
@@ -92,7 +98,9 @@ def test_full_run(tmp_path: Path) -> None:
 
 def test_refusal_before_threads_and_clone(tmp_path: Path) -> None:
     host_runner = ReplayingCommandRunner(recorded_calls())
-    workspace = Workspace(failing_runner(), tmp_path / "state", lambda ref: "", {})
+    workspace = Workspace(
+        failing_runner(), tmp_path / "state", lambda ref: "", home_env(tmp_path)
+    )
     with pytest.raises(RoundRefusedError, match="merged"):
         run_dry_round(
             URL,
