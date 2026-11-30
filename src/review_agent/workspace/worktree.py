@@ -2,31 +2,41 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from review_agent.errors import PushFailedError, WorkspaceError
 from review_agent.process import CommandResult, CommandRunner
 from review_agent.workspace.change import Change
 from review_agent.workspace.clone_snapshot import (
     CloneSnapshot,
     capture_clone_snapshot,
 )
+from review_agent.workspace.commit_identity import CommitIdentity
 from review_agent.workspace.constants import (
     COMMIT_IDENTITY_EMAIL,
     COMMIT_IDENTITY_NAME,
     GIT_LOCAL_TIMEOUT_SECONDS,
+    GIT_NETWORK_TIMEOUT_SECONDS,
 )
 from review_agent.workspace.file_operations import remove_file
-from review_agent.workspace.repository_env import worktree_repository_env
-from review_agent.workspace.run_git import run_git
+from review_agent.workspace.repository_env import (
+    clone_repository_env,
+    worktree_repository_env,
+)
+from review_agent.workspace.run_git import run_git, run_git_result
 
 SNAPSHOT_COMMIT_MESSAGE = "review-agent snapshot for the own review"
+
+logger = logging.getLogger(__name__)
 
 
 class Worktree:
     """A detached worktree at `head_sha`; everything runs isolated, in `path`.
 
-    The git methods raise `WorkspaceError` only.
+    Only `push` gets the parent's environment. `push` raises `PushFailedError`;
+    the other git methods raise `WorkspaceError` only.
     """
 
     def __init__(
@@ -38,14 +48,20 @@ class Worktree:
         index_path: Path,
         runner: CommandRunner,
         env: Mapping[str, str],
+        *,
+        parent_env: Mapping[str, str],
     ) -> None:
-        """Hold the worktree's paths, the runner and the isolated environment."""
+        """Hold the paths, the runner and the isolated environment.
+
+        `parent_env` is for `push` only and is never merged into `env`.
+        """
         self.path = path
         self.head_sha = head_sha
         self.clone_path = clone_path
         self.admin_dir = admin_dir
         self._index_path = index_path
         self.env = dict(env)
+        self._parent_env = dict(parent_env)
         self._runner = runner
 
     def run(
@@ -86,16 +102,44 @@ class Worktree:
 
     def snapshot_commit(self) -> str:
         """Commit the worktree's tree on the head, creating no ref; return its id."""
-        tree = self.tree_id()
-        identity = {
-            "GIT_AUTHOR_NAME": COMMIT_IDENTITY_NAME,
-            "GIT_AUTHOR_EMAIL": COMMIT_IDENTITY_EMAIL,
-            "GIT_COMMITTER_NAME": COMMIT_IDENTITY_NAME,
-            "GIT_COMMITTER_EMAIL": COMMIT_IDENTITY_EMAIL,
+        identity = CommitIdentity(COMMIT_IDENTITY_NAME, COMMIT_IDENTITY_EMAIL)
+        return self.commit_change(self.tree_id(), SNAPSHOT_COMMIT_MESSAGE, identity)
+
+    def commit_change(self, tree: str, message: str, identity: CommitIdentity) -> str:
+        """Commit `tree` on the head, moving no ref; return the commit id."""
+        identity_env = {
+            "GIT_AUTHOR_NAME": identity.name,
+            "GIT_AUTHOR_EMAIL": identity.email,
+            "GIT_COMMITTER_NAME": identity.name,
+            "GIT_COMMITTER_EMAIL": identity.email,
         }
-        arguments = ["commit-tree", tree, "-p", self.head_sha]
-        arguments += ["-m", SNAPSHOT_COMMIT_MESSAGE]
-        return self._git(arguments, extra_env=identity).strip()
+        arguments = ["commit-tree", tree, "-p", self.head_sha, "-m", message]
+        return self._git(arguments, extra_env=identity_env).strip()
+
+    def push(self, commit: str, branch: str) -> None:
+        """Push `commit` to the origin's `branch`, never by force.
+
+        Raises:
+            PushFailedError: git rejected the push or could not be run.
+        """
+        refspec = f"{commit}:refs/heads/{branch}"
+        try:
+            result = run_git_result(
+                self._runner,
+                ["push", "origin", refspec],
+                cwd=self.clone_path,
+                env=self._parent_env,
+                repository_env=clone_repository_env(self.clone_path),
+                timeout=GIT_NETWORK_TIMEOUT_SECONDS,
+            )
+        except WorkspaceError as error:
+            logger.exception("push of %s to %s failed", commit, branch)
+            raise PushFailedError(str(error)) from error
+        if result.returncode != 0:
+            raise PushFailedError(
+                f"git push of {commit} to {branch} exited {result.returncode}: "
+                f"{result.stderr.strip()}"
+            )
 
     def clone_snapshot(self) -> CloneSnapshot:
         """Capture the clone's snapshot (design D8)."""

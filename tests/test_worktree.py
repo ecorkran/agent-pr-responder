@@ -10,6 +10,7 @@ from review_agent.process import SubprocessCommandRunner
 from review_agent.workspace import Worktree, build_isolated_env
 from review_agent.workspace.admin_dir import read_admin_dir
 from tests.support.git_repos import CloneAndWorktree, git, make_clone_and_worktree
+from tests.support.workspace_setup import parent_environment, write_global_config
 
 RUNNER = SubprocessCommandRunner()
 
@@ -32,6 +33,7 @@ def worktree(repos: CloneAndWorktree, tmp_path: Path) -> Worktree:
         tmp_path / "index",
         RUNNER,
         env,
+        parent_env=parent_environment(write_global_config(tmp_path)),
     )
 
 

@@ -5,15 +5,15 @@ from __future__ import annotations
 import os
 from collections.abc import Sequence
 
-NETWORK_SUBCOMMANDS = frozenset({"clone", "fetch"})
+NETWORK_SUBCOMMANDS = frozenset({"clone", "fetch", "push"})
 GH_CREDENTIAL_HELPER = "!gh auth git-credential"
 
 
 def build_git_args(arguments: Sequence[str]) -> list[str]:
     """Return `git` with hooks and fsmonitor off, then `arguments`.
 
-    `clone` and `fetch` also get `gh` as the only credential helper, on the
-    command line only, never written to the clone.
+    `clone`, `fetch` and `push` also get `gh` as the only credential helper, on
+    the command line only, never written to the clone.
     """
     argv = [
         "git",

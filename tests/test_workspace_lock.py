@@ -1,5 +1,4 @@
 import fcntl
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -43,7 +42,7 @@ def test_first_run_creates_state_directory_with_parents(tmp_path: Path) -> None:
         SubprocessCommandRunner(),
         state,
         lambda ref: str(local.origin),
-        dict(os.environ),
+        local.parent_env,
     )
     assert not state.exists()
     with workspace.run_lock() as lock:

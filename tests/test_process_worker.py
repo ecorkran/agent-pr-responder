@@ -35,6 +35,7 @@ def worktree_for(
         tmp_path / "index",
         runner,
         env,
+        parent_env=env,
     )
     return worktree, runner
 

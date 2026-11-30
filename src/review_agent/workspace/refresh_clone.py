@@ -34,7 +34,7 @@ def refresh_clone(
 ) -> None:
     """Clone when needed, fetch the head, and confirm it is `head_sha`.
 
-    `clone` and `fetch` get the parent's environment; nothing else does.
+    `clone` and `fetch` get the parent's environment.
     """
     if not exists(paths.clone):
         _clone(runner, paths, clone_url, parent_env)

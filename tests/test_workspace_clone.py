@@ -113,10 +113,10 @@ def test_only_clone_and_fetch_get_the_parent_environment(tmp_path: Path) -> None
         assert settings == HOOK_SETTINGS, call.argv
         assert call.env is not None
         if git_subcommand(call) == "clone":
-            assert call.env == dict(os.environ)
+            assert call.env == local.parent_env
         elif git_subcommand(call) == "fetch":
             overlay = clone_repository_env(local.paths.clone)
-            assert call.env == {**os.environ, **overlay}
+            assert call.env == {**local.parent_env, **overlay}
         else:
             assert call.env["GIT_CONFIG_GLOBAL"] == os.devnull
             assert call.env["GH_CONFIG_DIR"] == str(local.paths.gh_config_dir)

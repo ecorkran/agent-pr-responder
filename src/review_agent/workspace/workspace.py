@@ -15,6 +15,7 @@ from review_agent.target import PullRequestRef
 from review_agent.workspace.admin_dir import read_admin_dir
 from review_agent.workspace.build_isolated_env import build_isolated_env
 from review_agent.workspace.clone_snapshot import CloneSnapshot
+from review_agent.workspace.commit_identity import CommitIdentity
 from review_agent.workspace.constants import GIT_LOCAL_TIMEOUT_SECONDS
 from review_agent.workspace.end_run import end_run
 from review_agent.workspace.file_operations import (
@@ -25,6 +26,7 @@ from review_agent.workspace.file_operations import (
     write_file,
 )
 from review_agent.workspace.git_version import check_git_version
+from review_agent.workspace.read_commit_identity import read_commit_identity
 from review_agent.workspace.refresh_clone import refresh_clone
 from review_agent.workspace.repository_env import clone_repository_env
 from review_agent.workspace.run_git import run_git, run_git_result
@@ -59,6 +61,14 @@ class Workspace:
             WorkspaceError: the lock cannot be taken, or a run is in progress.
         """
         return run_lock(self._state_dir)
+
+    def read_commit_identity(self) -> CommitIdentity:
+        """The operator's identity, read in the state directory (`run_lock`).
+
+        Raises:
+            WorkspaceError: a value is not set, or git cannot read it.
+        """
+        return read_commit_identity(self._runner, self._state_dir, self._parent_env)
 
     @contextlib.contextmanager
     def open_worktree(
@@ -153,6 +163,7 @@ class Workspace:
             paths.index,
             self._runner,
             env,
+            parent_env=self._parent_env,
         )
 
     def _clone_git(

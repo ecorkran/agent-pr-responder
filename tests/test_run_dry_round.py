@@ -1,5 +1,4 @@
 import fcntl
-import os
 from pathlib import Path
 
 import pytest
@@ -21,6 +20,7 @@ from tests.support.gh import REF, recorded_calls
 from tests.support.git_repos import git_env, make_origin
 from tests.support.recording_runner import RecordingRunner, git_subcommand
 from tests.support.replaying_runner import ReplayingCommandRunner, failing_runner
+from tests.support.workspace_setup import parent_environment, write_global_config
 
 
 def host_over(runner: ReplayingCommandRunner) -> GitHubHost:
@@ -38,7 +38,7 @@ def workspace_for(
         runner or RecordingRunner(),
         tmp_path / "state",
         lambda ref: str(origin),
-        dict(os.environ),
+        parent_environment(write_global_config(tmp_path)),
     )
 
 
