@@ -7,6 +7,7 @@ from review_agent.host.github_responses.branch_head_data import BranchHeadData
 from review_agent.host.github_responses.branch_head_repository import (
     BranchHeadRepository,
 )
+from review_agent.host.github_responses.branch_rule_node import BranchRuleNode
 from review_agent.host.github_responses.comment_edge import CommentEdge
 from review_agent.host.github_responses.comment_node import CommentNode
 from review_agent.host.github_responses.comments_pull_request import (
@@ -77,6 +78,7 @@ __all__ = [
     "BranchHeadData",
     "BranchHeadRepository",
     "BranchHeadResponse",
+    "BranchRuleNode",
     "CommentNode",
     "CommentsPullRequest",
     "CommentsResponse",

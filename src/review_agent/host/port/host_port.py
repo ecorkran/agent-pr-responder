@@ -39,6 +39,10 @@ class HostPort(Protocol):
         """Return the commit `branch` points at, or None when there is no branch."""
         ...
 
+    def pushes_bring_review(self, pull_request: PullRequest) -> bool:
+        """Whether the host asks for a review on each push to the pull request."""
+        ...
+
     def reply_to_thread(self, ref: PullRequestRef, thread_id: str, body: str) -> None:
         """Post `body` as a reply on the review thread."""
         ...

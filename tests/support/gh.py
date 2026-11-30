@@ -100,3 +100,12 @@ def review_request_argv(reviewer: str, ref: PullRequestRef = REF) -> list[str]:
         "--repo", f"{ref.host}/{ref.owner}/{ref.repository}",
         "--add-reviewer", reviewer,
     ]  # fmt: skip
+
+
+def rules_argv(encoded_branch: str, ref: PullRequestRef = REF) -> list[str]:
+    """The argv of the branch-rules read, with the branch as the path holds it."""
+    return [
+        "gh", "api", f"--hostname={ref.host}",
+        f"repos/{ref.owner}/{ref.repository}/rules/branches/{encoded_branch}"
+        "?per_page=100",
+    ]  # fmt: skip

@@ -8,7 +8,12 @@ from collections.abc import Mapping
 from pydantic import BaseModel
 
 from review_agent.errors import HostError, HostWriteError
-from review_agent.host import github_mapping, github_mutations, github_queries
+from review_agent.host import (
+    github_mapping,
+    github_mutations,
+    github_queries,
+    github_rules,
+)
 from review_agent.host.call_kind import READ_CALL, WRITE_CALL
 from review_agent.host.gh_calls import (
     GH_TIMEOUT_SECONDS,
@@ -220,6 +225,15 @@ class GitHubHost:
         response = read_response(result, name, model, WRITE_CALL)
         logger.info("wrote %s", name)
         return response
+
+    def pushes_bring_review(self, pull_request: PullRequest) -> bool:
+        """Whether a rule of the base branch has each push reviewed."""
+        ref = pull_request.ref
+        path = github_rules.rules_path(ref, pull_request.base_ref)
+        argv = github_rules.build_rest_argv(ref.host, path)
+        result = self._runner.run(argv, timeout=GH_TIMEOUT_SECONDS, env=gh_env())
+        rules = github_rules.read_rules_response(result)
+        return github_rules.copilot_reviews_pushes(rules, pull_request.is_draft)
 
     def _list_argv(
         self, ref: PullRequestRef, query: str, cursor: str | None
