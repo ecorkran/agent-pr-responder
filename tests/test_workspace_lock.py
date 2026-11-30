@@ -7,10 +7,11 @@ import pytest
 
 from review_agent.errors import WorkspaceError
 from review_agent.process import CommandResult, SubprocessCommandRunner
-from review_agent.workspace import Workspace, build_git_args
+from review_agent.workspace import RunLock, Workspace, build_git_args
 from review_agent.workspace.workspace_paths import lock_path
 from tests.support.replaying_runner import ExpectedCall, ReplayingCommandRunner
 from tests.support.workspace_setup import (
+    LocalWorkspace,
     home_env,
     local_workspace,
     locked_worktree,
@@ -89,7 +90,17 @@ def test_lock_released_after_exception(tmp_path: Path) -> None:
     assert lock_is_free(lock_path(local.paths.state_dir))
 
 
-def test_open_worktree_refuses_another_state_directorys_lock(tmp_path: Path) -> None:
+def assert_lock_refused(local: LocalWorkspace, lock: RunLock) -> None:
+    """`open_worktree` raises for `lock` before it touches anything."""
+    with (
+        pytest.raises(WorkspaceError, match="not the one this workspace holds"),
+        local.workspace.open_worktree(pull_request(local.head), lock),
+    ):
+        pytest.fail("the block must not run")
+    assert not local.paths.gh_config_dir.exists()
+
+
+def test_open_worktree_refuses_another_workspaces_lock(tmp_path: Path) -> None:
     local = local_workspace(tmp_path)
     other = Workspace(
         SubprocessCommandRunner(),
@@ -97,13 +108,21 @@ def test_open_worktree_refuses_another_state_directorys_lock(tmp_path: Path) -> 
         lambda ref: str(local.origin),
         local.parent_env,
     )
-    with (
-        other.run_lock() as lock,
-        pytest.raises(WorkspaceError, match="is not this workspace's"),
-        local.workspace.open_worktree(pull_request(local.head), lock),
-    ):
-        pytest.fail("the block must not run")
-    assert not local.paths.state_dir.exists()
+    with local.workspace.run_lock(), other.run_lock() as lock:
+        assert_lock_refused(local, lock)
+
+
+def test_open_worktree_refuses_a_released_lock(tmp_path: Path) -> None:
+    local = local_workspace(tmp_path)
+    with local.workspace.run_lock() as lock:
+        pass
+    assert_lock_refused(local, lock)
+
+
+def test_open_worktree_refuses_a_hand_built_lock(tmp_path: Path) -> None:
+    local = local_workspace(tmp_path)
+    with local.workspace.run_lock() as lock:
+        assert_lock_refused(local, RunLock(lock.path))
 
 
 def test_isolation_gh_is_emptied(tmp_path: Path) -> None:

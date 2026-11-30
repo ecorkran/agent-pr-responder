@@ -35,14 +35,17 @@ def actions_section(run: RoundRun) -> str:
 
 def _short_run_line(run: RoundRun) -> str:
     """The one line of a run that ended before a worktree was opened."""
+    dry_run = run.written is None
     record = run.context.round_record
     last = last_round(record)
     # Only closing a crashed round ends a run before the findings are read.
     if run.selection is None and last is not None:
-        return f"closed round {last.number}: handed to a person (crashed)"
+        verb = "close" if dry_run else "closed"
+        return f"{verb} round {last.number}: handed to a person (crashed)"
     if is_unrecorded_review(run.review, record):
         number = next_round_number(record)
-        return f"wrote the round record: round {number}, finished, nothing to answer"
+        verb = "write" if dry_run else "wrote"
+        return f"{verb} the round record: round {number}, finished, nothing to answer"
     return "nothing: no review to record"
 
 
@@ -70,7 +73,8 @@ def _did_line(run: RoundRun, written: WrittenRound, kind: WriteKind) -> str:
             threads = _threads(written.replied)
             return f"replied on {threads} and resolved {written.resolved}"
         case WriteKind.REVIEW_DECISION:
-            return _review_line(_noted(written.review_request, kind))
+            decision = _noted(written.review_request, kind)
+            return _review_line(decision, dry_run=False)
         case WriteKind.ROUND_FINISHED:
             return "wrote the round record: finished"
         case WriteKind.HANDED_TO_PERSON:
@@ -101,16 +105,17 @@ def _would_do(run: RoundRun, prepared: PreparedRound) -> str:
         lines.append(f"commit, and push to {branch} without force")
     lines.append(f"reply on {_threads(len(entries))} and resolve {resolved}")
     if run.review_request is not None:
-        lines.append(_review_line(run.review_request))
+        lines.append(_review_line(run.review_request, dry_run=True))
     last = "handed to a person" if needs_person else "finished"
     lines.append(f"write the round record: {last}")
     return listed(WOULD_DO, lines)
 
 
-def _review_line(decision: ReviewRequestDecision) -> str:
+def _review_line(decision: ReviewRequestDecision, *, dry_run: bool) -> str:
     if decision.reviewer is None:
         return f"review not requested: {decision.reason.value}"
-    return f"requested a review from {escape(decision.reviewer)}"
+    verb = "request" if dry_run else "requested"
+    return f"{verb} a review from {escape(decision.reviewer)}"
 
 
 def _threads(count: int) -> str:

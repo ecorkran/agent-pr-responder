@@ -1,4 +1,4 @@
-"""Proof that the run lock is held."""
+"""The token `run_lock` yields for the lock it holds."""
 
 from __future__ import annotations
 
@@ -8,6 +8,6 @@ from pathlib import Path
 
 @dataclass(frozen=True)
 class RunLock:
-    """The held run lock; only `Workspace.run_lock()` hands one out."""
+    """The run lock; a workspace accepts only the one it holds now."""
 
     path: Path

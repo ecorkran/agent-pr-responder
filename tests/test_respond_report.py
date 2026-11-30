@@ -320,7 +320,7 @@ def test_did_finished_with_no_review_requested() -> None:
 @pytest.mark.parametrize(
     ("decision", "expected"),
     [
-        (REQUESTED, "requested a review from second-reader"),
+        (REQUESTED, "request a review from second-reader"),
         (
             NOT_REQUESTED,
             f"review not requested: {ReviewRequestReason.NOTHING_PUSHED.value}",
@@ -407,32 +407,40 @@ def short_run(
     )
 
 
-SHORT_RUNS: list[tuple[str, RoundRun, str, str, str]] = [
+NOTHING_TO_RECORD = ("nothing: no review to record", "nothing: no review to record")
+# Each run's line as a real run says it, then as a dry run says it.
+SHORT_RUNS: list[tuple[str, RoundRun, tuple[str, str], str, str]] = [
     (
         "crashed",
         short_run(recorded(RoundState.STARTED), None, findings_read=False),
-        "closed round 1: handed to a person (crashed)",
+        (
+            "closed round 1: handed to a person (crashed)",
+            "close round 1: handed to a person (crashed)",
+        ),
         "1 of 2",
         "not read",
     ),
     (
         "newer review",
         short_run(recorded(RoundState.FINISHED, "PRR_1"), "PRR_2"),
-        "wrote the round record: round 2, finished, nothing to answer",
+        (
+            "wrote the round record: round 2, finished, nothing to answer",
+            "write the round record: round 2, finished, nothing to answer",
+        ),
         "2 of 2",
         "nothing to answer",
     ),
     (
         "review already recorded",
         short_run(recorded(RoundState.FINISHED, "PRR_1"), "PRR_1"),
-        "nothing: no review to record",
+        NOTHING_TO_RECORD,
         "2 of 2",
         "nothing to answer",
     ),
     (
         "no review",
         short_run(RoundRecordLookup(None, None, 0, None), None),
-        "nothing: no review to record",
+        NOTHING_TO_RECORD,
         "1 of 2",
         "nothing to answer",
     ),
@@ -446,12 +454,17 @@ SHORT_RUNS: list[tuple[str, RoundRun, str, str, str]] = [
     ids=[name for name, *_ in SHORT_RUNS],
 )
 def test_short_runs(
-    run: RoundRun, expected: str, round_line: str, findings: str, dry_run: bool
+    run: RoundRun,
+    expected: tuple[str, str],
+    round_line: str,
+    findings: str,
+    dry_run: bool,
 ) -> None:
     written = None if dry_run else WrittenRound()
     report = render_respond_report(replace(run, written=written))
     heading = "Would do      " if dry_run else "Did           "
-    assert report.endswith(f"\n\n{heading}{expected}\n")
+    did, would_do = expected
+    assert report.endswith(f"\n\n{heading}{would_do if dry_run else did}\n")
     assert line(report, "Round  ").startswith(f"Round         {round_line}")
     assert line(report, "Findings") == f"Findings      {findings}"
     assert "Setup" not in report

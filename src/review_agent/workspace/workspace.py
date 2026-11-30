@@ -5,7 +5,6 @@ from __future__ import annotations
 import contextlib
 import logging
 from collections.abc import Callable, Generator, Mapping
-from contextlib import AbstractContextManager
 from pathlib import Path
 
 from review_agent.errors import WorkspaceError
@@ -32,7 +31,7 @@ from review_agent.workspace.repository_env import clone_repository_env
 from review_agent.workspace.run_git import run_git, run_git_result
 from review_agent.workspace.run_lock import run_lock
 from review_agent.workspace.run_lock_token import RunLock
-from review_agent.workspace.workspace_paths import WorkspacePaths, lock_path
+from review_agent.workspace.workspace_paths import WorkspacePaths
 from review_agent.workspace.worktree import Worktree
 
 logger = logging.getLogger(__name__)
@@ -63,6 +62,7 @@ class Workspace:
         self._state_dir = state_dir
         self._clone_url_for = clone_url_for
         self._parent_env = dict(parent_env)
+        self._held_lock: RunLock | None = None
 
     @property
     def state_dir(self) -> Path:
@@ -74,13 +74,19 @@ class Workspace:
         """The operator's home directory, from the parent's environment."""
         return self._home
 
-    def run_lock(self) -> AbstractContextManager[RunLock]:
+    @contextlib.contextmanager
+    def run_lock(self) -> Generator[RunLock]:
         """Hold the run lock for the block, making the state directory first.
 
         Raises:
             WorkspaceError: the lock cannot be taken, or a run is in progress.
         """
-        return run_lock(self._state_dir)
+        with run_lock(self._state_dir) as lock:
+            self._held_lock = lock
+            try:
+                yield lock
+            finally:
+                self._held_lock = None
 
     def read_commit_identity(self) -> CommitIdentity:
         """The operator's identity, read in the state directory (`run_lock`).
@@ -96,17 +102,16 @@ class Workspace:
     ) -> Generator[Worktree]:
         """Refresh the clone, add the worktree; remove it however it ends.
 
-        `lock` is the held run lock: a marker makes this delete a clone, which
-        is safe only under it. A lock on another file is refused; one kept
-        after its block is not detected.
+        `lock` must be the one this workspace's `run_lock()` holds now: a
+        marker makes this delete a clone, which is safe only under it.
 
         Raises:
-            WorkspaceError: `lock` is not this workspace's, or any step failed.
+            WorkspaceError: `lock` is not the held one, or any step failed.
         """
-        if lock.path != lock_path(self._state_dir):
+        if lock is not self._held_lock:
             raise WorkspaceError(
-                f"the run lock {lock.path} is not this workspace's: "
-                "take it with Workspace.run_lock()"
+                f"the run lock {lock.path} is not the one this workspace holds: "
+                "open the worktree inside Workspace.run_lock()"
             )
         paths = WorkspacePaths(self._state_dir, pull_request.ref)
         remove_tree(paths.gh_config_dir)

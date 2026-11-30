@@ -143,7 +143,7 @@ def test_nothing_to_answer(tmp_path: Path) -> None:
     assert outcome.exit_code == 0, outcome.stderr
     assert "Findings      nothing to answer" in outcome.stdout
     assert (
-        "Would do      wrote the round record: round 1, finished, nothing to answer"
+        "Would do      write the round record: round 1, finished, nothing to answer"
         in outcome.stdout
     )
     runner.assert_all_called()
