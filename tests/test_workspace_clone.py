@@ -130,6 +130,18 @@ def test_end_of_run_removes_the_state_index(tmp_path: Path) -> None:
     assert not local.paths.index.exists()
 
 
+def test_index_lock_left_by_a_killed_git_does_not_block_the_next_run(
+    tmp_path: Path,
+) -> None:
+    local = local_workspace(tmp_path)
+    index_lock = local.paths.index.with_name(f"{local.paths.index.name}.lock")
+    index_lock.parent.mkdir(parents=True, exist_ok=True)
+    index_lock.write_text("")
+    with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
+        worktree.tree_id()
+    assert not index_lock.exists()
+
+
 def test_worktree_never_made_gives_no_head_read(tmp_path: Path) -> None:
     runner = RecordingRunner()
     local = local_workspace(tmp_path, runner)

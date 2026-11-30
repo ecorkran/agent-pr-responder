@@ -34,6 +34,7 @@ from review_agent.host.github_responses import (
     RepositoryData,
     ResolveThreadResponse,
     ReviewNode,
+    ReviewRequestsResponse,
     ReviewsResponse,
     ThreadNode,
     ThreadsResponse,
@@ -60,6 +61,7 @@ REVIEW_THREADS_READ = "review threads"
 COMMENTS_READ = "comments"
 REVIEWS_READ = "reviews"
 BRANCH_HEAD_READ = "branch head"
+REVIEW_REQUESTS_READ = "review requests"
 BRANCH_REF_PREFIX = "refs/heads/"
 
 REPLY_WRITE = "the reply to thread"
@@ -201,15 +203,39 @@ class GitHubHost:
         )
 
     def request_review(self, ref: PullRequestRef, reviewer: str) -> None:
-        """Ask `reviewer` to review the pull request, again if they already did."""
+        """Ask `reviewer` to review the pull request, again if they already did.
+
+        `gh pr edit` exits 0 even when GitHub drops the request, so a new
+        review-request event on the timeline is what confirms it.
+        """
         repository = f"{ref.host}/{ref.owner}/{ref.repository}"
         argv = ["gh", "pr", "edit", str(ref.number), "--repo", repository]
         argv += ["--add-reviewer", reviewer]
-        result = self._runner.run(argv, timeout=GH_TIMEOUT_SECONDS, env=gh_env())
         name = f"{REVIEW_REQUEST_WRITE} to {reviewer} on {repository}#{ref.number}"
+        before = self._latest_review_request(ref)
+        result = self._runner.run(argv, timeout=GH_TIMEOUT_SECONDS, env=gh_env())
         if result.returncode != 0:
             raise exit_error(result, name, WRITE_CALL)
+        after = self._latest_review_request(ref)
+        if after is None or after == before:
+            raise HostWriteError(
+                f"writing {name}: gh reported success, but GitHub recorded no "
+                "review request"
+            )
         logger.info("wrote %s", name)
+
+    def _latest_review_request(self, ref: PullRequestRef) -> str | None:
+        """The id of the pull request's newest review-request event, if any."""
+        argv = build_argv(
+            ref.host,
+            github_queries.LATEST_REVIEW_REQUEST_QUERY,
+            {"owner": ref.owner, "name": ref.repository},
+            {"number": ref.number},
+        )
+        response = self._call(argv, REVIEW_REQUESTS_READ, ReviewRequestsResponse)
+        pull = _pull_request_of(response.data, REVIEW_REQUESTS_READ, ref)
+        nodes = pull.timelineItems.nodes
+        return nodes[-1].id if nodes else None
 
     def _mutate[ResponseT: BaseModel](
         self,

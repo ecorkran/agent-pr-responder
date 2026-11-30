@@ -62,6 +62,19 @@ query(
   }
 }"""
 
+# `totalCount` here counts events the query does not return, so the newest
+# event's id is what shows that a request was recorded.
+LATEST_REVIEW_REQUEST_QUERY = """\
+query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      timelineItems(itemTypes: [REVIEW_REQUESTED_EVENT], last: 1) {
+        nodes { ... on ReviewRequestedEvent { id } }
+      }
+    }
+  }
+}"""
+
 BRANCH_HEAD_QUERY = """\
 query($owner: String!, $name: String!, $qualifiedName: String!) {
   repository(owner: $owner, name: $name) {

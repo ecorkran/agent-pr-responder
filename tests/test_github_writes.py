@@ -10,7 +10,13 @@ from review_agent.errors import CommandStartError, CommandTimedOutError, HostWri
 from review_agent.host import github_mutations
 from review_agent.host.gh_calls import GH_TIMEOUT_SECONDS, gh_env
 from review_agent.host.github import PAGE_SIZE, GitHubHost
-from tests.support.gh import REF, mutation_argv, result, review_request_argv
+from tests.support.gh import (
+    REF,
+    latest_review_request_call,
+    mutation_argv,
+    result,
+    review_request_argv,
+)
 from tests.support.replaying_runner import (
     ExpectedCall,
     ReplayingCommandRunner,
@@ -144,18 +150,44 @@ def test_create_comment_returns_the_comment() -> None:
     assert comment.author_login == "operator-login"
 
 
-def test_request_review_runs_gh_pr_edit() -> None:
-    call = ExpectedCall(review_request_argv("@copilot"), result("url\n"))
-    host, runner = host_for(call)
+def review_request_host(
+    edit: ExpectedCall, *after: ExpectedCall, before: str | None = "RRE_old"
+) -> tuple[GitHubHost, ReplayingCommandRunner]:
+    """A host replaying the event read, the edit, then `after`."""
+    calls = [latest_review_request_call(before), edit, *after]
+    runner = ReplayingCommandRunner(calls)
+    return GitHubHost(runner, PAGE_SIZE), runner
+
+
+@pytest.mark.parametrize("before", ["RRE_old", None])
+def test_request_review_runs_gh_pr_edit_and_sees_the_new_event(
+    before: str | None,
+) -> None:
+    edit = ExpectedCall(review_request_argv("@copilot"), result("url\n"))
+    host, runner = review_request_host(
+        edit, latest_review_request_call("RRE_new"), before=before
+    )
     host.request_review(REF, "@copilot")
-    (made,) = runner.calls
+    made = runner.calls[1]
     assert made.env == gh_env()
     assert made.timeout == GH_TIMEOUT_SECONDS
 
 
+@pytest.mark.parametrize("after", ["RRE_old", None])
+def test_request_review_github_dropped_is_a_write_error(after: str | None) -> None:
+    # Walkthrough step 7.3: `gh pr edit` exited 0 and GitHub recorded nothing.
+    edit = ExpectedCall(review_request_argv("@copilot"), result("url\n"))
+    before = None if after is None else "RRE_old"
+    host, _ = review_request_host(
+        edit, latest_review_request_call(after), before=before
+    )
+    with pytest.raises(HostWriteError, match="GitHub recorded no review request"):
+        host.request_review(REF, "@copilot")
+
+
 def test_request_review_failure_names_the_reviewer_and_pull_request() -> None:
     failed = result("", 1, "could not add reviewer")
-    host, _ = host_for(ExpectedCall(review_request_argv("someone"), failed))
+    host, _ = review_request_host(ExpectedCall(review_request_argv("someone"), failed))
     with pytest.raises(HostWriteError) as raised:
         host.request_review(REF, "someone")
     message = str(raised.value)
@@ -167,6 +199,8 @@ def test_request_review_failure_names_the_reviewer_and_pull_request() -> None:
 
 def test_request_review_runner_error_passes_through() -> None:
     error = CommandTimedOutError("slow")
-    host, _ = host_for(ExpectedCall(review_request_argv("someone"), error=error))
+    host, _ = review_request_host(
+        ExpectedCall(review_request_argv("someone"), error=error)
+    )
     with pytest.raises(CommandTimedOutError):
         host.request_review(REF, "someone")

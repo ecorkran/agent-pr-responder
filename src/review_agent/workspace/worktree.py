@@ -78,6 +78,9 @@ class Worktree:
 
     def tree_id(self) -> str:
         """The tree of the worktree's files, built in a new index."""
+        # The run lock is held, so no other git uses this index: a lock file
+        # here was left by a killed git and would fail every later run.
+        remove_file(self._index_path.with_name(f"{self._index_path.name}.lock"))
         remove_file(self._index_path)
         # Reading the head first keeps a tracked file that `.gitignore` matches.
         self._git(["read-tree", self.head_sha])

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 from review_agent.host import github_queries
 from review_agent.process import CommandResult
 from review_agent.target import PullRequestRef
@@ -100,6 +102,22 @@ def review_request_argv(reviewer: str, ref: PullRequestRef = REF) -> list[str]:
         "--repo", f"{ref.host}/{ref.owner}/{ref.repository}",
         "--add-reviewer", reviewer,
     ]  # fmt: skip
+
+
+def latest_review_request_call(
+    event_id: str | None, ref: PullRequestRef = REF
+) -> ExpectedCall:
+    """The read of the newest review-request event, answering `event_id`."""
+    argv = [
+        "gh", "api", "graphql", f"--hostname={ref.host}",
+        "-f", f"query={github_queries.LATEST_REVIEW_REQUEST_QUERY}",
+        "-f", f"owner={ref.owner}", "-f", f"name={ref.repository}",
+        "-F", f"number={ref.number}",
+    ]  # fmt: skip
+    nodes = [] if event_id is None else [{"id": event_id}]
+    pull = {"timelineItems": {"nodes": nodes}}
+    body = json.dumps({"data": {"repository": {"pullRequest": pull}}})
+    return ExpectedCall(argv, result(body))
 
 
 def rules_argv(encoded_branch: str, ref: PullRequestRef = REF) -> list[str]:

@@ -33,6 +33,10 @@ from review_agent.host.github_responses.resolve_thread_payload import (
     ResolveThreadPayload,
 )
 from review_agent.host.github_responses.review_node import ReviewNode
+from review_agent.host.github_responses.review_requests_pull_request import (
+    ReviewRequestEvents,
+    ReviewRequestsPullRequest,
+)
 from review_agent.host.github_responses.reviews_pull_request import (
     ReviewsPullRequest,
 )
@@ -53,6 +57,7 @@ PullRequestResponse = GraphQLResponse[RepositoryData[PullRequestNode]]
 ThreadsResponse = GraphQLResponse[RepositoryData[ThreadsPullRequest]]
 CommentsResponse = GraphQLResponse[RepositoryData[CommentsPullRequest]]
 ReviewsResponse = GraphQLResponse[RepositoryData[ReviewsPullRequest]]
+ReviewRequestsResponse = GraphQLResponse[RepositoryData[ReviewRequestsPullRequest]]
 BranchHeadResponse = GraphQLResponse[BranchHeadData]
 ReplyResponse = GraphQLResponse[ReplyData]
 ResolveThreadResponse = GraphQLResponse[ResolveThreadData]
@@ -94,6 +99,9 @@ __all__ = [
     "Repository",
     "RepositoryData",
     "ReviewNode",
+    "ReviewRequestEvents",
+    "ReviewRequestsPullRequest",
+    "ReviewRequestsResponse",
     "ReviewsPullRequest",
     "ReviewsResponse",
     "ThreadCommentNode",
