@@ -33,7 +33,7 @@ def state(section: RepositoryConfig) -> ReviewState:
         repository=section,
         operator=Operator("github.com", "operator"),
         pull_request=pull_request("abc123"),
-        round_record=RoundRecordLookup(None, None, 0),
+        round_record=RoundRecordLookup(None, None, 0, None),
     )
     return ReviewState(context, FindingSelection(FINDINGS, ()))
 

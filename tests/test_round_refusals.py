@@ -40,7 +40,7 @@ ALLOWED = PullRequest(
     "main",
     False,
 )
-NO_RECORD = RoundRecordLookup(None, None, 0)
+NO_RECORD = RoundRecordLookup(None, None, 0, None)
 
 
 def rounds(*states: RoundState) -> RoundRecordLookup:
@@ -51,7 +51,7 @@ def rounds(*states: RoundState) -> RoundRecordLookup:
             for index, state in enumerate(states)
         ],
     )
-    return RoundRecordLookup(record, None, 0)
+    return RoundRecordLookup(record, None, 0, None)
 
 
 def check(
@@ -75,7 +75,7 @@ REFUSALS: list[tuple[str, PullRequest, RoundRecordLookup, str]] = [
     (
         "record error",
         ALLOWED,
-        RoundRecordLookup(None, RoundRecordError("bad json"), 0),
+        RoundRecordLookup(None, RoundRecordError("bad json"), 0, None),
         "bad json",
     ),
     ("last round started", ALLOWED, rounds(RoundState.STARTED), "still recorded"),
