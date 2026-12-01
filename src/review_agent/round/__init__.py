@@ -1,5 +1,6 @@
 """One round: its refusals, its commands, its preparation and its result."""
 
+from review_agent.round.answered_review import answered_review
 from review_agent.round.check_round_can_start import (
     CRASHED_ROUND_REASON,
     check_round_can_start,
@@ -52,6 +53,7 @@ __all__ = [
     "WorkerCallReason",
     "WriteKind",
     "WrittenRound",
+    "answered_review",
     "check_round_can_start",
     "check_unattended_round",
     "commit_message",
