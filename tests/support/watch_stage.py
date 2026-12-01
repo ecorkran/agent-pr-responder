@@ -70,11 +70,18 @@ class WatchStage:
             dry_run=dry_run,
         )
 
-    def configure(self, *keys: str, poll_seconds: int = POLL_SECONDS) -> None:
-        """Write a section for each repository key, and the `watch` table."""
+    def configure(self, *keys: str, poll_seconds: int | None = POLL_SECONDS) -> None:
+        """Write a section for each repository key, and the `watch` table.
+
+        With `poll_seconds` None the file has no `watch` table.
+        """
         sections = "".join(section(key, f'["{REVIEWER}"]') for key in keys)
-        table = watch_table(poll_seconds)
+        table = "" if poll_seconds is None else watch_table(poll_seconds)
         self.config.write_text(f"[repositories]\n{sections}{table}", encoding="utf-8")
+
+    def break_configuration(self) -> None:
+        """Leave a configuration file that is not TOML."""
+        self.config.write_text("not toml [", encoding="utf-8")
 
 
 def watch_stage(tmp_path: Path, *keys: str) -> WatchStage:

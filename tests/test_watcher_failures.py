@@ -1,7 +1,9 @@
 """`Watcher.poll` when something fails: what is logged, kept and tried again."""
 
 import logging
+from collections.abc import Callable
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -13,7 +15,7 @@ from review_agent.round_record import RoundState, Verdict
 from review_agent.target import PullRequestRef
 from review_agent.watch import PollResult
 from review_agent.watch import watcher as watcher_module
-from tests.support.config_text import repository_config, section
+from tests.support.config_text import repository_config
 from tests.support.host_setup import (
     REVIEWER,
     add_review,
@@ -29,6 +31,7 @@ from tests.support.watch_stage import (
     EXAMINATION,
     POLL_SECONDS,
     REPOSITORY_KEY,
+    WatchStage,
     watch_line,
     watch_stage,
 )
@@ -191,23 +194,26 @@ def test_one_hosts_failed_listing_leaves_the_other_and_keeps_its_lines(
 
 
 @pytest.mark.parametrize(
-    ("text", "cause"),
+    ("spoil", "cause"),
     [
-        ("not toml [", "is not valid TOML"),
+        (WatchStage.break_configuration, "is not valid TOML"),
         (
-            "[repositories]\n" + section(REPOSITORY_KEY, f'["{REVIEWER}"]'),
+            partial(WatchStage.configure, poll_seconds=None),
             "watch.poll_seconds",
         ),
     ],
     ids=["invalid", "no watch table"],
 )
 def test_a_configuration_that_does_not_load_fails_the_poll(
-    tmp_path: Path, caplog: pytest.LogCaptureFixture, text: str, cause: str
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    spoil: Callable[[WatchStage], None],
+    cause: str,
 ) -> None:
     stage = watch_stage(tmp_path)
     stage.hosts.add(REF)
     watcher = stage.watcher()
-    stage.config.write_text(text, encoding="utf-8")
+    spoil(stage)
     assert watcher.poll() == NOT_LOADED
     assert stage.hosts.calls == []
     (message,) = watcher_errors(caplog)
