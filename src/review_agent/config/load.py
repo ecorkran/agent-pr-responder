@@ -11,6 +11,7 @@ from pydantic import ValidationError
 
 from review_agent.config.config import Config
 from review_agent.config.repository_config import RepositoryConfig
+from review_agent.config.watch_config import POLL_SECONDS_KEY, WatchConfig
 from review_agent.encoding import TEXT_ENCODING
 from review_agent.errors import ConfigError, RepositoryNotConfiguredError
 from review_agent.target import PullRequestRef
@@ -53,13 +54,35 @@ def lookup_repository(
     Raises:
         RepositoryNotConfiguredError: the repository has no section.
     """
-    key = f"{ref.host}/{ref.owner}/{ref.repository}"
-    section = config.repositories.get(key.lower())
+    section = config.repositories.get(repository_key(ref))
     if section is None:
         raise RepositoryNotConfiguredError(
-            f'configuration {path} has no section repositories."{key}"'
+            f'configuration {path} has no section repositories."{_written_key(ref)}"'
         )
     return section
+
+
+def repository_key(ref: PullRequestRef) -> str:
+    """The key of the pull request's repository, as `Config.repositories` has it."""
+    return _written_key(ref).lower()
+
+
+def require_watch(config: Config, path: Path) -> WatchConfig:
+    """Return the `watch` table, which only the watcher needs.
+
+    Raises:
+        ConfigError: the file at `path` has no `watch` table.
+    """
+    if config.watch is None:
+        raise ConfigError(
+            f"configuration {path} has no {POLL_SECONDS_KEY}; add a [watch] table"
+        )
+    return config.watch
+
+
+def _written_key(ref: PullRequestRef) -> str:
+    """`host/owner/name` in the letter case the reference has."""
+    return f"{ref.host}/{ref.owner}/{ref.repository}"
 
 
 def _describe(error: ValidationError) -> str:

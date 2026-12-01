@@ -18,6 +18,11 @@ def section(key: str, reviewers: str) -> str:
     return f'[repositories."{key}"]\nreviewers = {reviewers}\n{REQUIRED_KEYS}'
 
 
+def watch_table(poll_seconds: int) -> str:
+    """Return the `[watch]` table with this interval."""
+    return f"[watch]\npoll_seconds = {poll_seconds}\n"
+
+
 def repository_config(reviewers: list[str]) -> RepositoryConfig:
     """Return a section model with the required keys and these reviewers."""
     return RepositoryConfig(
