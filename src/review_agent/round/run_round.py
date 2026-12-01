@@ -24,6 +24,7 @@ from review_agent.round.prepare_round import prepare_round
 from review_agent.round.prepared_round import PreparedRound
 from review_agent.round.real_run import RealRun
 from review_agent.round.record_facts import next_round_number
+from review_agent.round.record_writer import record_writer
 from review_agent.round.review_request import decide_review_request
 from review_agent.round.review_request_decision import ReviewRequestDecision
 from review_agent.round.round_commands import run_setup
@@ -34,7 +35,7 @@ from review_agent.round.short_runs import (
 )
 from review_agent.round.written_round import WrittenRound
 from review_agent.round_context import RoundContext
-from review_agent.round_record import Round, RoundRecordWriter, RoundState, Verdict
+from review_agent.round_record import Round, RoundState, Verdict
 from review_agent.worker import Worker
 from review_agent.workspace import RunLock, Workspace
 
@@ -84,7 +85,7 @@ def run_round(
         )
         real = None
         if identity is not None:
-            writer = _record_writer(host, context)
+            writer = record_writer(host, context)
             real = RealRun(identity, writer, WrittenRound())
         run = _nothing_read(context, None if real is None else real.written)
         if crashed is not None:
@@ -119,16 +120,6 @@ def run_round(
         if real is None:
             return _preview(run, host, workspace, worker, lock, started.number)
         return answer_in_worktree(run, real, started, host, workspace, worker, lock)
-
-
-def _record_writer(host: HostPort, context: RoundContext) -> RoundRecordWriter:
-    return RoundRecordWriter(
-        host,
-        context.ref,
-        context.operator,
-        context.pull_request.id,
-        context.round_record,
-    )
 
 
 def _nothing_read(context: RoundContext, written: WrittenRound | None) -> RoundRun:

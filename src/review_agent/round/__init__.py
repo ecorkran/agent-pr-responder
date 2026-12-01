@@ -28,6 +28,7 @@ from review_agent.round.record_facts import (
     last_round,
     next_round_number,
 )
+from review_agent.round.record_writer import record_writer
 from review_agent.round.review_request_decision import ReviewRequestDecision
 from review_agent.round.round_commands import (
     own_review_ran,
@@ -70,6 +71,7 @@ __all__ = [
     "own_review_ran",
     "prepare_round",
     "pull_request_ended",
+    "record_writer",
     "run_checks",
     "run_own_review",
     "run_round",
