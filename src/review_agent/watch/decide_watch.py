@@ -33,14 +33,13 @@ def decide_watch(
             return WatchDecision(
                 True, f"round {crashed.number} will be closed as crashed"
             )
-        check_unattended_round(context.round_record, review)
+        due = check_unattended_round(context.round_record, review)
     except RoundRefusedError as error:
         # Not raised and not logged: "no round" is an ordinary answer, and the
         # watcher prints the message.
         return WatchDecision(False, str(error))
-    assert review is not None, "check_unattended_round refuses when there is none"
-    author = review.author_login or DELETED_ACCOUNT
+    author = due.author_login or DELETED_ACCOUNT
     return WatchDecision(
         True,
-        f"review {review.id} by {author}, submitted {format_utc(review.submitted_at)}",
+        f"review {due.id} by {author}, submitted {format_utc(due.submitted_at)}",
     )

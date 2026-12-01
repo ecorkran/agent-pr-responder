@@ -96,6 +96,18 @@ def test_review_older_than_the_latest_named_one_refuses(
         check_unattended_round(lookup(*rounds), review("PRR_1", EARLIER))
 
 
+@pytest.mark.parametrize(
+    "last",
+    [recorded(2), recorded(2, review_id="PRR_0", submitted_at=EARLIER)],
+    ids=["names no review", "names an older review"],
+)
+def test_review_an_earlier_round_names_refuses(last: Round) -> None:
+    # A reviewer removed and then added back: the review was answered already.
+    record = lookup(recorded(1, review_id="PRR_1", submitted_at=NOW), last)
+    with pytest.raises(RoundRefusedError, match="no review is due"):
+        check_unattended_round(record, review("PRR_1", NOW))
+
+
 def test_review_submitted_at_the_same_time_as_the_named_one_is_due() -> None:
     record = lookup(recorded(1, review_id="PRR_1", submitted_at=NOW))
     check_unattended_round(record, review("PRR_2", NOW))
