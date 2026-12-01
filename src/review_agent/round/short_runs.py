@@ -19,6 +19,8 @@ def close_crashed_round(writer: RoundRecordWriter, crashed: Round, head: str) ->
     `head` is the pull request's head as this run read it. A round with no
     `head_after` whose `head_before` differs from it gets it as `head_after`:
     a run killed after its push leaves a commit the record does not name.
+    The head is read at closing, so it can also be a commit a person pushed
+    after the kill. That is accepted (slice 103 design, D5).
 
     Raises:
         The errors of `RoundRecordWriter.write`.
