@@ -6,6 +6,7 @@ import pytest
 
 from review_agent.errors import HostWriteError, PushFailedError
 from review_agent.host.port import HostPort, ReviewThread, ThreadComment
+from review_agent.target import PullRequestRef
 from review_agent.workspace import CommitIdentity
 from tests.support.findings import CREATED_AT
 from tests.support.recording_host import HostMethod
@@ -17,6 +18,7 @@ from tests.support.round_helpers import (
     host_for,
     round_workspace,
 )
+from tests.support.watch_stage import watch_stage
 from tests.support.workspace_setup import PULL_BRANCH, REF, locked_worktree
 
 THREAD = ReviewThread(
@@ -74,3 +76,17 @@ def test_push_that_times_out_after_the_remote_accepted_it(tmp_path: Path) -> Non
             worktree.push(commit, PULL_BRANCH)
     assert branch_head(local) == commit
     assert fixed_clock() == NOW
+
+
+def test_pull_request_hosts_route_by_pull_request(tmp_path: Path) -> None:
+    stage = watch_stage(tmp_path)
+    host: HostPort = stage.hosts
+    other = PullRequestRef("github.com", "owner", "other", 2)
+    first, second = stage.hosts.add(REF), stage.hosts.add(other)
+    host.create_comment(other, "PR", "only here")
+    assert (first.comments, len(second.comments)) == ([], 1)
+    urls = [first.pull_request.url, second.pull_request.url]
+    assert host.list_open_pull_requests("github.com") == urls
+    assert host.list_open_pull_requests("example.ghe.com") == []
+    head = host.read_branch_head(other, second.pull_request.head_ref)
+    assert head == stage.local.head

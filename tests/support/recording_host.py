@@ -68,6 +68,28 @@ class Failure:
     after: bool
 
 
+def record_call[T](
+    calls: list[HostCall],
+    failures: list[Failure],
+    call: HostCall,
+    apply: Callable[[], T],
+) -> T:
+    """Record `call` in `calls`, apply it, and raise a failure scripted for it."""
+    calls.append(call)
+    number = sum(1 for made in calls if made.method is call.method)
+    due = [
+        failure
+        for failure in failures
+        if failure.method is call.method and failure.on_call == number
+    ]
+    if due and not due[0].after:
+        raise due[0].error
+    value = apply()
+    if due:
+        raise due[0].error
+    return value
+
+
 @dataclass
 class RecordingHost:
     """The pull request's state on a host, as one test sets it up.
@@ -200,19 +222,8 @@ class RecordingHost:
         arguments: tuple[object, ...],
         apply: Callable[[], T],
     ) -> T:
-        self.calls.append(HostCall(method, arguments))
-        number = self.methods().count(method)
-        due = [
-            failure
-            for failure in self.failures
-            if failure.method is method and failure.on_call == number
-        ]
-        if due and not due[0].after:
-            raise due[0].error
-        value = apply()
-        if due:
-            raise due[0].error
-        return value
+        call = HostCall(method, arguments)
+        return record_call(self.calls, self.failures, call, apply)
 
     def _thread(self, thread_id: str) -> tuple[int, ReviewThread]:
         for index, thread in enumerate(self.threads):

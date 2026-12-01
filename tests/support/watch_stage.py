@@ -1,0 +1,66 @@
+"""What a watcher test shares: a workspace, several pull requests and a clock."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from review_agent.host.port import Operator
+from tests.support.config_text import section, watch_table
+from tests.support.pull_request_hosts import PullRequestHosts
+from tests.support.round_helpers import NOW, round_workspace
+from tests.support.scripted_worker import ScriptedWorker
+from tests.support.workspace_setup import REF, LocalWorkspace, pull_request
+
+REVIEWER = "reviewer"
+POLL_SECONDS = 120
+REPOSITORY_KEY = f"{REF.host}/{REF.owner}/{REF.repository}"
+
+
+@dataclass
+class MovableClock:
+    """A clock that moves only when a test moves it."""
+
+    time: datetime = NOW
+
+    def now(self) -> datetime:
+        """The clock's time."""
+        return self.time
+
+    def advance(self, seconds: float) -> None:
+        """Move the clock forward."""
+        self.time += timedelta(seconds=seconds)
+
+
+@dataclass
+class WatchStage:
+    """Everything one test's polls share; the worker's steps span its rounds."""
+
+    local: LocalWorkspace
+    hosts: PullRequestHosts
+    config: Path
+    worker: ScriptedWorker = field(default_factory=lambda: ScriptedWorker([]))
+    lines: list[str] = field(default_factory=list[str])
+    clock: MovableClock = field(default_factory=MovableClock)
+
+    def configure(self, *keys: str, poll_seconds: int = POLL_SECONDS) -> None:
+        """Write a section for each repository key, and the `watch` table."""
+        sections = "".join(section(key, f'["{REVIEWER}"]') for key in keys)
+        table = watch_table(poll_seconds)
+        self.config.write_text(f"[repositories]\n{sections}{table}", encoding="utf-8")
+
+
+def watch_stage(tmp_path: Path, *keys: str) -> WatchStage:
+    """A stage with no pull request yet, configured for `keys`.
+
+    With no key, the configuration holds the repository of `REF`. Every
+    repository clones the one local origin.
+    """
+    local = round_workspace(tmp_path)
+    login = pull_request(local.head).author_login
+    assert login is not None
+    hosts = PullRequestHosts(Operator(REF.host, login), local.origin, local.env)
+    stage = WatchStage(local, hosts, tmp_path / "config.toml")
+    stage.configure(*(keys or (REPOSITORY_KEY,)))
+    return stage
