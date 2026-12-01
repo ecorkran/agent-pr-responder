@@ -7,8 +7,10 @@ from typing import cast
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from review_agent.config.repository_config import RepositoryConfig
+from review_agent.config.watch_config import WatchConfig
 
 KEY_PARTS = 3
+REPOSITORIES_KEY = "repositories"
 
 
 class Config(BaseModel):
@@ -21,6 +23,7 @@ class Config(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     repositories: dict[str, RepositoryConfig]
+    watch: WatchConfig | None = None
 
     @field_validator("repositories", mode="before")
     @classmethod

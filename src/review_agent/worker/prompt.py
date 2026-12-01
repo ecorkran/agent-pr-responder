@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from review_agent.findings import Finding
+from review_agent.logins import DELETED_ACCOUNT
 from review_agent.round_record import Verdict
 from review_agent.worker.failed_check import FailedCheck
 from review_agent.worker.worker_answer import WorkerAnswer
@@ -125,7 +126,7 @@ def _finding_text(finding: Finding) -> str:
     for item in finding.comments:
         if not item.trusted:
             continue
-        author = item.comment.author_login or "a deleted account"
+        author = item.comment.author_login or DELETED_ACCOUNT
         lines.append(f"Comment by {author}:\n{_quoted(item.comment.body)}")
     return "\n".join(lines)
 

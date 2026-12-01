@@ -18,6 +18,7 @@ from review_agent.round.answer_in_worktree import (
 )
 from review_agent.round.answered_review import answered_review
 from review_agent.round.check_round_can_start import check_round_can_start
+from review_agent.round.check_unattended_round import check_unattended_round
 from review_agent.round.hand_off import record_hand_off
 from review_agent.round.prepare_round import prepare_round
 from review_agent.round.prepared_round import PreparedRound
@@ -49,10 +50,13 @@ def run_round(
     now: Callable[[], datetime],
     *,
     dry_run: bool,
+    unattended: bool,
 ) -> RoundRun:
     """Run one round on the pull request; a dry run writes nothing.
 
-    The run lock is held from before the first read until the return.
+    The run lock is held from before the first read until the return. An
+    `unattended` run, one nobody asked for, starts a round only for a due
+    review and never after a hand-off; a crashed round is closed first.
 
     A real run records a `FindingError`, and every failure once the round has
     started, as a hand-off, and carries it in the result's `failure`, which
@@ -60,8 +64,9 @@ def run_round(
 
     Raises, with nothing recorded:
         TargetError, ConfigError, RepositoryNotConfiguredError, WorkspaceError
-        (the lock is held, or no commit identity), RoundRefusedError, the host
-        and command errors of the reads, and HostWriteError from closing a
+        (the lock is held, or no commit identity), RoundRefusedError (also the
+        unattended refusals of `check_unattended_round`), the host and command
+        errors of the reads, and HostWriteError from closing a
         crashed round or recording a review with nothing to answer. In a dry
         run also FindingError and the errors of preparing the round.
     """
@@ -84,10 +89,13 @@ def run_round(
         run = _nothing_read(context, None if real is None else real.written)
         if crashed is not None:
             if real is not None:
-                close_crashed_round(real.writer, crashed)
+                head = context.pull_request.head_sha
+                close_crashed_round(real.writer, crashed, head)
             return run
         reviews = host.read_reviews(context.ref)
         review = answered_review(reviews, context.repository.reviewers)
+        if unattended:
+            check_unattended_round(context.round_record, review)
         started = _started_round(context, review, now())
         run = replace(run, review=review)
         try:

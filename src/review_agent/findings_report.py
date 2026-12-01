@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from collections import Counter
-from datetime import UTC
 
 from review_agent.findings import Finding, FindingComment
 from review_agent.logins import login_in
 from review_agent.review_state import ReviewState
 from review_agent.round_record import Round, RoundRecordLookup, Verdict
 from review_agent.terminal_escape import escape_control_characters as escape
+from review_agent.utc_time import format_utc
 
 DELETED_USER = "(deleted user)"
 LABEL_WIDTH = 14
@@ -19,7 +19,6 @@ MARK_OUTDATED = "[outdated]"
 MARK_ANSWERED = "[answered by the operator]"
 MARK_UNTRUSTED = "[not given to the worker]"
 NO_VALUE = "-"
-TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 
 
 def render_findings_report(state: ReviewState) -> str:
@@ -127,7 +126,7 @@ def _finding(number: int, finding: Finding) -> str:
 def _comment_lines(item: FindingComment) -> list[str]:
     """A comment's heading and its indented body."""
     comment = item.comment
-    when = comment.created_at.astimezone(UTC).strftime(TIME_FORMAT)
+    when = format_utc(comment.created_at)
     heading = f"{COMMENT_INDENT}{_login(comment.author_login)}  {when}"
     if not item.trusted:
         heading += f"  {MARK_UNTRUSTED}"

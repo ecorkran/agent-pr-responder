@@ -6,6 +6,7 @@ import io
 import logging
 import os
 import sys
+import time
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -26,12 +27,15 @@ from review_agent.review_state import read_review_state
 from review_agent.round import run_round
 from review_agent.target import PullRequestRef
 from review_agent.terminal_escape import escape_control_characters
+from review_agent.watch import Watcher, install_sigterm_handler, watch
 from review_agent.worker import ProcessWorker
 from review_agent.workspace import Workspace, state_dir
 
 LOGGER_NAME = "review_agent"
 STDOUT_FD = 1
 ERROR_EXIT_CODE = 1
+# `watch` names the loop function in this module, so the command's name is given.
+WATCH_COMMAND = "watch"
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -112,7 +116,7 @@ def respond(
         _show_progress()
         runner: CommandRunner = ctx.obj
         host = GitHubHost(runner, PAGE_SIZE)
-        workspace = Workspace(runner, state_dir(os.environ), clone_url, os.environ)
+        workspace = _workspace(runner)
         run = run_round(
             url,
             config_path(),
@@ -121,6 +125,7 @@ def respond(
             ProcessWorker(),
             partial(datetime.now, UTC),
             dry_run=dry_run,
+            unattended=False,
         )
         typer.echo(render_respond_report(run), nl=False)
         # A real round records a failure and carries it; a dry run's is the one
@@ -132,9 +137,45 @@ def respond(
             raise failure
 
 
+@app.command(name=WATCH_COMMAND)
+def watch_command(
+    ctx: typer.Context,
+    once: Annotated[
+        bool, typer.Option("--once", help="Make one poll and exit.")
+    ] = False,
+    dry_run: Annotated[
+        bool,
+        typer.Option("--dry-run", help="Print each decision and run no round."),
+    ] = False,
+) -> None:
+    """Notice reviews on your open pull requests and run the rounds that are due."""
+    with report_errors():
+        _show_progress()
+        install_sigterm_handler()
+        runner: CommandRunner = ctx.obj
+        path = config_path()
+        watcher = Watcher(
+            path,
+            GitHubHost(runner, PAGE_SIZE),
+            _workspace(runner),
+            ProcessWorker(),
+            partial(datetime.now, UTC),
+            typer.echo,
+            dry_run=dry_run,
+        )
+        # The loop returns only with `--once`; otherwise a signal ends it.
+        if watch(watcher, path, time.sleep, once=once).failed:
+            raise typer.Exit(ERROR_EXIT_CODE)
+
+
 def clone_url(ref: PullRequestRef) -> str:
     """The HTTPS URL review-agent clones a pull request's repository from."""
     return f"https://{ref.host}/{ref.owner}/{ref.repository}.git"
+
+
+def _workspace(runner: CommandRunner) -> Workspace:
+    """The workspace rounds run in, under this process's state directory."""
+    return Workspace(runner, state_dir(os.environ), clone_url, os.environ)
 
 
 def _show_progress() -> None:

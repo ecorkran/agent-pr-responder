@@ -12,7 +12,7 @@ from review_agent.host.port import (
     PullRequestState,
     RepositoryPermission,
 )
-from review_agent.logins import login_in
+from review_agent.logins import DELETED_ACCOUNT, login_in
 from review_agent.round_record import Round, RoundRecordLookup, RoundState
 
 CRASHED_ROUND_REASON = (
@@ -78,7 +78,7 @@ def _check_pull_request(operator: Operator, pull_request: PullRequest) -> None:
             f"{url} is {pull_request.state.value.lower()}, not open"
         )
     if not login_in(pull_request.author_login, [operator.login]):
-        author = pull_request.author_login or "a deleted account"
+        author = pull_request.author_login or DELETED_ACCOUNT
         raise RoundRefusedError(
             f"{url} was opened by {author}, not by the operator {operator.login}"
         )

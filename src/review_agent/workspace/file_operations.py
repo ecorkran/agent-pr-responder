@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import logging
+import os
 import shutil
+import stat
 from pathlib import Path
 
 from review_agent.encoding import TEXT_ENCODING
@@ -22,15 +24,50 @@ def make_directory(path: Path) -> None:
 
 
 def remove_tree(path: Path) -> None:
-    """Remove a directory and everything in it, when it exists."""
+    """Remove a directory and everything in it, when it exists.
+
+    A directory that cannot be removed gets the owner's permissions back on
+    every directory in it and is removed once more.
+    """
     try:
         if path.is_dir() and not path.is_symlink():
-            shutil.rmtree(path)
+            _remove_directory(path)
         elif path.exists() or path.is_symlink():
             path.unlink()
     except OSError as error:
         logger.exception("cannot remove %s", path)
         raise WorkspaceError(f"cannot remove {path}: {error}") from error
+
+
+def _remove_directory(path: Path) -> None:
+    try:
+        shutil.rmtree(path)
+    except OSError as error:
+        # The retry handles it: a worker can leave directories read-only.
+        logger.warning(
+            "cannot remove %s, restoring the owner's permissions: %s", path, error
+        )
+        _restore_owner_permissions(path)
+        shutil.rmtree(path)
+
+
+def _restore_owner_permissions(root: Path) -> None:
+    """Give the owner read, write and search on every directory of the tree.
+
+    Top down, so each directory can be listed by the time it is. A symbolic
+    link is neither followed nor changed. An error is raised, not skipped.
+    """
+    pending = [root]
+    while pending:
+        directory = pending.pop()
+        mode = stat.S_IMODE(directory.lstat().st_mode)
+        directory.chmod(mode | stat.S_IRWXU)
+        with os.scandir(directory) as entries:
+            pending.extend(
+                Path(entry.path)
+                for entry in entries
+                if entry.is_dir(follow_symlinks=False)
+            )
 
 
 def write_file(path: Path, text: str) -> None:

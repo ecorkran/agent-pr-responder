@@ -19,6 +19,10 @@ class HostPort(Protocol):
         """Return the login signed in to `host`."""
         ...
 
+    def list_open_pull_requests(self, host: str) -> list[str]:
+        """Return the URLs of the operator's open pull requests on `host`."""
+        ...
+
     def read_pull_request(self, ref: PullRequestRef) -> PullRequest:
         """Return the pull request `ref` names."""
         ...

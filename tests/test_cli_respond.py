@@ -164,18 +164,21 @@ def test_unconfigured_repository_refused_before_any_call(tmp_path: Path) -> None
 def replace_round(
     monkeypatch: pytest.MonkeyPatch, given: RoundRun | BaseException
 ) -> list[object]:
-    """Make `run_round` give `given`; the list collects each call's `dry_run`."""
-    dry_runs: list[object] = []
+    """Make `run_round` give `given`.
+
+    The list collects each call's `(dry_run, unattended)`.
+    """
+    calls: list[object] = []
 
     def replaced(*_: object, **options: object) -> RoundRun:
-        dry_runs.append(options["dry_run"])
+        calls.append((options["dry_run"], options["unattended"]))
         logging.getLogger("review_agent.round").info("worker: call 1 (answer): started")
         if isinstance(given, BaseException):
             raise given
         return given
 
     monkeypatch.setattr(cli, "run_round", replaced)
-    return dry_runs
+    return calls
 
 
 def dry_round(failure: WorkerError | None = None) -> RoundRun:
@@ -194,10 +197,10 @@ def handed_off(reason: str) -> WrittenRound:
 def test_prepared_round_is_printed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    dry_runs = replace_round(monkeypatch, dry_round())
+    calls = replace_round(monkeypatch, dry_round())
     outcome = respond(tmp_path, failing_runner(), URL, "--dry-run")
     assert outcome.exit_code == 0, outcome.stderr
-    assert dry_runs == [True]
+    assert calls == [(True, False)]
     assert "[1] T1  calc.py:4  rejected" in outcome.stdout
     assert "worker: call 1 (answer): started" in outcome.stderr
 
@@ -205,8 +208,9 @@ def test_prepared_round_is_printed(
 def test_failure_prints_the_report_then_the_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    replace_round(monkeypatch, dry_round(WorkerError("the model gave up")))
+    calls = replace_round(monkeypatch, dry_round(WorkerError("the model gave up")))
     outcome = respond(tmp_path, failing_runner(), URL, "--dry-run")
+    assert calls == [(True, False)]
     assert outcome.exit_code == 1
     assert "handed to a person (the model gave up)" in outcome.stdout
     assert last_stderr_line(outcome) == "error: the model gave up"
@@ -216,11 +220,11 @@ def test_real_round_prints_what_it_did(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     written = WrittenRound(writes=[WriteKind.ROUND_STARTED, WriteKind.ROUND_FINISHED])
-    dry_runs = replace_round(monkeypatch, real_round(written))
+    calls = replace_round(monkeypatch, real_round(written))
     write_config(tmp_path)
     outcome = respond(tmp_path, failing_runner(), URL)
     assert outcome.exit_code == 0, outcome.stderr
-    assert dry_runs == [False]
+    assert calls == [(False, False)]
     assert outcome.stdout.endswith(
         "Did\n"
         "  wrote the round record: round 1, started\n"
@@ -233,10 +237,11 @@ def test_carried_failure_prints_the_report_then_the_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     failure = WorkerError("the model gave up")
-    replace_round(
+    calls = replace_round(
         monkeypatch, real_round(handed_off("the model gave up"), failure=failure)
     )
     outcome = respond(tmp_path, failing_runner(), URL)
+    assert calls == [(False, False)]
     assert outcome.exit_code == 1
     assert "handed to a person (the model gave up)" in outcome.stdout
     assert last_stderr_line(outcome) == "error: the model gave up"
@@ -245,8 +250,9 @@ def test_carried_failure_prints_the_report_then_the_error(
 def test_hand_off_by_verdict_exits_0(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    replace_round(monkeypatch, real_round(handed_off("T1 needs a person")))
+    calls = replace_round(monkeypatch, real_round(handed_off("T1 needs a person")))
     outcome = respond(tmp_path, failing_runner(), URL)
+    assert calls == [(False, False)]
     assert outcome.exit_code == 0, outcome.stderr
     assert "handed to a person (T1 needs a person)" in outcome.stdout
     assert "error:" not in outcome.stderr
@@ -255,8 +261,9 @@ def test_hand_off_by_verdict_exits_0(
 def test_ctrl_c_prints_no_report(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    replace_round(monkeypatch, KeyboardInterrupt())
+    calls = replace_round(monkeypatch, KeyboardInterrupt())
     outcome = respond(tmp_path, failing_runner(), URL, "--dry-run")
+    assert calls == [(True, False)]
     # Typer turns KeyboardInterrupt into Exit(130), the SIGINT convention.
     assert outcome.exit_code == 130
     assert outcome.stdout == ""

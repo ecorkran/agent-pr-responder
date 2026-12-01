@@ -11,6 +11,7 @@ from review_agent.host.port import (
     Operator,
     PullRequest,
     PullRequestComment,
+    PullRequestState,
     ReviewThread,
     SubmittedReview,
     ThreadComment,
@@ -24,6 +25,7 @@ class HostMethod(StrEnum):
     """The methods of `HostPort`."""
 
     IDENTIFY_OPERATOR = "identify_operator"
+    LIST_OPEN_PULL_REQUESTS = "list_open_pull_requests"
     READ_PULL_REQUEST = "read_pull_request"
     READ_REVIEW_THREADS = "read_review_threads"
     READ_COMMENTS = "read_comments"
@@ -64,6 +66,28 @@ class Failure:
     error: BaseException
     on_call: int
     after: bool
+
+
+def record_call[T](
+    calls: list[HostCall],
+    failures: list[Failure],
+    call: HostCall,
+    apply: Callable[[], T],
+) -> T:
+    """Record `call` in `calls`, apply it, and raise a failure scripted for it."""
+    calls.append(call)
+    number = sum(1 for made in calls if made.method is call.method)
+    due = [
+        failure
+        for failure in failures
+        if failure.method is call.method and failure.on_call == number
+    ]
+    if due and not due[0].after:
+        raise due[0].error
+    value = apply()
+    if due:
+        raise due[0].error
+    return value
 
 
 @dataclass
@@ -108,6 +132,14 @@ class RecordingHost:
 
     def identify_operator(self, host: str) -> Operator:
         return self._call(HostMethod.IDENTIFY_OPERATOR, (host,), lambda: self.operator)
+
+    def list_open_pull_requests(self, host: str) -> list[str]:
+        def listed() -> list[str]:
+            own = self.pull_request
+            is_listed = own.ref.host == host and own.state is PullRequestState.OPEN
+            return [own.url] if is_listed else []
+
+        return self._call(HostMethod.LIST_OPEN_PULL_REQUESTS, (host,), listed)
 
     def read_pull_request(self, ref: PullRequestRef) -> PullRequest:
         return self._call(HostMethod.READ_PULL_REQUEST, (), lambda: self.pull_request)
@@ -190,19 +222,8 @@ class RecordingHost:
         arguments: tuple[object, ...],
         apply: Callable[[], T],
     ) -> T:
-        self.calls.append(HostCall(method, arguments))
-        number = self.methods().count(method)
-        due = [
-            failure
-            for failure in self.failures
-            if failure.method is method and failure.on_call == number
-        ]
-        if due and not due[0].after:
-            raise due[0].error
-        value = apply()
-        if due:
-            raise due[0].error
-        return value
+        call = HostCall(method, arguments)
+        return record_call(self.calls, self.failures, call, apply)
 
     def _thread(self, thread_id: str) -> tuple[int, ReviewThread]:
         for index, thread in enumerate(self.threads):

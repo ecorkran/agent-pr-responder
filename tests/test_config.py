@@ -4,13 +4,16 @@ import pytest
 
 from review_agent.config import (
     RepositoryConfig,
+    WatchConfig,
     WorkerConfig,
     load_config,
     lookup_repository,
+    repository_key,
+    require_watch,
 )
 from review_agent.errors import ConfigError, RepositoryNotConfiguredError
 from review_agent.target import PullRequestRef
-from tests.support.config_text import REQUIRED_KEYS, section
+from tests.support.config_text import REQUIRED_KEYS, section, watch_table
 
 FULL_SECTION = """
 [repositories."github.com/cli/cli"]
@@ -373,3 +376,54 @@ def test_request_review_true_needs_a_reviewer(tmp_path: Path) -> None:
 def test_slice_101_section_stops_loading(tmp_path: Path) -> None:
     text = section_text({"crashed_round_age_seconds": None})
     assert f"{TOML_KEY}.crashed_round_age_seconds" in load_error(tmp_path, text)
+
+
+def test_watch_table_loads(tmp_path: Path) -> None:
+    config = load_config(write(tmp_path, VALID + watch_table(120)))
+    assert config.watch is not None
+    assert config.watch.poll_seconds == 120
+
+
+def test_file_without_a_watch_table_loads_as_before(tmp_path: Path) -> None:
+    config = load_config(write(tmp_path, VALID))
+    assert config.watch is None
+    assert set(config.repositories) == {"github.com/cli/cli", "github.com/astral-sh/uv"}
+
+
+@pytest.mark.parametrize(
+    ("table", "key"),
+    [
+        (watch_table(0), "watch.poll_seconds"),
+        ("[watch]\n", "watch.poll_seconds"),
+        (watch_table(120) + 'colour = "red"\n', "watch.colour"),
+    ],
+    ids=["zero", "missing", "unknown key"],
+)
+def test_invalid_watch_table_names_the_key(
+    tmp_path: Path, table: str, key: str
+) -> None:
+    assert key in load_error(tmp_path, VALID + table)
+
+
+def test_require_watch_returns_the_table(tmp_path: Path) -> None:
+    path = write(tmp_path, VALID + watch_table(30))
+    assert require_watch(load_config(path), path) == WatchConfig(poll_seconds=30)
+
+
+def test_require_watch_names_the_file_and_the_missing_key(tmp_path: Path) -> None:
+    path = write(tmp_path, VALID)
+    with pytest.raises(ConfigError) as raised:
+        require_watch(load_config(path), path)
+    assert str(path) in str(raised.value)
+    assert "watch.poll_seconds" in str(raised.value)
+
+
+def test_repository_key_lowercases_each_part() -> None:
+    ref = PullRequestRef("GitHub.COM", "Astral-SH", "UV", 7)
+    assert repository_key(ref) == "github.com/astral-sh/uv"
+
+
+def test_lookup_finds_a_section_written_in_another_case(tmp_path: Path) -> None:
+    path = write(tmp_path, VALID)
+    ref = PullRequestRef("github.com", "astral-sh", "uv", 1)
+    assert lookup_repository(load_config(path), ref, path).reviewers == ["a", "b"]

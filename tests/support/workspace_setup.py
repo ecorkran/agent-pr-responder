@@ -21,7 +21,9 @@ OPERATOR_EMAIL = "operator@example.invalid"
 PULL_BRANCH = "branch"
 
 
-def pull_request(head_sha: str, ref: PullRequestRef = REF) -> PullRequest:
+def pull_request(
+    head_sha: str, ref: PullRequestRef = REF, head_ref: str = PULL_BRANCH
+) -> PullRequest:
     """An open pull request at `head_sha` that a round may start on."""
     return PullRequest(
         ref,
@@ -29,7 +31,7 @@ def pull_request(head_sha: str, ref: PullRequestRef = REF) -> PullRequest:
         "Title",
         PullRequestState.OPEN,
         "operator",
-        PULL_BRANCH,
+        head_ref,
         head_sha,
         False,
         RepositoryPermission.WRITE,
