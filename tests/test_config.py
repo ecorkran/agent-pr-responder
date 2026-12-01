@@ -3,15 +3,18 @@ from pathlib import Path
 import pytest
 
 from review_agent.config import (
+    MERGE_METHOD_KEY,
     RepositoryConfig,
     WatchConfig,
     WorkerConfig,
     load_config,
     lookup_repository,
+    merge_method_hint,
     repository_key,
     require_watch,
 )
 from review_agent.errors import ConfigError, RepositoryNotConfiguredError
+from review_agent.host.port import MergeMethod
 from review_agent.target import PullRequestRef
 from tests.support.config_text import REQUIRED_KEYS, section, watch_table
 
@@ -427,3 +430,36 @@ def test_lookup_finds_a_section_written_in_another_case(tmp_path: Path) -> None:
     path = write(tmp_path, VALID)
     ref = PullRequestRef("github.com", "astral-sh", "uv", 1)
     assert lookup_repository(load_config(path), ref, path).reviewers == ["a", "b"]
+
+
+def with_merge_method(value: str | None) -> str:
+    text = section("github.com/cli/cli", '["a"]')
+    return text if value is None else f'{text}{MERGE_METHOD_KEY} = "{value}"\n'
+
+
+@pytest.mark.parametrize("method", list(MergeMethod))
+def test_each_merge_method_loads(tmp_path: Path, method: MergeMethod) -> None:
+    config = load_config(write(tmp_path, with_merge_method(method.value)))
+    assert config.repositories["github.com/cli/cli"].merge_method is method
+
+
+def test_no_merge_method_is_none(tmp_path: Path) -> None:
+    config = load_config(write(tmp_path, with_merge_method(None)))
+    assert config.repositories["github.com/cli/cli"].merge_method is None
+
+
+def test_an_unknown_merge_method_names_the_key_and_the_values(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError) as raised:
+        load_config(write(tmp_path, with_merge_method("fast")))
+    message = str(raised.value)
+    assert MERGE_METHOD_KEY in message
+    assert all(method.value in message for method in MergeMethod)
+
+
+def test_the_merge_method_hint_names_key_values_section_and_path() -> None:
+    path = Path("/home/someone/config.toml")
+    hint = merge_method_hint("github.com/cli/cli", path)
+    assert MERGE_METHOD_KEY in hint
+    assert all(method.value in hint for method in MergeMethod)
+    assert '[repositories."github.com/cli/cli"]' in hint
+    assert str(path) in hint

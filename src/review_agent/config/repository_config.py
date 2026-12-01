@@ -12,6 +12,9 @@ from review_agent.config.own_review_placeholder import (
     OwnReviewPlaceholder,
 )
 from review_agent.config.worker_config import WorkerConfig
+from review_agent.host.port import MergeMethod
+
+MERGE_METHOD_KEY = "merge_method"
 
 
 class RepositoryConfig(BaseModel):
@@ -29,6 +32,8 @@ class RepositoryConfig(BaseModel):
     own_review: Command | None = None
     request_review_from: str | None = None
     request_review: bool | None = None
+    # Absent: the agent may not merge; a value says it may, and how (D3).
+    merge_method: MergeMethod | None = None
 
     @field_validator("reviewers")
     @classmethod

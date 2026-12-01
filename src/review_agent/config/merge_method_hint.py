@@ -1,0 +1,20 @@
+"""The sentence that says how to turn merging on (slice 104 design, D6)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from review_agent.config.repository_config import MERGE_METHOD_KEY
+from review_agent.host.port import MergeMethod
+
+
+def merge_method_hint(section: str, config_path: Path) -> str:
+    """Return how to set `merge_method` for the repository's `section`.
+
+    `section` is the `Config.repositories` key of the repository.
+    """
+    values = ", ".join(f'"{method}"' for method in MergeMethod)
+    return (
+        f"to merge passing pull requests, set {MERGE_METHOD_KEY} "
+        f'(one of {values}) in [repositories."{section}"] of {config_path}'
+    )
