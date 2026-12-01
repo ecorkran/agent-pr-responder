@@ -14,7 +14,6 @@ from review_agent.round import CRASHED_ROUND_REASON, RoundRun, run_round
 from review_agent.round_record import RoundState, Verdict
 from review_agent.target import PullRequestRef
 from review_agent.terminal_escape import escape_control_characters
-from review_agent.utc_time import format_utc
 from review_agent.watch import PollResult
 from review_agent.watch import watcher as watcher_module
 from tests.support.host_setup import (
@@ -23,28 +22,24 @@ from tests.support.host_setup import (
     recorded_rounds,
     seed_record,
 )
-from tests.support.recording_host import HostCall, HostMethod, RecordingHost
+from tests.support.recording_host import HostCall, HostMethod
 from tests.support.round_helpers import NOW
 from tests.support.run_stage import recorded_round
-from tests.support.watch_stage import POLL_SECONDS, REPOSITORY_KEY, watch_stage
+from tests.support.watch_stage import (
+    EXAMINATION,
+    POLL_SECONDS,
+    REPOSITORY_KEY,
+    watch_line,
+    watch_stage,
+)
 from tests.support.workspace_setup import REF
 
-EXAMINATION = [
-    HostMethod.READ_PULL_REQUEST,
-    HostMethod.READ_COMMENTS,
-    HostMethod.READ_REVIEWS,
-]
 OTHER_REF = replace(REF, repository="other", number=2)
 OTHER_KEY = f"{REF.host}/{REF.owner}/{OTHER_REF.repository}"
 ENTERPRISE_KEY = "ghe.example/owner/name"
 # The first review `add_review` gives a pull request, as the watcher names it.
 DUE = "review PRR_1 by reviewer, submitted 2026-11-30T00:00:00Z"
 LISTED = HostCall(HostMethod.LIST_OPEN_PULL_REQUESTS, (REF.host,))
-
-
-def line(host: RecordingHost, rest: str) -> str:
-    """The line printed at `NOW` for the host's pull request."""
-    return f"{format_utc(NOW)}  {host.pull_request.url}  {rest}"
 
 
 def collecting[**P](
@@ -77,7 +72,7 @@ def test_no_due_review_is_examined_each_poll_and_printed_once(tmp_path: Path) ->
     identified = HostCall(HostMethod.IDENTIFY_OPERATOR, (REF.host,))
     assert stage.hosts.calls == [LISTED, identified] * 2
     assert host.methods() == EXAMINATION * 2
-    assert stage.lines == [line(host, "no round: no review is due")]
+    assert stage.lines == [watch_line(host, "no round: no review is due")]
 
 
 def test_a_crashed_round_is_closed_and_not_returned_to(tmp_path: Path) -> None:
@@ -90,11 +85,11 @@ def test_a_crashed_round_is_closed_and_not_returned_to(tmp_path: Path) -> None:
     (closed,) = recorded_rounds(host)
     assert closed.state is RoundState.HANDED_TO_PERSON
     assert closed.reason == CRASHED_ROUND_REASON
-    assert stage.lines[0] == line(host, "run: round 1 will be closed as crashed")
+    assert stage.lines[0] == watch_line(host, "run: round 1 will be closed as crashed")
     stage.lines.clear()
     writes = len(host.writes())
     assert not watcher.poll().failed
-    assert stage.lines == [line(host, "no round: round 1 was handed to a person")]
+    assert stage.lines == [watch_line(host, "no round: round 1 was handed to a person")]
     assert len(host.writes()) == writes
 
 
@@ -109,7 +104,7 @@ def test_a_due_review_with_nothing_to_answer_gets_one_finished_round(
     assert not watcher.poll().failed
     (run,) = runs
     decision, report = stage.lines
-    assert decision == line(host, f"run: {DUE}")
+    assert decision == watch_line(host, f"run: {DUE}")
     assert report == render_respond_report(run).removesuffix("\n")
     assert not report.endswith("\n")
     (finished,) = recorded_rounds(host)
@@ -118,9 +113,8 @@ def test_a_due_review_with_nothing_to_answer_gets_one_finished_round(
     assert stage.worker.prompts == []
     stage.lines.clear()
     watcher.poll()
-    assert stage.lines == [
-        line(host, "no round: no review is due; the round record names review PRR_1")
-    ]
+    named = "no review is due; the round record names review PRR_1"
+    assert stage.lines == [watch_line(host, f"no round: {named}")]
     assert len(runs) == 1
 
 
@@ -138,8 +132,8 @@ def test_two_due_pull_requests_get_rounds_in_the_listing_order(tmp_path: Path) -
     assert "T_first" in first_prompt
     assert "T_second" in second_prompt
     first_line, first_report, second_line, second_report = stage.lines
-    assert first_line == line(first, f"run: {DUE}")
-    assert second_line == line(second, f"run: {DUE}")
+    assert first_line == watch_line(first, f"run: {DUE}")
+    assert second_line == watch_line(second, f"run: {DUE}")
     assert first.pull_request.url in first_report
     assert second.pull_request.url in second_report
     for host, thread_id in pairs:
@@ -169,7 +163,7 @@ def test_a_key_in_another_letter_case_is_examined(tmp_path: Path) -> None:
     host = stage.hosts.add(PullRequestRef(REF.host, "Owner", "Name", 1))
     assert not stage.watcher().poll().failed
     assert host.methods() == EXAMINATION
-    assert stage.lines == [line(host, "no round: no review is due")]
+    assert stage.lines == [watch_line(host, "no round: no review is due")]
 
 
 def test_a_pull_request_from_a_fork_gets_no_round(tmp_path: Path) -> None:
@@ -180,7 +174,7 @@ def test_a_pull_request_from_a_fork_gets_no_round(tmp_path: Path) -> None:
     assert not stage.watcher().poll().failed
     url = host.pull_request.url
     refusal = f"{url} comes from a fork; forks are not supported"
-    assert stage.lines == [line(host, f"no round: {refusal}")]
+    assert stage.lines == [watch_line(host, f"no round: {refusal}")]
     assert host.writes() == []
 
 
@@ -209,7 +203,7 @@ def test_a_dry_run_prints_once_and_runs_no_round(
     second = watcher.poll()
     assert not first.failed
     assert not second.failed
-    assert stage.lines == [line(host, f"would run: {DUE}")]
+    assert stage.lines == [watch_line(host, f"would run: {DUE}")]
     assert runs == []
     assert host.writes() == []
     assert stage.worker.prompts == []
@@ -226,7 +220,7 @@ def test_a_closed_pull_request_is_forgotten(tmp_path: Path) -> None:
     host.pull_request = replace(host.pull_request, state=PullRequestState.OPEN)
     watcher.poll()
     # The same line twice: the second only because the first was forgotten.
-    assert stage.lines == [line(host, "no round: no review is due")] * 2
+    assert stage.lines == [watch_line(host, "no round: no review is due")] * 2
 
 
 def test_a_changed_interval_is_in_the_next_result(tmp_path: Path) -> None:

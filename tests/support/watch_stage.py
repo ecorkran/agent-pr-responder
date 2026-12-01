@@ -7,16 +7,29 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from review_agent.host.port import Operator
+from review_agent.utc_time import format_utc
 from review_agent.watch import Watcher
 from tests.support.config_text import section, watch_table
 from tests.support.host_setup import REVIEWER
 from tests.support.pull_request_hosts import PullRequestHosts
+from tests.support.recording_host import HostMethod, RecordingHost
 from tests.support.round_helpers import NOW, round_workspace
 from tests.support.scripted_worker import ScriptedWorker
 from tests.support.workspace_setup import REF, LocalWorkspace, pull_request
 
 POLL_SECONDS = 120
 REPOSITORY_KEY = f"{REF.host}/{REF.owner}/{REF.repository}"
+# What an examination reads of one pull request, in order.
+EXAMINATION = [
+    HostMethod.READ_PULL_REQUEST,
+    HostMethod.READ_COMMENTS,
+    HostMethod.READ_REVIEWS,
+]
+
+
+def watch_line(host: RecordingHost, rest: str) -> str:
+    """The line a watcher prints at `NOW` for the host's pull request."""
+    return f"{format_utc(NOW)}  {host.pull_request.url}  {rest}"
 
 
 @dataclass
