@@ -16,6 +16,7 @@ from review_agent.round import answered_review, check_round_can_start
 from review_agent.round_context import RoundContext
 from review_agent.round_record import (
     SCHEMA_VERSION,
+    OutcomeResult,
     Round,
     RoundRecord,
     RoundRecordLookup,
@@ -25,6 +26,7 @@ from review_agent.round_record import (
 )
 from review_agent.watch import WatchDecision, decide_watch
 from tests.support.config_text import repository_config
+from tests.support.end_rounds import outcome
 from tests.support.findings import CREATED_AT
 from tests.support.round_helpers import NOW
 from tests.support.workspace_setup import REF, pull_request
@@ -183,3 +185,13 @@ def test_refusal_message_is_the_one_a_round_would_give() -> None:
     with pytest.raises(RoundRefusedError) as raised:
         check_round_can_start(section, OPERATOR, request, record, NOW)
     assert decide(record, review(), request).explanation == str(raised.value)
+
+
+def test_a_record_at_the_limit_with_an_outcome_gives_the_limits_line() -> None:
+    ended = recorded(2, review_id="PRR_1", submitted_at=NOW).model_copy(
+        update={"outcome": outcome(OutcomeResult.READY)}
+    )
+    record = lookup(recorded(1, review_id="PRR_0", submitted_at=EARLIER), ended)
+    decision = decide(record, review())
+    assert not decision.run
+    assert "the limit is 2" in decision.explanation

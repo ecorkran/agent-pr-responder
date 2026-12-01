@@ -9,6 +9,8 @@ from review_agent.host.port import SubmittedReview
 from review_agent.round import check_unattended_round
 from review_agent.round_record import (
     SCHEMA_VERSION,
+    Outcome,
+    OutcomeResult,
     Round,
     RoundRecord,
     RoundRecordLookup,
@@ -120,3 +122,15 @@ def test_record_with_no_review_named_takes_any_review() -> None:
 def test_no_record_takes_any_review() -> None:
     record = RoundRecordLookup(None, None, 0, None)
     check_unattended_round(record, review("PRR_1", EARLIER))
+
+
+def test_an_outcome_refuses_even_a_newer_review() -> None:
+    ended = recorded(1, review_id="PRR_1", submitted_at=NOW).model_copy(
+        update={
+            "outcome": Outcome(
+                result=OutcomeResult.READY, head="h", reason=None, decided_at=NOW
+            )
+        }
+    )
+    with pytest.raises(RoundRefusedError, match="the pull request ended: ready"):
+        check_unattended_round(lookup(ended), review("PRR_2", LATER))
