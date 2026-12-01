@@ -147,6 +147,7 @@ def test_once_with_a_failed_listing_exits_1(tmp_path: Path) -> None:
     runner.assert_all_called()
 
 
+@pytest.mark.parametrize("mode", [(), ("--once",)], ids=["loop", "once"])
 @pytest.mark.parametrize(
     ("text", "named"),
     [
@@ -156,11 +157,11 @@ def test_once_with_a_failed_listing_exits_1(tmp_path: Path) -> None:
     ids=["no watch table", "no repository"],
 )
 def test_a_startup_error_exits_1_with_no_call(
-    tmp_path: Path, text: str, named: str
+    tmp_path: Path, text: str, named: str, mode: tuple[str, ...]
 ) -> None:
     write_config(tmp_path, text)
     runner = failing_runner()
-    outcome = invoke(tmp_path, runner, "watch")
+    outcome = invoke(tmp_path, runner, "watch", *mode)
     assert outcome.exit_code == 1
     line = outcome.stderr.strip().splitlines()[-1]
     assert line.startswith("error:")
