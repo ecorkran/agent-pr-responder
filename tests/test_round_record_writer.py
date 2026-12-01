@@ -8,6 +8,8 @@ from review_agent.errors import HostError, HostWriteError, RoundRecordError
 from review_agent.host.port import Operator, PullRequestComment
 from review_agent.round_record import (
     ROUND_RECORD_MARKER,
+    Outcome,
+    OutcomeResult,
     Round,
     RoundRecord,
     RoundRecordWriter,
@@ -154,3 +156,56 @@ def test_an_unreadable_record_gives_no_writer() -> None:
     with pytest.raises(RoundRecordError):
         writer_over(recording)
     assert recording.writes() == []
+
+
+def ready_outcome() -> Outcome:
+    return Outcome(result=OutcomeResult.READY, head="a" * 40, decided_at=STARTED_AT)
+
+
+def test_write_outcome_sets_the_last_round_only_in_one_update() -> None:
+    recording = host()
+    writer = writer_over(recording)
+    writer.write(round_(1, RoundState.FINISHED))
+    writer.write(round_(2, RoundState.FINISHED))
+    writes_before = len(recording.writes())
+    writer.write_outcome(ready_outcome())
+    assert [call.method for call in recording.writes()[writes_before:]] == [
+        HostMethod.UPDATE_COMMENT
+    ]
+    first, second = record_on(recording).rounds
+    assert first.outcome is None
+    assert second.outcome == ready_outcome()
+
+
+def test_a_failed_write_outcome_marks_the_writer_stale() -> None:
+    recording = host()
+    writer = writer_over(recording)
+    writer.write(round_(1, RoundState.FINISHED))
+    recording.fail(HostMethod.UPDATE_COMMENT, HostWriteError("lost"))
+    with pytest.raises(HostWriteError):
+        writer.write_outcome(ready_outcome())
+    reads = recording.methods().count(HostMethod.READ_COMMENTS)
+    writer.write_outcome(ready_outcome())
+    assert recording.methods().count(HostMethod.READ_COMMENTS) == reads + 1
+    assert record_on(recording).rounds[0].outcome == ready_outcome()
+
+
+def test_write_outcome_with_no_round_raises_and_calls_no_host() -> None:
+    recording = host()
+    writer = writer_over(recording)
+    with pytest.raises(RoundRecordError, match="no round"):
+        writer.write_outcome(ready_outcome())
+    assert recording.calls == []
+
+
+def test_a_round_written_after_an_outcome_has_none_and_the_earlier_keeps_its_own() -> (
+    None
+):
+    recording = host()
+    writer = writer_over(recording)
+    writer.write(round_(1, RoundState.FINISHED))
+    writer.write_outcome(ready_outcome())
+    writer.write(round_(2))
+    first, second = record_on(recording).rounds
+    assert first.outcome == ready_outcome()
+    assert second.outcome is None

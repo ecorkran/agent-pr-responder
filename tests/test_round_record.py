@@ -6,6 +6,8 @@ from review_agent.errors import RoundRecordError
 from review_agent.host.port import Operator, PullRequestComment
 from review_agent.round_record import (
     ROUND_RECORD_MARKER,
+    Outcome,
+    OutcomeResult,
     Round,
     RoundRecord,
     RoundState,
@@ -15,6 +17,7 @@ from review_agent.round_record import (
     render_round_record,
 )
 from review_agent.round_record.marker import DETAILS_TAG
+from tests.support.replaying_runner import load_fixture
 
 OPERATOR = Operator("github.com", "operator-login")
 CREATED = datetime(2026, 11, 22, 12, 0, tzinfo=UTC)
@@ -188,3 +191,58 @@ def test_marker_below_first_line_is_not_a_record() -> None:
 
 def test_render_uses_the_parsers_details_tag() -> None:
     assert DETAILS_TAG in render_round_record(sample_record())
+
+
+HAND_OFF_REASON = "merge state BLOCKED <b>secret-reason</b>"
+
+
+def outcome_of(result: OutcomeResult, decided_at: datetime = CREATED) -> Outcome:
+    reason = HAND_OFF_REASON if result == OutcomeResult.HANDED_TO_PERSON else None
+    return Outcome(result=result, head="bbb", reason=reason, decided_at=decided_at)
+
+
+def record_with_outcome(outcome: Outcome) -> RoundRecord:
+    return RoundRecord(
+        schema_version=1,
+        rounds=[
+            Round(
+                number=1,
+                state=RoundState.FINISHED,
+                head_before="aaa",
+                head_after="bbb",
+                started_at=CREATED,
+                outcome=outcome,
+            )
+        ],
+    )
+
+
+@pytest.mark.parametrize("result", list(OutcomeResult))
+def test_an_outcome_renders_and_parses_back_equal(result: OutcomeResult) -> None:
+    record = record_with_outcome(outcome_of(result))
+    body = render_round_record(record)
+    assert parse_round_record(comment(body)) == record
+    summary = body.split(DETAILS_TAG)[0]
+    assert f"- Round 1 outcome: {result}" in summary
+    assert "secret-reason" not in summary
+
+
+def test_the_slice_102_record_parses_with_no_outcome() -> None:
+    body = load_fixture("round-record-slice-102.md")
+    record = parse_round_record(comment(body))
+    assert len(record.rounds) == 2
+    assert all(round_.outcome is None for round_ in record.rounds)
+
+
+def test_a_hand_off_outcome_without_a_reason_is_a_record_error() -> None:
+    bad = record_with_outcome(outcome_of(OutcomeResult.READY)).model_dump_json()
+    bad = bad.replace('"result":"ready"', '"result":"handed_to_person"')
+    with pytest.raises(RoundRecordError, match="needs a reason"):
+        parse_round_record(comment(block(bad)))
+
+
+def test_an_outcome_time_is_converted_to_utc() -> None:
+    offset = datetime(2026, 11, 22, 14, 0, tzinfo=timezone(timedelta(hours=2)))
+    outcome = outcome_of(OutcomeResult.READY, decided_at=offset)
+    assert outcome.decided_at == CREATED
+    assert outcome.decided_at.utcoffset() == timedelta(0)

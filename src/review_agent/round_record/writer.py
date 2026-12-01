@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import logging
 
-from review_agent.errors import ReviewAgentError
+from review_agent.errors import ReviewAgentError, RoundRecordError
 from review_agent.host.port import HostPort, Operator, PullRequestComment
 from review_agent.round_record.find import find_round_record
 from review_agent.round_record.lookup import RoundRecordLookup
+from review_agent.round_record.outcome import Outcome
 from review_agent.round_record.render import render_round_record
 from review_agent.round_record.round import Round
 from review_agent.round_record.round_record import SCHEMA_VERSION, RoundRecord
@@ -58,7 +59,30 @@ class RoundRecordWriter:
         """
         if self._stale:
             self._read_again()
-        record = self._record_with(round_)
+        self._put(self._record_with(round_), f"round {round_.number}")
+
+    def write_outcome(self, outcome: Outcome) -> None:
+        """Put `outcome` on the last round of the record (slice 104, D4).
+
+        Raises:
+            RoundRecordError: the record holds no round (callers check first),
+                or it had to be read again and could not be.
+            HostError: the record had to be read again and could not be.
+            HostWriteError: as for `write`.
+        """
+        if self._stale:
+            self._read_again()
+        if self._record is None or not self._record.rounds:
+            raise RoundRecordError("cannot record an outcome: the record has no round")
+        *earlier, last = self._record.rounds
+        record = RoundRecord(
+            schema_version=SCHEMA_VERSION,
+            rounds=[*earlier, last.model_copy(update={"outcome": outcome})],
+        )
+        self._put(record, f"the {outcome.result} outcome of round {last.number}")
+
+    def _put(self, record: RoundRecord, what: str) -> None:
+        """Create or update the comment with `record`; a failure marks it stale."""
         body = render_round_record(record)
         try:
             if self._comment is None:
@@ -70,7 +94,7 @@ class RoundRecordWriter:
         except ReviewAgentError:
             # The host may have applied the write, so what it holds is unknown:
             # the next write reads it again before writing.
-            logger.exception("writing round %d to the record failed", round_.number)
+            logger.exception("writing %s to the record failed", what)
             self._stale = True
             raise
         self._record = record
