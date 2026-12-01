@@ -8,6 +8,8 @@ from enum import StrEnum
 from pathlib import Path
 
 from review_agent.host.port import (
+    MergeMethod,
+    MergeReadiness,
     Operator,
     PullRequest,
     PullRequestComment,
@@ -31,12 +33,14 @@ class HostMethod(StrEnum):
     READ_COMMENTS = "read_comments"
     READ_REVIEWS = "read_reviews"
     READ_BRANCH_HEAD = "read_branch_head"
+    READ_MERGE_READINESS = "read_merge_readiness"
     PUSHES_BRING_REVIEW = "pushes_bring_review"
     REPLY_TO_THREAD = "reply_to_thread"
     RESOLVE_THREAD = "resolve_thread"
     CREATE_COMMENT = "create_comment"
     UPDATE_COMMENT = "update_comment"
     REQUEST_REVIEW = "request_review"
+    MERGE = "merge"
 
 
 WRITE_METHODS = frozenset(
@@ -46,6 +50,7 @@ WRITE_METHODS = frozenset(
         HostMethod.CREATE_COMMENT,
         HostMethod.UPDATE_COMMENT,
         HostMethod.REQUEST_REVIEW,
+        HostMethod.MERGE,
     }
 )
 
@@ -107,6 +112,10 @@ class RecordingHost:
     git_env: Mapping[str, str] | None = None
     branch_heads: dict[str, str | None] = field(default_factory=dict[str, str | None])
     brings_review: bool = False
+    # What `read_merge_readiness` returns; a read with None is a test's mistake.
+    readiness: MergeReadiness | None = None
+    # Whether `merge` leaves the pull request merged (False: accepted, not done).
+    merge_applies: bool = True
     review_requests: list[str] = field(default_factory=list[str])
     calls: list[HostCall] = field(default_factory=list[HostCall])
     failures: list[Failure] = field(default_factory=list[Failure])
@@ -159,6 +168,14 @@ class RecordingHost:
         return self._call(
             HostMethod.READ_BRANCH_HEAD, (branch,), lambda: self._head_of(branch)
         )
+
+    def read_merge_readiness(self, ref: PullRequestRef) -> MergeReadiness:
+        def read() -> MergeReadiness:
+            if self.readiness is None:
+                raise AssertionError("no readiness set")
+            return self.readiness
+
+        return self._call(HostMethod.READ_MERGE_READINESS, (), read)
 
     def pushes_bring_review(self, pull_request: PullRequest) -> bool:
         return self._call(
@@ -215,6 +232,15 @@ class RecordingHost:
             (reviewer,),
             lambda: self.review_requests.append(reviewer),
         )
+
+    def merge(self, ref: PullRequestRef, method: MergeMethod, head_sha: str) -> None:
+        def apply() -> None:
+            if self.merge_applies:
+                self.pull_request = replace(
+                    self.pull_request, state=PullRequestState.MERGED
+                )
+
+        self._call(HostMethod.MERGE, (method, head_sha), apply)
 
     def _call[T](
         self,

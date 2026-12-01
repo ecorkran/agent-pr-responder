@@ -91,3 +91,15 @@ query($owner: String!, $name: String!, $qualifiedName: String!) {
     ref(qualifiedName: $qualifiedName) { target { oid } }
   }
 }"""
+
+MERGE_READINESS_QUERY = """\
+query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      headRefOid mergeStateStatus
+      commits(last: 1) {
+        nodes { commit { oid statusCheckRollup { state } } }
+      }
+    }
+  }
+}"""

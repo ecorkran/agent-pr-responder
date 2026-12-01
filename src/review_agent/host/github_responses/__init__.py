@@ -20,6 +20,9 @@ from review_agent.host.github_responses.head_repository_node import (
     HeadRepositoryNode,
 )
 from review_agent.host.github_responses.id_node import IdNode
+from review_agent.host.github_responses.merge_readiness_pull_request import (
+    MergeReadinessPullRequest,
+)
 from review_agent.host.github_responses.open_pull_request_node import (
     OpenPullRequestNode,
 )
@@ -31,6 +34,11 @@ from review_agent.host.github_responses.open_pull_requests_viewer import (
 )
 from review_agent.host.github_responses.page_info import PageInfo
 from review_agent.host.github_responses.pull_request_node import PullRequestNode
+from review_agent.host.github_responses.readiness_commit import ReadinessCommit
+from review_agent.host.github_responses.readiness_commit_node import (
+    ReadinessCommitNode,
+)
+from review_agent.host.github_responses.readiness_commits import ReadinessCommits
 from review_agent.host.github_responses.ref_node import RefNode
 from review_agent.host.github_responses.ref_target import RefTarget
 from review_agent.host.github_responses.reply_data import ReplyData
@@ -49,6 +57,7 @@ from review_agent.host.github_responses.review_requests_pull_request import (
 from review_agent.host.github_responses.reviews_pull_request import (
     ReviewsPullRequest,
 )
+from review_agent.host.github_responses.status_check_rollup import StatusCheckRollup
 from review_agent.host.github_responses.thread_comment_node import ThreadCommentNode
 from review_agent.host.github_responses.thread_node import ThreadNode
 from review_agent.host.github_responses.threads_pull_request import (
@@ -67,6 +76,7 @@ PullRequestResponse = GraphQLResponse[RepositoryData[PullRequestNode]]
 ThreadsResponse = GraphQLResponse[RepositoryData[ThreadsPullRequest]]
 CommentsResponse = GraphQLResponse[RepositoryData[CommentsPullRequest]]
 ReviewsResponse = GraphQLResponse[RepositoryData[ReviewsPullRequest]]
+MergeReadinessResponse = GraphQLResponse[RepositoryData[MergeReadinessPullRequest]]
 ReviewRequestsResponse = GraphQLResponse[RepositoryData[ReviewRequestsPullRequest]]
 BranchHeadResponse = GraphQLResponse[BranchHeadData]
 ReplyResponse = GraphQLResponse[ReplyData]
@@ -101,6 +111,8 @@ __all__ = [
     "GraphQLError",
     "GraphQLResponse",
     "HeadRepositoryNode",
+    "MergeReadinessPullRequest",
+    "MergeReadinessResponse",
     "OpenPullRequestNode",
     "OpenPullRequestsData",
     "OpenPullRequestsResponse",
@@ -108,6 +120,9 @@ __all__ = [
     "PageInfo",
     "PullRequestNode",
     "PullRequestResponse",
+    "ReadinessCommit",
+    "ReadinessCommitNode",
+    "ReadinessCommits",
     "RefNode",
     "RefTarget",
     "Repository",
@@ -118,6 +133,7 @@ __all__ = [
     "ReviewRequestsResponse",
     "ReviewsPullRequest",
     "ReviewsResponse",
+    "StatusCheckRollup",
     "ThreadCommentNode",
     "ThreadNode",
     "ThreadsPullRequest",

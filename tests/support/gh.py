@@ -140,3 +140,22 @@ def rules_argv(encoded_branch: str, ref: PullRequestRef = REF) -> list[str]:
         f"repos/{ref.owner}/{ref.repository}/rules/branches/{encoded_branch}"
         "?per_page=100",
     ]  # fmt: skip
+
+
+def merge_readiness_argv(ref: PullRequestRef = REF) -> list[str]:
+    """The argv of the merge-readiness read."""
+    return [
+        "gh", "api", "graphql", f"--hostname={ref.host}",
+        "-f", f"query={github_queries.MERGE_READINESS_QUERY}",
+        "-f", f"owner={ref.owner}", "-f", f"name={ref.repository}",
+        "-F", f"number={ref.number}",
+    ]  # fmt: skip
+
+
+def merge_argv(method: str, head_sha: str, ref: PullRequestRef = REF) -> list[str]:
+    """The argv of the merge."""
+    return [
+        "gh", "pr", "merge", str(ref.number),
+        "--repo", f"{ref.host}/{ref.owner}/{ref.repository}",
+        f"--{method}", "--match-head-commit", head_sha,
+    ]  # fmt: skip

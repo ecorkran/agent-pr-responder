@@ -14,7 +14,7 @@ SUFFIXES = ("_QUERY", "_MUTATION")
 
 
 def test_both_modules_define_texts() -> None:
-    assert len(texts(github_queries)) == 8
+    assert len(texts(github_queries)) == 9
     assert len(texts(github_mutations)) == 4
 
 

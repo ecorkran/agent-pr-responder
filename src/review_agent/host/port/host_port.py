@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Protocol
 
+from review_agent.host.port.merge_method import MergeMethod
+from review_agent.host.port.merge_readiness import MergeReadiness
 from review_agent.host.port.operator import Operator
 from review_agent.host.port.pull_request import PullRequest
 from review_agent.host.port.pull_request_comment import PullRequestComment
@@ -43,6 +45,10 @@ class HostPort(Protocol):
         """Return the commit `branch` points at, or None when there is no branch."""
         ...
 
+    def read_merge_readiness(self, ref: PullRequestRef) -> MergeReadiness:
+        """Return the merge state and check state of the pull request's head."""
+        ...
+
     def pushes_bring_review(self, pull_request: PullRequest) -> bool:
         """Whether the host asks for a review on each push to the pull request."""
         ...
@@ -67,4 +73,8 @@ class HostPort(Protocol):
 
     def request_review(self, ref: PullRequestRef, reviewer: str) -> None:
         """Ask `reviewer` to review the pull request, again if they already did."""
+        ...
+
+    def merge(self, ref: PullRequestRef, method: MergeMethod, head_sha: str) -> None:
+        """Merge the pull request with `method`, only if its head is `head_sha`."""
         ...

@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from review_agent.host.port import (
+    MergeMethod,
+    MergeReadiness,
     Operator,
     PullRequest,
     PullRequestComment,
@@ -104,6 +106,9 @@ class PullRequestHosts:
     def read_branch_head(self, ref: PullRequestRef, branch: str) -> str | None:
         return self._of(ref).read_branch_head(ref, branch)
 
+    def read_merge_readiness(self, ref: PullRequestRef) -> MergeReadiness:
+        return self._of(ref).read_merge_readiness(ref)
+
     def pushes_bring_review(self, pull_request: PullRequest) -> bool:
         return self._of(pull_request.ref).pushes_bring_review(pull_request)
 
@@ -123,6 +128,9 @@ class PullRequestHosts:
 
     def request_review(self, ref: PullRequestRef, reviewer: str) -> None:
         self._of(ref).request_review(ref, reviewer)
+
+    def merge(self, ref: PullRequestRef, method: MergeMethod, head_sha: str) -> None:
+        self._of(ref).merge(ref, method, head_sha)
 
     def _of(self, ref: PullRequestRef) -> RecordingHost:
         if ref not in self.held:
