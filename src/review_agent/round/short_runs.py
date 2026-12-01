@@ -13,13 +13,22 @@ from review_agent.round_record import (
 )
 
 
-def close_crashed_round(writer: RoundRecordWriter, crashed: Round) -> None:
-    """Hand the crashed round to a person, its verdicts and heads unchanged.
+def close_crashed_round(writer: RoundRecordWriter, crashed: Round, head: str) -> None:
+    """Hand the crashed round to a person, its verdicts unchanged.
+
+    `head` is the pull request's head as this run read it. A round with no
+    `head_after` whose `head_before` differs from it gets it as `head_after`:
+    a run killed after its push leaves a commit the record does not name.
 
     Raises:
         The errors of `RoundRecordWriter.write`.
     """
-    update = {"state": RoundState.HANDED_TO_PERSON, "reason": CRASHED_ROUND_REASON}
+    update: dict[str, object] = {
+        "state": RoundState.HANDED_TO_PERSON,
+        "reason": CRASHED_ROUND_REASON,
+    }
+    if crashed.head_after is None and head != crashed.head_before:
+        update["head_after"] = head
     writer.write(crashed.model_copy(update=update))
 
 

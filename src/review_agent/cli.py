@@ -121,6 +121,7 @@ def respond(
             ProcessWorker(),
             partial(datetime.now, UTC),
             dry_run=dry_run,
+            unattended=False,
         )
         typer.echo(render_respond_report(run), nl=False)
         # A real round records a failure and carries it; a dry run's is the one

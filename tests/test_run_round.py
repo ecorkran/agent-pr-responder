@@ -46,10 +46,23 @@ def host_over(runner: ReplayingCommandRunner) -> GitHubHost:
 
 
 def dry_run(
-    config: Path, host: GitHubHost, workspace: Workspace, worker: Worker
+    config: Path,
+    host: GitHubHost,
+    workspace: Workspace,
+    worker: Worker,
+    unattended: bool = False,
 ) -> RoundRun:
     clock = partial(datetime.now, UTC)
-    return run_round(URL, config, host, workspace, worker, clock, dry_run=True)
+    return run_round(
+        URL,
+        config,
+        host,
+        workspace,
+        worker,
+        clock,
+        dry_run=True,
+        unattended=unattended,
+    )
 
 
 def local_origin(tmp_path: Path) -> tuple[Path, str]:

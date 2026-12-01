@@ -46,7 +46,11 @@ class RunStage:
     worker: ScriptedWorker = field(default_factory=lambda: ScriptedWorker([]))
 
     def run(
-        self, *, dry_run: bool = False, now: Callable[[], datetime] = fixed_clock
+        self,
+        *,
+        dry_run: bool = False,
+        unattended: bool = False,
+        now: Callable[[], datetime] = fixed_clock,
     ) -> RoundRun:
         return run_round(
             RUN_URL,
@@ -56,6 +60,7 @@ class RunStage:
             self.worker,
             now,
             dry_run=dry_run,
+            unattended=unattended,
         )
 
     def answers(self, **verdicts: str) -> None:

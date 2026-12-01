@@ -4,6 +4,7 @@ from review_agent.round.check_round_can_start import (
     CRASHED_ROUND_REASON,
     check_round_can_start,
 )
+from review_agent.round.check_unattended_round import check_unattended_round
 from review_agent.round.command_outcome import (
     FIRST_ATTEMPT,
     SECOND_ATTEMPT,
@@ -52,6 +53,7 @@ __all__ = [
     "WriteKind",
     "WrittenRound",
     "check_round_can_start",
+    "check_unattended_round",
     "commit_message",
     "hand_off_reason",
     "is_unrecorded_review",

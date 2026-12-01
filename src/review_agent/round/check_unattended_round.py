@@ -1,0 +1,39 @@
+"""Whether a round nobody asked for may start (slice 103 design, D2)."""
+
+from __future__ import annotations
+
+from review_agent.errors import RoundRefusedError
+from review_agent.host.port import SubmittedReview
+from review_agent.round.record_facts import is_unrecorded_review, last_round
+from review_agent.round_record import RoundRecordLookup, RoundState
+
+
+def check_unattended_round(
+    round_record: RoundRecordLookup, review: SubmittedReview | None
+) -> None:
+    """Refuse what holds for the watcher only: a hand-off, and no due review.
+
+    Call it after `check_round_can_start`, which refuses a record that cannot
+    be read: here such a record would look like no record.
+
+    Raises:
+        RoundRefusedError: naming the cause.
+    """
+    last = last_round(round_record)
+    if last is not None and last.state is RoundState.HANDED_TO_PERSON:
+        raise RoundRefusedError(f"round {last.number} was handed to a person")
+    if _is_due(review, round_record):
+        return
+    detail = ""
+    if last is not None and last.review_id is not None:
+        detail = f"; the round record names review {last.review_id}"
+    raise RoundRefusedError(f"no review is due{detail}")
+
+
+def _is_due(review: SubmittedReview | None, round_record: RoundRecordLookup) -> bool:
+    """A review the last round does not name, no older than any the record names."""
+    if review is None or not is_unrecorded_review(review, round_record):
+        return False
+    rounds = [] if round_record.record is None else round_record.record.rounds
+    named = [r.review_submitted_at for r in rounds if r.review_submitted_at is not None]
+    return not named or review.submitted_at >= max(named)
