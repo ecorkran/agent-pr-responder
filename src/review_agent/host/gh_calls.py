@@ -11,9 +11,9 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 from review_agent.errors import HostError, HostWriteError
-from review_agent.host.call_kind import CallKind
+from review_agent.host.call_kind import READ_CALL, CallKind
 from review_agent.host.github_responses import Connection, GraphQLResponse
-from review_agent.process import GH_ENV_OVERRIDES, CommandResult
+from review_agent.process import GH_ENV_OVERRIDES, CommandResult, CommandRunner
 from review_agent.validation_message import describe_validation_error
 
 logger = logging.getLogger(__name__)
@@ -37,6 +37,18 @@ def build_argv(
 def gh_env() -> dict[str, str]:
     """Return the parent's environment with prompts, banners and colour off."""
     return {**os.environ, **GH_ENV_OVERRIDES}
+
+
+def read_call[ResponseT: BaseModel](
+    runner: CommandRunner, argv: list[str], read_name: str, model: type[ResponseT]
+) -> ResponseT:
+    """Run one `gh` read and check its response against `model`.
+
+    Raises:
+        HostError: the read failed or its response does not match the query.
+    """
+    result = runner.run(argv, timeout=GH_TIMEOUT_SECONDS, env=gh_env())
+    return read_response(result, read_name, model, READ_CALL)
 
 
 def read_response[ResponseT: BaseModel](

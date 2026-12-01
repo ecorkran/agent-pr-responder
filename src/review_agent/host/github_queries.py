@@ -75,6 +75,16 @@ query($owner: String!, $name: String!, $number: Int!) {
   }
 }"""
 
+OPEN_PULL_REQUESTS_QUERY = """\
+query($pageSize: Int!, $cursor: String) {
+  viewer {
+    pullRequests(states: OPEN, first: $pageSize, after: $cursor) {
+      pageInfo { hasNextPage endCursor }
+      nodes { url }
+    }
+  }
+}"""
+
 BRANCH_HEAD_QUERY = """\
 query($owner: String!, $name: String!, $qualifiedName: String!) {
   repository(owner: $owner, name: $name) {

@@ -14,15 +14,17 @@ from review_agent.host import (
     github_queries,
     github_rules,
 )
-from review_agent.host.call_kind import READ_CALL, WRITE_CALL
+from review_agent.host.call_kind import WRITE_CALL
 from review_agent.host.gh_calls import (
     GH_TIMEOUT_SECONDS,
     build_argv,
     exit_error,
     gh_env,
+    read_call,
     read_pages,
     read_response,
 )
+from review_agent.host.github_open_pull_requests import read_open_pull_requests
 from review_agent.host.github_responses import (
     AddCommentResponse,
     BranchHeadResponse,
@@ -86,6 +88,10 @@ class GitHubHost:
         if response.data is None:
             raise HostError(f"{VIEWER_READ}: response has no data")
         return github_mapping.to_operator(host, response.data.viewer.login)
+
+    def list_open_pull_requests(self, host: str) -> list[str]:
+        """Return the URLs of the operator's open pull requests on `host`."""
+        return read_open_pull_requests(self._runner, self._page_size, host)
 
     def read_pull_request(self, ref: PullRequestRef) -> PullRequest:
         """Return the pull request `ref` names."""
@@ -275,8 +281,7 @@ class GitHubHost:
         self, argv: list[str], read_name: str, model: type[ResponseT]
     ) -> ResponseT:
         """Run one `gh` call and read its response."""
-        result = self._runner.run(argv, timeout=GH_TIMEOUT_SECONDS, env=gh_env())
-        return read_response(result, read_name, model, READ_CALL)
+        return read_call(self._runner, argv, read_name, model)
 
 
 def _pull_request_of[PullRequestT](

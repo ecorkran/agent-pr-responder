@@ -1,4 +1,4 @@
-"""Generated thread pages, for paging tests."""
+"""Generated list pages, for paging tests."""
 
 from __future__ import annotations
 
@@ -37,3 +37,14 @@ def threads_page(
     }
     data = {"repository": {"pullRequest": {"reviewThreads": connection}}}
     return json.dumps({"data": data})
+
+
+def open_pull_requests_page(
+    urls: list[str], has_next: bool = False, cursor: str | None = None
+) -> str:
+    """Return an open pull requests response listing `urls`."""
+    connection = {
+        "pageInfo": {"hasNextPage": has_next, "endCursor": cursor},
+        "nodes": [{"url": url} for url in urls],
+    }
+    return json.dumps({"data": {"viewer": {"pullRequests": connection}}})

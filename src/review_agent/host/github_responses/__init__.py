@@ -20,6 +20,15 @@ from review_agent.host.github_responses.head_repository_node import (
     HeadRepositoryNode,
 )
 from review_agent.host.github_responses.id_node import IdNode
+from review_agent.host.github_responses.open_pull_request_node import (
+    OpenPullRequestNode,
+)
+from review_agent.host.github_responses.open_pull_requests_data import (
+    OpenPullRequestsData,
+)
+from review_agent.host.github_responses.open_pull_requests_viewer import (
+    OpenPullRequestsViewer,
+)
 from review_agent.host.github_responses.page_info import PageInfo
 from review_agent.host.github_responses.pull_request_node import PullRequestNode
 from review_agent.host.github_responses.ref_node import RefNode
@@ -53,6 +62,7 @@ from review_agent.host.github_responses.viewer import Viewer
 from review_agent.host.github_responses.viewer_data import ViewerData
 
 ViewerResponse = GraphQLResponse[ViewerData]
+OpenPullRequestsResponse = GraphQLResponse[OpenPullRequestsData]
 PullRequestResponse = GraphQLResponse[RepositoryData[PullRequestNode]]
 ThreadsResponse = GraphQLResponse[RepositoryData[ThreadsPullRequest]]
 CommentsResponse = GraphQLResponse[RepositoryData[CommentsPullRequest]]
@@ -91,6 +101,10 @@ __all__ = [
     "GraphQLError",
     "GraphQLResponse",
     "HeadRepositoryNode",
+    "OpenPullRequestNode",
+    "OpenPullRequestsData",
+    "OpenPullRequestsResponse",
+    "OpenPullRequestsViewer",
     "PageInfo",
     "PullRequestNode",
     "PullRequestResponse",

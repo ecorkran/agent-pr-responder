@@ -11,6 +11,7 @@ from review_agent.host.port import (
     Operator,
     PullRequest,
     PullRequestComment,
+    PullRequestState,
     ReviewThread,
     SubmittedReview,
     ThreadComment,
@@ -24,6 +25,7 @@ class HostMethod(StrEnum):
     """The methods of `HostPort`."""
 
     IDENTIFY_OPERATOR = "identify_operator"
+    LIST_OPEN_PULL_REQUESTS = "list_open_pull_requests"
     READ_PULL_REQUEST = "read_pull_request"
     READ_REVIEW_THREADS = "read_review_threads"
     READ_COMMENTS = "read_comments"
@@ -108,6 +110,14 @@ class RecordingHost:
 
     def identify_operator(self, host: str) -> Operator:
         return self._call(HostMethod.IDENTIFY_OPERATOR, (host,), lambda: self.operator)
+
+    def list_open_pull_requests(self, host: str) -> list[str]:
+        def listed() -> list[str]:
+            own = self.pull_request
+            is_listed = own.ref.host == host and own.state is PullRequestState.OPEN
+            return [own.url] if is_listed else []
+
+        return self._call(HostMethod.LIST_OPEN_PULL_REQUESTS, (host,), listed)
 
     def read_pull_request(self, ref: PullRequestRef) -> PullRequest:
         return self._call(HostMethod.READ_PULL_REQUEST, (), lambda: self.pull_request)
