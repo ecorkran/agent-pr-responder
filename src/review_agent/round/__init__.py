@@ -3,6 +3,8 @@
 from review_agent.round.answered_review import answered_review
 from review_agent.round.check_round_can_start import (
     CRASHED_ROUND_REASON,
+    check_pull_request,
+    check_record_readable,
     check_round_can_start,
 )
 from review_agent.round.check_unattended_round import check_unattended_round
@@ -13,6 +15,7 @@ from review_agent.round.command_outcome import (
 )
 from review_agent.round.command_step import CommandStep
 from review_agent.round.commit_message import commit_message
+from review_agent.round.ended_message import pull_request_ended
 from review_agent.round.hand_off_reason import (
     REASON_LIMIT,
     hand_off_reason,
@@ -54,6 +57,8 @@ __all__ = [
     "WriteKind",
     "WrittenRound",
     "answered_review",
+    "check_pull_request",
+    "check_record_readable",
     "check_round_can_start",
     "check_unattended_round",
     "commit_message",
@@ -64,6 +69,7 @@ __all__ = [
     "next_round_number",
     "own_review_ran",
     "prepare_round",
+    "pull_request_ended",
     "run_checks",
     "run_own_review",
     "run_round",
