@@ -7,32 +7,23 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from review_agent.host.port import PullRequestComment, SubmittedReview
 from review_agent.process import CommandRunner
 from review_agent.round import RoundRun, run_round
-from review_agent.round_record import (
-    SCHEMA_VERSION,
-    Round,
-    RoundRecord,
-    RoundState,
-    find_round_record,
-    render_round_record,
-)
+from review_agent.round_record import Round, RoundState
 from tests.support.config_text import section
-from tests.support.findings import CREATED_AT
-from tests.support.recording_host import RecordingHost
-from tests.support.round_helpers import (
-    NOW,
-    fixed_clock,
-    host_for,
-    open_thread,
-    round_workspace,
+from tests.support.host_setup import (
+    REVIEW_ID,
+    REVIEWER,
+    add_review,
+    answer_threads,
+    recorded_rounds,
+    seed_record,
 )
-from tests.support.scripted_worker import ScriptedWorker, Step, answer_message, write
+from tests.support.recording_host import RecordingHost
+from tests.support.round_helpers import NOW, fixed_clock, host_for, round_workspace
+from tests.support.scripted_worker import ScriptedWorker
 from tests.support.workspace_setup import REF, LocalWorkspace
 
-REVIEWER = "reviewer"
-REVIEW_ID = "PRR_1"
 RUN_URL = f"https://{REF.host}/{REF.owner}/{REF.repository}/pull/{REF.number}"
 
 
@@ -65,33 +56,19 @@ class RunStage:
 
     def answers(self, **verdicts: str) -> None:
         """Open a thread per finding and script the worker's one valid answer."""
-        self.host.threads += [open_thread(thread_id) for thread_id in verdicts]
-        entries = {key: (value, f"On {key}.") for key, value in verdicts.items()}
-        edit = write("file.txt", "two\n") if "fixed" in verdicts.values() else None
-        self.worker.steps.append(Step(answer_message(**entries), edit))
+        answer_threads(self.host, self.worker, verdicts)
 
     def review(self, review_id: str = REVIEW_ID, author: str = REVIEWER) -> None:
         """Add a submitted review; each is later than the ones before it."""
-        submitted = NOW.replace(hour=len(self.host.reviews))
-        self.host.reviews.append(SubmittedReview(review_id, author, submitted))
+        add_review(self.host, review_id, author)
 
     def seed(self, *rounds: Round) -> None:
         """Put a record comment holding `rounds` on the pull request."""
-        record = RoundRecord(schema_version=SCHEMA_VERSION, rounds=list(rounds))
-        comment = PullRequestComment(
-            "IC_seed",
-            self.host.operator.login,
-            render_round_record(record),
-            CREATED_AT,
-            f"{RUN_URL}#issuecomment-seed",
-        )
-        self.host.comments.append(comment)
+        seed_record(self.host, *rounds)
 
     def rounds(self) -> list[Round]:
         """The rounds the host's record comment holds."""
-        lookup = find_round_record(self.host.comments, self.host.operator)
-        assert lookup.error is None
-        return [] if lookup.record is None else lookup.record.rounds
+        return recorded_rounds(self.host)
 
 
 def recorded_round(

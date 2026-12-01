@@ -7,13 +7,14 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from review_agent.host.port import Operator
+from review_agent.watch import Watcher
 from tests.support.config_text import section, watch_table
+from tests.support.host_setup import REVIEWER
 from tests.support.pull_request_hosts import PullRequestHosts
 from tests.support.round_helpers import NOW, round_workspace
 from tests.support.scripted_worker import ScriptedWorker
 from tests.support.workspace_setup import REF, LocalWorkspace, pull_request
 
-REVIEWER = "reviewer"
 POLL_SECONDS = 120
 REPOSITORY_KEY = f"{REF.host}/{REF.owner}/{REF.repository}"
 
@@ -43,6 +44,18 @@ class WatchStage:
     worker: ScriptedWorker = field(default_factory=lambda: ScriptedWorker([]))
     lines: list[str] = field(default_factory=list[str])
     clock: MovableClock = field(default_factory=MovableClock)
+
+    def watcher(self, *, dry_run: bool = False) -> Watcher:
+        """A watcher over this stage; one watcher remembers what it printed."""
+        return Watcher(
+            self.config,
+            self.hosts,
+            self.local.workspace,
+            self.worker,
+            self.clock.now,
+            self.lines.append,
+            dry_run=dry_run,
+        )
 
     def configure(self, *keys: str, poll_seconds: int = POLL_SECONDS) -> None:
         """Write a section for each repository key, and the `watch` table."""
