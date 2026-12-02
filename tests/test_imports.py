@@ -12,6 +12,7 @@ MODULES = [
     "review_agent.round_record",
     "review_agent.round",
     "review_agent.end",
+    "review_agent.measure",
     "review_agent.workspace",
     "review_agent.worker",
     "review_agent.watch",
