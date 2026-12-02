@@ -1,5 +1,6 @@
 """`end_pull_request` on every path of the Data Flow, over the recording host."""
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -19,10 +20,12 @@ from review_agent.errors import (
 from review_agent.host.port import (
     ChecksState,
     MergeMethod,
+    MergeReadiness,
     MergeState,
     PullRequestState,
 )
 from review_agent.round_record import OutcomeResult
+from review_agent.target import PullRequestRef
 from tests.support.end_rounds import HEAD_AFTER
 from tests.support.end_stage import EndStage, end_stage
 from tests.support.recording_host import HostMethod
@@ -41,6 +44,29 @@ def test_pass_without_merge_method_records_ready_in_one_write(tmp_path: Path) ->
     assert len(stage.host.writes()) == 1
     assert stage.outcomes() == [OutcomeResult.READY]
     assert stage.merge_calls() == []
+
+
+def test_a_push_after_the_readiness_read_is_a_hand_off_not_ready(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stage = end_stage(tmp_path)
+    stage.seed_over()
+    host = stage.host
+    pushed_head = "f" * 40
+    read_readiness = host.read_merge_readiness
+
+    def push_after_the_read(ref: PullRequestRef) -> MergeReadiness:
+        readiness = read_readiness(ref)
+        host.pull_request = replace(host.pull_request, head_sha=pushed_head)
+        return readiness
+
+    monkeypatch.setattr(host, "read_merge_readiness", push_after_the_read)
+    run = stage.end()
+    assert run.outcome is not None
+    assert run.outcome.result is OutcomeResult.HANDED_TO_PERSON
+    assert run.outcome.reason is not None
+    assert "someone pushed after the last round" in run.outcome.reason
+    assert stage.outcomes() == [OutcomeResult.HANDED_TO_PERSON]
 
 
 def test_pass_with_merge_method_writes_merging_then_merged(tmp_path: Path) -> None:

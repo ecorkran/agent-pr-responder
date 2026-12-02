@@ -28,10 +28,12 @@ from tests.support.dry_round_setup import (
     URL,
     empty_threads,
     host_calls,
+    open_pull_request,
 )
 from tests.support.gh import (
     merge_readiness_argv,
     mutation_argv,
+    pull_request_argv,
     result,
     threads_argv,
 )
@@ -96,6 +98,11 @@ def passing_reads() -> list[ExpectedCall]:
     ]
 
 
+def head_reread() -> ExpectedCall:
+    """The head read before a `ready` write, still at the judged head."""
+    return ExpectedCall(pull_request_argv(), result(open_pull_request(HEAD)))
+
+
 def ready_write() -> ExpectedCall:
     ended = finished_round(None).model_copy(
         update={
@@ -113,7 +120,7 @@ def ready_write() -> ExpectedCall:
 
 def test_a_pass_is_recorded_as_ready(tmp_path: Path) -> None:
     write_config(tmp_path)
-    runner = ReplayingCommandRunner([*passing_reads(), ready_write()])
+    runner = ReplayingCommandRunner([*passing_reads(), head_reread(), ready_write()])
     outcome = end(tmp_path, runner)
     assert outcome.exit_code == 0, outcome.stderr
     assert "Result        Ready: the checks passed" in outcome.stdout

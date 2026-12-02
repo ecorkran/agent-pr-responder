@@ -9,7 +9,12 @@ from datetime import datetime
 from pathlib import Path
 
 from review_agent.end.check_loop_ended import check_loop_ended
-from review_agent.end.decide_end import EndDecision, EndKind, decide_end
+from review_agent.end.decide_end import (
+    EndDecision,
+    EndKind,
+    decide_end,
+    head_moved_reason,
+)
 from review_agent.errors import ReviewAgentError
 from review_agent.host.port import (
     HostPort,
@@ -128,7 +133,7 @@ class _Ending:
         """Record `ready`, or merge where the section sets `merge_method`."""
         method = self._context.repository.merge_method
         if method is None:
-            return self._write(OutcomeResult.READY)
+            return self._record_ready()
         self._write(OutcomeResult.MERGING)
         error = self._merge(method)
         # Read after the call whether it returned or raised: the host decides.
@@ -137,6 +142,18 @@ class _Ending:
             return self._write(OutcomeResult.MERGED)
         reason = MERGE_ACCEPTED_REASON if error is None else self._reason_of(error)
         return self._write_hand_off(reason)
+
+    def _record_ready(self) -> Outcome:
+        """Record `ready`, or a hand-off if the head moved since it was judged.
+
+        The host has no conditional comment write, so a push between this read
+        and the write still records `ready`: the window is narrowed, not closed.
+        """
+        judged = self._context.pull_request.head_sha
+        found = self._host.read_pull_request(self._context.ref).head_sha
+        if found != judged:
+            return self._write_hand_off(head_moved_reason(judged, found))
+        return self._write(OutcomeResult.READY)
 
     def _merge(self, method: MergeMethod) -> ReviewAgentError | None:
         """Call the merge; return the error it raised, if any."""
