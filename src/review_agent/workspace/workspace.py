@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import contextlib
 import logging
-from collections.abc import Callable, Generator, Mapping
+from collections.abc import Callable, Generator, Mapping, Sequence
 from pathlib import Path
 
 from review_agent.errors import WorkspaceError
 from review_agent.host.port import PullRequest
 from review_agent.process import CommandRunner, OsUser
 from review_agent.target import PullRequestRef
+from review_agent.worker_user.check_isolation import check_worker_isolation
 from review_agent.worker_user.end_processes import end_worker_processes
 from review_agent.workspace.admin_dir import read_admin_dir
 from review_agent.workspace.build_isolated_env import build_isolated_env
@@ -84,6 +85,27 @@ class Workspace:
     def home(self) -> Path:
         """The operator's home directory, from the parent's environment."""
         return self._home
+
+    def check_isolation(self, hidden: Sequence[Path]) -> None:
+        """Prove the worker user cannot reach `hidden` and can use the state dir.
+
+        Without a worker user there is nothing to check. The state directory is
+        made first, because the probe must find it.
+
+        Raises:
+            IsolationError: a path is reached wrongly, or the probe did not answer.
+            WorkspaceError: the state directory cannot be made.
+        """
+        if self._worker_user is None:
+            return
+        make_directory(self._state_dir)
+        check_worker_isolation(
+            self._runner,
+            self._worker_user,
+            self._isolated_env(),
+            hidden,
+            [self._state_dir],
+        )
 
     @contextlib.contextmanager
     def run_lock(self) -> Generator[RunLock]:
