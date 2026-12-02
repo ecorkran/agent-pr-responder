@@ -25,7 +25,12 @@ from review_agent.host.github import PAGE_SIZE, GitHubHost
 from review_agent.log_formatter import OneLineFormatter
 from review_agent.measure import collect_measure
 from review_agent.measure_report import render_measure_report
-from review_agent.process import CommandRunner, SubprocessCommandRunner
+from review_agent.process import (
+    CommandRunner,
+    SubprocessCommandRunner,
+    find_os_user,
+    gh_config_directories,
+)
 from review_agent.respond_report import render_respond_report
 from review_agent.review_state import read_review_state
 from review_agent.round import run_round
@@ -33,6 +38,7 @@ from review_agent.target import PullRequestRef
 from review_agent.terminal_escape import escape_control_characters
 from review_agent.watch import Watcher, install_sigterm_handler, watch
 from review_agent.worker import ProcessWorker
+from review_agent.worker_user import resolve_worker_user
 from review_agent.workspace import Workspace, state_dir
 
 LOGGER_NAME = "review_agent"
@@ -119,8 +125,9 @@ def respond(
     with report_errors():
         _show_progress()
         runner: CommandRunner = ctx.obj
+        # First: a half-set-up instance ends here, before any host call.
+        workspace = _round_workspace(runner)
         host = GitHubHost(runner, PAGE_SIZE)
-        workspace = _workspace(runner)
         run = run_round(
             url,
             config_path(),
@@ -197,10 +204,11 @@ def watch_command(
         install_sigterm_handler()
         runner: CommandRunner = ctx.obj
         path = config_path()
+        workspace = _round_workspace(runner)
         watcher = Watcher(
             path,
             GitHubHost(runner, PAGE_SIZE),
-            _workspace(runner),
+            workspace,
             ProcessWorker(),
             partial(datetime.now, UTC),
             typer.echo,
@@ -217,8 +225,24 @@ def clone_url(ref: PullRequestRef) -> str:
 
 
 def _workspace(runner: CommandRunner) -> Workspace:
-    """The workspace rounds run in, under this process's state directory."""
-    return Workspace(runner, state_dir(os.environ), clone_url, os.environ)
+    """The workspace of a command that runs nothing in a worktree: no worker user."""
+    return Workspace(runner, state_dir(os.environ), clone_url, os.environ, None)
+
+
+def _round_workspace(runner: CommandRunner) -> Workspace:
+    """The workspace `respond` and `watch` run rounds in (design D3, D7).
+
+    Resolves the worker user, then proves it cannot reach the sign-ins. Runs
+    before the configuration is loaded and before any host call.
+
+    Raises:
+        IsolationError: the instance is half set up, or the user reaches a sign-in.
+    """
+    user = resolve_worker_user(os.environ, os.geteuid(), find_os_user)
+    workspace = Workspace(runner, state_dir(os.environ), clone_url, os.environ, user)
+    hidden = [workspace.home, config_path(), *gh_config_directories(os.environ)]
+    workspace.check_isolation(hidden)
+    return workspace
 
 
 def _show_progress() -> None:

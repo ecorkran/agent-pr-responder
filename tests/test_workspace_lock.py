@@ -10,6 +10,7 @@ from review_agent.process import CommandResult, SubprocessCommandRunner
 from review_agent.workspace import RunLock, Workspace, build_git_args
 from review_agent.workspace.workspace_paths import lock_path
 from tests.support.replaying_runner import ExpectedCall, ReplayingCommandRunner
+from tests.support.root_marker import skip_as_root
 from tests.support.workspace_setup import (
     LocalWorkspace,
     home_env,
@@ -45,6 +46,7 @@ def test_first_run_creates_state_directory_with_parents(tmp_path: Path) -> None:
         state,
         lambda ref: str(local.origin),
         local.parent_env,
+        None,
     )
     assert not state.exists()
     with workspace.run_lock() as lock:
@@ -107,6 +109,7 @@ def test_open_worktree_refuses_another_workspaces_lock(tmp_path: Path) -> None:
         tmp_path / "other",
         lambda ref: str(local.origin),
         local.parent_env,
+        None,
     )
     with local.workspace.run_lock(), other.run_lock() as lock:
         assert_lock_refused(local, lock)
@@ -146,7 +149,7 @@ def test_old_or_unreadable_git_version(
         [ExpectedCall(build_git_args(["--version"]), CommandResult(0, output, ""))]
     )
     workspace = Workspace(
-        runner, tmp_path / "state", lambda ref: "", home_env(tmp_path)
+        runner, tmp_path / "state", lambda ref: "", home_env(tmp_path), None
     )
     with (
         pytest.raises(WorkspaceError, match=message),
@@ -156,13 +159,14 @@ def test_old_or_unreadable_git_version(
     runner.assert_all_called()
 
 
+@skip_as_root
 def test_unwritable_state_directory(tmp_path: Path) -> None:
     parent = tmp_path / "read-only"
     parent.mkdir()
     parent.chmod(0o500)
     state = parent / "state"
     workspace = Workspace(
-        SubprocessCommandRunner(), state, lambda ref: "", home_env(tmp_path)
+        SubprocessCommandRunner(), state, lambda ref: "", home_env(tmp_path), None
     )
     try:
         with (

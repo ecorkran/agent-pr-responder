@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import contextlib
 import logging
-from collections.abc import Callable, Generator, Mapping
+from collections.abc import Callable, Generator, Mapping, Sequence
 from pathlib import Path
 
 from review_agent.errors import WorkspaceError
 from review_agent.host.port import PullRequest
-from review_agent.process import CommandRunner
+from review_agent.process import CommandRunner, OsUser
 from review_agent.target import PullRequestRef
+from review_agent.worker_user.check_isolation import check_worker_isolation
+from review_agent.worker_user.end_processes import end_worker_processes
 from review_agent.workspace.admin_dir import read_admin_dir
 from review_agent.workspace.build_isolated_env import build_isolated_env
 from review_agent.workspace.clone_snapshot import CloneSnapshot
@@ -25,13 +27,19 @@ from review_agent.workspace.file_operations import (
     write_file,
 )
 from review_agent.workspace.git_version import check_git_version
+from review_agent.workspace.give_tree import give_tree
 from review_agent.workspace.read_commit_identity import read_commit_identity
 from review_agent.workspace.refresh_clone import refresh_clone
 from review_agent.workspace.repository_env import clone_repository_env
 from review_agent.workspace.run_git import run_git, run_git_result
 from review_agent.workspace.run_lock import run_lock
 from review_agent.workspace.run_lock_token import RunLock
-from review_agent.workspace.workspace_paths import WorkspacePaths
+from review_agent.workspace.safe_directory import write_safe_directory
+from review_agent.workspace.workspace_paths import (
+    WorkspacePaths,
+    isolated_gh_dir,
+    isolated_git_config,
+)
 from review_agent.workspace.worktree import Worktree
 
 logger = logging.getLogger(__name__)
@@ -48,8 +56,11 @@ class Workspace:
         state_dir: Path,
         clone_url_for: Callable[[PullRequestRef], str],
         parent_env: Mapping[str, str],
+        worker_user: OsUser | None,
     ) -> None:
         """Hold what every run needs; nothing is touched until a run opens.
+
+        `worker_user`, when given, runs what the worktree holds (design D1).
 
         Raises:
             WorkspaceError: `HOME` is not set in the parent's environment.
@@ -62,6 +73,7 @@ class Workspace:
         self._state_dir = state_dir
         self._clone_url_for = clone_url_for
         self._parent_env = dict(parent_env)
+        self._worker_user = worker_user
         self._held_lock: RunLock | None = None
 
     @property
@@ -73,6 +85,27 @@ class Workspace:
     def home(self) -> Path:
         """The operator's home directory, from the parent's environment."""
         return self._home
+
+    def check_isolation(self, hidden: Sequence[Path]) -> None:
+        """Prove the worker user cannot reach `hidden` and can use the state dir.
+
+        Without a worker user there is nothing to check. The state directory is
+        made first, because the probe must find it.
+
+        Raises:
+            IsolationError: a path is reached wrongly, or the probe did not answer.
+            WorkspaceError: the state directory cannot be made.
+        """
+        if self._worker_user is None:
+            return
+        make_directory(self._state_dir)
+        check_worker_isolation(
+            self._runner,
+            self._worker_user,
+            self._isolated_env(),
+            hidden,
+            [self._state_dir],
+        )
 
     @contextlib.contextmanager
     def run_lock(self) -> Generator[RunLock]:
@@ -114,9 +147,13 @@ class Workspace:
                 "open the worktree inside Workspace.run_lock()"
             )
         paths = WorkspacePaths(self._state_dir, pull_request.ref)
+        env = self._isolated_env()
+        if self._worker_user is not None:
+            # First, before anything is made or removed: a process a killed run
+            # left must not write while the next run sets up (design D6).
+            end_worker_processes(self._runner, self._worker_user, env)
         remove_tree(paths.gh_config_dir)
         make_directory(paths.gh_config_dir)
-        env = build_isolated_env(self._parent_env, paths.gh_config_dir)
         check_git_version(self._runner, self._state_dir, env)
         self._start_marker(paths, env)
         worktree: Worktree | None = None
@@ -133,6 +170,15 @@ class Workspace:
         if failures:
             raise failures[0]
 
+    def _isolated_env(self) -> dict[str, str]:
+        """The environment of everything run in a worktree, for the worker user."""
+        return build_isolated_env(
+            self._parent_env,
+            isolated_gh_dir(self._state_dir),
+            isolated_git_config(self._state_dir),
+            self._worker_user,
+        )
+
     def _end(
         self,
         paths: WorkspacePaths,
@@ -141,7 +187,7 @@ class Workspace:
         worktree: Worktree | None,
     ) -> list[WorkspaceError]:
         admin_dir = None if worktree is None else worktree.admin_dir
-        return end_run(self._runner, paths, env, snapshot, admin_dir)
+        return end_run(self._runner, paths, env, snapshot, admin_dir, self._worker_user)
 
     def _start_marker(self, paths: WorkspacePaths, env: Mapping[str, str]) -> None:
         """A marker left by a killed run remakes the clone; then mark this run."""
@@ -185,17 +231,34 @@ class Workspace:
             env,
             ["worktree", "add", "--detach", str(paths.worktree), pull_request.head_sha],
         )
+        # Read before anything else runs in the new worktree (D4).
+        admin_dir = read_admin_dir(paths.worktree, paths.clone)
+        if self._worker_user is not None:
+            self._hand_over(paths, env, self._worker_user)
         return Worktree(
             paths.worktree,
             pull_request.head_sha,
             paths.clone,
-            # Read before anything else runs in the new worktree (D4).
-            read_admin_dir(paths.worktree, paths.clone),
+            admin_dir,
             paths.index,
             self._runner,
             env,
             parent_env=self._parent_env,
+            run_as=self._worker_user,
         )
+
+    def _hand_over(
+        self, paths: WorkspacePaths, env: Mapping[str, str], user: OsUser
+    ) -> None:
+        """Let the worker user's git accept the worktree, then give it the tree."""
+        write_safe_directory(
+            self._runner,
+            isolated_git_config(self._state_dir),
+            paths.worktree,
+            env,
+            paths.clone,
+        )
+        give_tree(paths.worktree, user)
 
     def _clone_git(
         self, clone: Path, env: Mapping[str, str], arguments: list[str]

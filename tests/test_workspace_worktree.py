@@ -8,7 +8,7 @@ import pytest
 
 import review_agent.workspace.end_run as end_run_module
 from review_agent.errors import WorkspaceError
-from review_agent.process import CommandResult, SubprocessCommandRunner
+from review_agent.process import CommandResult, OsUser, SubprocessCommandRunner
 from review_agent.workspace import Worktree
 from review_agent.workspace.workspace_paths import lock_path
 from tests.support.git_repos import commit_file, git
@@ -229,12 +229,18 @@ class FailingWorktreeAdd(SubprocessCommandRunner):
         env: Mapping[str, str] | None = None,
         cwd: Path | None = None,
         stdin_text: str | None = None,
+        run_as: OsUser | None = None,
     ) -> CommandResult:
         call = RecordedCall(list(argv), timeout, None)
         if argv[0] == "git" and git_subcommand(call) == "worktree" and "add" in argv:
             return CommandResult(128, "", "fatal: refused")
         return super().run(
-            argv, timeout=timeout, env=env, cwd=cwd, stdin_text=stdin_text
+            argv,
+            timeout=timeout,
+            env=env,
+            cwd=cwd,
+            stdin_text=stdin_text,
+            run_as=run_as,
         )
 
 

@@ -17,6 +17,16 @@ def lock_path(state_dir: Path) -> Path:
     return state_dir / "lock"
 
 
+def isolated_gh_dir(state_dir: Path) -> Path:
+    """The worker's `gh` configuration directory."""
+    return state_dir / "isolation" / "gh"
+
+
+def isolated_git_config(state_dir: Path) -> Path:
+    """The git configuration file of a run with a worker user (design D4)."""
+    return state_dir / "isolation" / "gitconfig"
+
+
 @dataclass(frozen=True)
 class WorkspacePaths:
     """The state directory's paths for one pull request."""
@@ -32,7 +42,7 @@ class WorkspacePaths:
     @property
     def gh_config_dir(self) -> Path:
         """The worker's `gh` configuration directory."""
-        return self.state_dir / "isolation" / "gh"
+        return isolated_gh_dir(self.state_dir)
 
     @property
     def clones_dir(self) -> Path:

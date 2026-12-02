@@ -77,12 +77,12 @@ def test_commit_message_with_nothing_fixed_is_the_subject() -> None:
 @pytest.mark.parametrize("parent_env", [{}, {"HOME": ""}], ids=["absent", "empty"])
 def test_workspace_needs_home(tmp_path: Path, parent_env: dict[str, str]) -> None:
     with pytest.raises(WorkspaceError, match="HOME"):
-        Workspace(SubprocessCommandRunner(), tmp_path, lambda ref: "", parent_env)
+        Workspace(SubprocessCommandRunner(), tmp_path, lambda ref: "", parent_env, None)
 
 
 def test_workspace_exposes_its_directories(tmp_path: Path) -> None:
     workspace = Workspace(
-        SubprocessCommandRunner(), tmp_path, lambda ref: "", {"HOME": str(HOME)}
+        SubprocessCommandRunner(), tmp_path, lambda ref: "", {"HOME": str(HOME)}, None
     )
     assert workspace.state_dir == tmp_path
     assert workspace.home == HOME

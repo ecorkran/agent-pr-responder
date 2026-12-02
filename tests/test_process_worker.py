@@ -25,7 +25,12 @@ def worktree_for(
     tmp_path: Path, call: ExpectedCall
 ) -> tuple[Worktree, ReplayingCommandRunner]:
     runner = ReplayingCommandRunner([call])
-    env = build_isolated_env({"PATH": "/bin", "GH_TOKEN": "secret"}, tmp_path / "gh")
+    env = build_isolated_env(
+        {"PATH": "/bin", "GH_TOKEN": "secret"},
+        tmp_path / "gh",
+        tmp_path / "gitconfig",
+        None,
+    )
     clone = tmp_path / "clone"
     worktree = Worktree(
         tmp_path / "wt",
@@ -36,6 +41,7 @@ def worktree_for(
         runner,
         env,
         parent_env=env,
+        run_as=None,
     )
     return worktree, runner
 
@@ -54,7 +60,9 @@ def test_call_passes_request_and_returns_final_message(tmp_path: Path) -> None:
         "prompt": "the prompt",
     }
     assert call.cwd == tmp_path / "wt"
-    assert call.env == build_isolated_env({"PATH": "/bin"}, tmp_path / "gh")
+    assert call.env == build_isolated_env(
+        {"PATH": "/bin"}, tmp_path / "gh", tmp_path / "gitconfig", None
+    )
 
 
 @pytest.mark.parametrize(

@@ -21,7 +21,10 @@ def git_env(tmp_path: Path) -> dict[str, str]:
     """The isolated environment plus an identity, for setting repositories up."""
     gh_dir = tmp_path / "gh-config"
     gh_dir.mkdir(exist_ok=True)
-    return {**build_isolated_env(os.environ, gh_dir), **IDENTITY}
+    return {
+        **build_isolated_env(os.environ, gh_dir, tmp_path / "gitconfig", None),
+        **IDENTITY,
+    }
 
 
 def git(cwd: Path, *arguments: str, env: dict[str, str] | None = None) -> str:

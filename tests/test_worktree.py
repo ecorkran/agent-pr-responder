@@ -24,7 +24,9 @@ def repos(tmp_path: Path) -> CloneAndWorktree:
 def worktree(repos: CloneAndWorktree, tmp_path: Path) -> Worktree:
     gh_dir = tmp_path / "isolation-gh"
     gh_dir.mkdir()
-    env = build_isolated_env({"PATH": "/usr/bin:/bin"}, gh_dir)
+    env = build_isolated_env(
+        {"PATH": "/usr/bin:/bin"}, gh_dir, tmp_path / "gitconfig", None
+    )
     return Worktree(
         repos.worktree,
         repos.head,
@@ -34,6 +36,7 @@ def worktree(repos: CloneAndWorktree, tmp_path: Path) -> Worktree:
         RUNNER,
         env,
         parent_env=parent_environment(write_global_config(tmp_path)),
+        run_as=None,
     )
 
 
