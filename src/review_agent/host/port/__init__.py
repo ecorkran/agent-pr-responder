@@ -3,6 +3,7 @@
 from review_agent.host.port.checks_state import ChecksState
 from review_agent.host.port.host_port import HostPort
 from review_agent.host.port.limits import THREAD_COMMENTS_LIMIT
+from review_agent.host.port.listed_pull_request import ListedPullRequest
 from review_agent.host.port.merge_method import MergeMethod
 from review_agent.host.port.merge_readiness import MergeReadiness
 from review_agent.host.port.merge_state import MergeState
@@ -19,6 +20,7 @@ __all__ = [
     "THREAD_COMMENTS_LIMIT",
     "ChecksState",
     "HostPort",
+    "ListedPullRequest",
     "MergeMethod",
     "MergeReadiness",
     "MergeState",

@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from review_agent.host.port import (
+    ListedPullRequest,
     MergeMethod,
     MergeReadiness,
     Operator,
@@ -23,6 +24,7 @@ from tests.support.recording_host import (
     HostCall,
     HostMethod,
     RecordingHost,
+    listing_of,
     record_call,
 )
 from tests.support.workspace_setup import pull_request
@@ -89,6 +91,23 @@ class PullRequestHosts:
             ]
 
         call = HostCall(HostMethod.LIST_OPEN_PULL_REQUESTS, (host,))
+        return record_call(self.calls, self.failures, call, listed)
+
+    def list_pull_requests(
+        self, host: str, owner: str, name: str, author_login: str
+    ) -> list[ListedPullRequest]:
+        def listed() -> list[ListedPullRequest]:
+            return [
+                match
+                for held in self.held.values()
+                for match in listing_of(
+                    held.pull_request, host, owner, name, author_login
+                )
+            ]
+
+        call = HostCall(
+            HostMethod.LIST_PULL_REQUESTS, (host, owner, name, author_login)
+        )
         return record_call(self.calls, self.failures, call, listed)
 
     def read_pull_request(self, ref: PullRequestRef) -> PullRequest:

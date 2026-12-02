@@ -38,6 +38,25 @@ def open_pull_requests_argv(
     return argv + ["-F", f"pageSize={page_size}"]
 
 
+def authored_pull_requests_argv(
+    page_size: int,
+    cursor: str | None = None,
+    owner: str = "example-owner",
+    name: str = "example-repo-1",
+    author: str = "operator-login",
+    host: str = "github.com",
+) -> list[str]:
+    """The argv of one page of the authored pull requests read."""
+    argv = [
+        "gh", "api", "graphql", f"--hostname={host}",
+        "-f", f"query={github_queries.AUTHORED_PULL_REQUESTS_QUERY}",
+        "-f", f"searchQuery=repo:{owner}/{name} is:pr author:{author}",
+    ]  # fmt: skip
+    if cursor is not None:
+        argv += ["-f", f"cursor={cursor}"]
+    return argv + ["-F", f"pageSize={page_size}"]
+
+
 def pull_request_argv(ref: PullRequestRef = REF) -> list[str]:
     """The argv of the pull-request read."""
     return [

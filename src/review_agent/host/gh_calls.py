@@ -10,7 +10,7 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
-from review_agent.errors import HostError, HostWriteError
+from review_agent.errors import HostError, HostWriteError, TargetError
 from review_agent.host.call_kind import READ_CALL, CallKind
 from review_agent.host.github_responses import (
     Connection,
@@ -18,7 +18,7 @@ from review_agent.host.github_responses import (
     RepositoryData,
 )
 from review_agent.process import GH_ENV_OVERRIDES, CommandResult, CommandRunner
-from review_agent.target import PullRequestRef
+from review_agent.target import PullRequestRef, parse_pull_request_url
 from review_agent.validation_message import describe_validation_error
 
 logger = logging.getLogger(__name__)
@@ -127,6 +127,20 @@ def pull_request_of[PullRequestT](
             f"on {ref.host}"
         )
     return data.repository.pullRequest
+
+
+def checked_pull_request_url(url: str, read_name: str) -> str:
+    """Return `url` if it names a pull request.
+
+    Raises:
+        HostError: it does not; the message names the read.
+    """
+    try:
+        parse_pull_request_url(url)
+    except TargetError as error:
+        logger.exception("%s: cannot use %r", read_name, url)
+        raise HostError(f"{read_name}: {error}") from error
+    return url
 
 
 def _validate[ModelT: BaseModel](

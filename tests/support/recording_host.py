@@ -8,6 +8,7 @@ from enum import StrEnum
 from pathlib import Path
 
 from review_agent.host.port import (
+    ListedPullRequest,
     MergeMethod,
     MergeReadiness,
     Operator,
@@ -28,6 +29,7 @@ class HostMethod(StrEnum):
 
     IDENTIFY_OPERATOR = "identify_operator"
     LIST_OPEN_PULL_REQUESTS = "list_open_pull_requests"
+    LIST_PULL_REQUESTS = "list_pull_requests"
     READ_PULL_REQUEST = "read_pull_request"
     READ_REVIEW_THREADS = "read_review_threads"
     READ_COMMENTS = "read_comments"
@@ -53,6 +55,21 @@ WRITE_METHODS = frozenset(
         HostMethod.MERGE,
     }
 )
+
+
+def listing_of(
+    pull_request: PullRequest, host: str, owner: str, name: str, author_login: str
+) -> list[ListedPullRequest]:
+    """The pull request as a listing gives it, if the repository (any case) matches."""
+    ref = pull_request.ref
+    same_repository = (ref.host, ref.owner.lower(), ref.repository.lower()) == (
+        host,
+        owner.lower(),
+        name.lower(),
+    )
+    if same_repository and pull_request.author_login == author_login:
+        return [ListedPullRequest(pull_request.url, pull_request.state)]
+    return []
 
 
 @dataclass(frozen=True)
@@ -149,6 +166,16 @@ class RecordingHost:
             return [own.url] if is_listed else []
 
         return self._call(HostMethod.LIST_OPEN_PULL_REQUESTS, (host,), listed)
+
+    def list_pull_requests(
+        self, host: str, owner: str, name: str, author_login: str
+    ) -> list[ListedPullRequest]:
+        def listed() -> list[ListedPullRequest]:
+            return list(listing_of(self.pull_request, host, owner, name, author_login))
+
+        return self._call(
+            HostMethod.LIST_PULL_REQUESTS, (host, owner, name, author_login), listed
+        )
 
     def read_pull_request(self, ref: PullRequestRef) -> PullRequest:
         return self._call(HostMethod.READ_PULL_REQUEST, (), lambda: self.pull_request)

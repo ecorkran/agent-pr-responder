@@ -3,6 +3,12 @@
 from review_agent.host.github_responses.add_comment_data import AddCommentData
 from review_agent.host.github_responses.add_comment_payload import AddCommentPayload
 from review_agent.host.github_responses.author import Author
+from review_agent.host.github_responses.authored_pull_request_node import (
+    AuthoredPullRequestNode,
+)
+from review_agent.host.github_responses.authored_pull_requests_data import (
+    AuthoredPullRequestsData,
+)
 from review_agent.host.github_responses.branch_head_data import BranchHeadData
 from review_agent.host.github_responses.branch_head_repository import (
     BranchHeadRepository,
@@ -57,6 +63,7 @@ from review_agent.host.github_responses.review_requests_pull_request import (
 from review_agent.host.github_responses.reviews_pull_request import (
     ReviewsPullRequest,
 )
+from review_agent.host.github_responses.search_connection import SearchConnection
 from review_agent.host.github_responses.status_check_rollup import StatusCheckRollup
 from review_agent.host.github_responses.thread_comment_node import ThreadCommentNode
 from review_agent.host.github_responses.thread_node import ThreadNode
@@ -72,6 +79,7 @@ from review_agent.host.github_responses.viewer_data import ViewerData
 
 ViewerResponse = GraphQLResponse[ViewerData]
 OpenPullRequestsResponse = GraphQLResponse[OpenPullRequestsData]
+AuthoredPullRequestsResponse = GraphQLResponse[AuthoredPullRequestsData]
 PullRequestResponse = GraphQLResponse[RepositoryData[PullRequestNode]]
 ThreadsResponse = GraphQLResponse[RepositoryData[ThreadsPullRequest]]
 CommentsResponse = GraphQLResponse[RepositoryData[CommentsPullRequest]]
@@ -100,6 +108,10 @@ __all__ = [
     "AddCommentResponse",
     "UpdateCommentResponse",
     "Author",
+    "AuthoredPullRequestNode",
+    "AuthoredPullRequestsData",
+    "AuthoredPullRequestsResponse",
+    "SearchConnection",
     "BranchHeadData",
     "BranchHeadRepository",
     "BranchHeadResponse",

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
+from review_agent.host.port.listed_pull_request import ListedPullRequest
 from review_agent.host.port.merge_method import MergeMethod
 from review_agent.host.port.merge_readiness import MergeReadiness
 from review_agent.host.port.operator import Operator
@@ -23,6 +24,15 @@ class HostPort(Protocol):
 
     def list_open_pull_requests(self, host: str) -> list[str]:
         """Return the URLs of the operator's open pull requests on `host`."""
+        ...
+
+    def list_pull_requests(
+        self, host: str, owner: str, name: str, author_login: str
+    ) -> list[ListedPullRequest]:
+        """Return every pull request `author_login` opened in `owner/name`.
+
+        Every state; the repository is one on `host`.
+        """
         ...
 
     def read_pull_request(self, ref: PullRequestRef) -> PullRequest:

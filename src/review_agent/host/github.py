@@ -26,6 +26,9 @@ from review_agent.host.gh_calls import (
     read_pages,
     read_response,
 )
+from review_agent.host.github_authored_pull_requests import (
+    read_authored_pull_requests,
+)
 from review_agent.host.github_open_pull_requests import read_open_pull_requests
 from review_agent.host.github_responses import (
     AddCommentResponse,
@@ -45,6 +48,7 @@ from review_agent.host.github_responses import (
     ViewerResponse,
 )
 from review_agent.host.port import (
+    ListedPullRequest,
     MergeMethod,
     MergeReadiness,
     Operator,
@@ -95,6 +99,14 @@ class GitHubHost:
     def list_open_pull_requests(self, host: str) -> list[str]:
         """Return the URLs of the operator's open pull requests on `host`."""
         return read_open_pull_requests(self._runner, self._page_size, host)
+
+    def list_pull_requests(
+        self, host: str, owner: str, name: str, author_login: str
+    ) -> list[ListedPullRequest]:
+        """Return every pull request `author_login` opened in `owner/name`."""
+        return read_authored_pull_requests(
+            self._runner, self._page_size, host, owner, name, author_login
+        )
 
     def read_pull_request(self, ref: PullRequestRef) -> PullRequest:
         """Return the pull request `ref` names."""

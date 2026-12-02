@@ -85,6 +85,15 @@ query($pageSize: Int!, $cursor: String) {
   }
 }"""
 
+AUTHORED_PULL_REQUESTS_QUERY = """\
+query($searchQuery: String!, $pageSize: Int!, $cursor: String) {
+  search(type: ISSUE, query: $searchQuery, first: $pageSize, after: $cursor) {
+    issueCount
+    pageInfo { hasNextPage endCursor }
+    nodes { ... on PullRequest { url state } }
+  }
+}"""
+
 BRANCH_HEAD_QUERY = """\
 query($owner: String!, $name: String!, $qualifiedName: String!) {
   repository(owner: $owner, name: $name) {
