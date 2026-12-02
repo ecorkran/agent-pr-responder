@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Configuration keys `crashed_round_age_seconds` (required: a slice 101 section no longer loads without it), `request_review_from` and `request_review`.
 - `review-agent watch` (`--once`, `--dry-run`): polls the operator's open pull requests in the configured repositories and runs rounds, one at a time, when a review is due. After a round handed to a person it runs no more on that pull request until a `respond` by hand finishes one. `SIGINT` and `SIGTERM` stop it with exit code 130.
 - Configuration table `[watch]` with `poll_seconds`, needed only by `watch`.
+- `review-agent end <pull-request-url>` (`--dry-run`): applies the end rule to one pull request, which waits, passes (records `ready`, or merges when `merge_method` is set) or is handed to a person, and writes the outcome into the round record.
+- `review-agent report`: the share of reviewed pull requests that reached a person (handed or ended outside), with the hand-offs and their reasons.
+- Configuration key `merge_method` (`merge`, `squash` or `rebase`): a pull request that passes the end rule is merged once; without it the outcome is `ready`.
+- The watcher applies the end rule on every poll that runs no round (`end:`, `would end:` and `waiting:` lines), and an unattended round is refused after an outcome.
 
 ### Changed
 - Command runner: working directory, stdin text, and the child's process group killed however a command ends.
