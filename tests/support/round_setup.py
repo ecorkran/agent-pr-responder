@@ -31,6 +31,7 @@ def real_worktree(
         SubprocessCommandRunner() if runner is None else runner,
         env,
         parent_env=parent_environment(write_global_config(tmp_path)),
+        run_as=None,
     )
     return worktree, repos
 

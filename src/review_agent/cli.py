@@ -218,7 +218,7 @@ def clone_url(ref: PullRequestRef) -> str:
 
 def _workspace(runner: CommandRunner) -> Workspace:
     """The workspace rounds run in, under this process's state directory."""
-    return Workspace(runner, state_dir(os.environ), clone_url, os.environ)
+    return Workspace(runner, state_dir(os.environ), clone_url, os.environ, None)
 
 
 def _show_progress() -> None:

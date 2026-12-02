@@ -36,6 +36,7 @@ def worktree(repos: CloneAndWorktree, tmp_path: Path) -> Worktree:
         RUNNER,
         env,
         parent_env=parent_environment(write_global_config(tmp_path)),
+        run_as=None,
     )
 
 

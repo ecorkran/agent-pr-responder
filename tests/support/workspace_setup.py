@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from review_agent.host.port import PullRequest, PullRequestState, RepositoryPermission
-from review_agent.process import CommandRunner, SubprocessCommandRunner
+from review_agent.process import CommandRunner, OsUser, SubprocessCommandRunner
 from review_agent.target import PullRequestRef
 from review_agent.workspace import Workspace, Worktree
 from review_agent.workspace.workspace_paths import WorkspacePaths
@@ -59,6 +59,7 @@ def local_workspace(
     runner: CommandRunner | None = None,
     *,
     identity_set: bool = True,
+    worker_user: OsUser | None = None,
 ) -> LocalWorkspace:
     """Build an origin with `refs/pull/1/head` and a workspace cloning it."""
     env = git_env(tmp_path)
@@ -71,6 +72,7 @@ def local_workspace(
         state,
         lambda ref: str(origin),
         parent_env,
+        worker_user,
     )
     paths = WorkspacePaths(state, REF)
     return LocalWorkspace(

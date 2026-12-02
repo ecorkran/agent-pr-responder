@@ -41,6 +41,7 @@ def worktree_for(
         runner,
         env,
         parent_env=env,
+        run_as=None,
     )
     return worktree, runner
 

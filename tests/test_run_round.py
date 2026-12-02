@@ -77,6 +77,7 @@ def workspace_for(
         tmp_path / "state",
         lambda ref: str(origin),
         parent_environment(write_global_config(tmp_path)),
+        None,
     )
 
 
@@ -95,7 +96,7 @@ def assert_only_the_lock(state_dir: Path) -> None:
 def test_nothing_to_answer_opens_nothing(tmp_path: Path) -> None:
     host = host_over(ReplayingCommandRunner(host_calls("abc", empty_threads())))
     workspace = Workspace(
-        failing_runner(), tmp_path / "state", lambda ref: "", home_env(tmp_path)
+        failing_runner(), tmp_path / "state", lambda ref: "", home_env(tmp_path), None
     )
     worker = RejectingWorker()
     dry = dry_run(write_config(tmp_path), host, workspace, worker)
@@ -132,7 +133,7 @@ def test_full_run(tmp_path: Path) -> None:
 def test_refusal_before_threads_and_clone(tmp_path: Path) -> None:
     host_runner = ReplayingCommandRunner(recorded_calls())
     workspace = Workspace(
-        failing_runner(), tmp_path / "state", lambda ref: "", home_env(tmp_path)
+        failing_runner(), tmp_path / "state", lambda ref: "", home_env(tmp_path), None
     )
     with pytest.raises(RoundRefusedError, match="merged"):
         dry_run(

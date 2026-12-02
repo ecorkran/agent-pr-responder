@@ -1,0 +1,149 @@
+"""A workspace with a worker user: the git file, the hand-over and `run_as`.
+
+The worker user here is the current user, so `give_tree` works without root and
+no test switches user.
+"""
+
+from __future__ import annotations
+
+import os
+import pwd
+from pathlib import Path
+
+import pytest
+
+import review_agent.workspace.workspace as workspace_module
+from review_agent.errors import WorkspaceError
+from review_agent.process import CommandResult, OsUser, find_os_user
+from review_agent.workspace import Worktree
+from review_agent.workspace.workspace_paths import isolated_git_config
+from tests.support.git_repos import git
+from tests.support.recording_runner import RecordingRunner
+from tests.support.replaying_runner import ExpectedCall, ReplayingCommandRunner
+from tests.support.workspace_setup import (
+    LocalWorkspace,
+    local_workspace,
+    locked_worktree,
+    pull_request,
+)
+
+
+def current_user() -> OsUser:
+    user = find_os_user(pwd.getpwuid(os.getuid()).pw_name)
+    assert user is not None
+    return user
+
+
+def safe_directories(config_file: Path, env: dict[str, str]) -> list[str]:
+    output = git(
+        config_file.parent,
+        "config",
+        "--file",
+        str(config_file),
+        "--get-all",
+        "safe.directory",
+        env=env,
+    )
+    return output.splitlines()
+
+
+def test_no_git_call_runs_as_the_worker_user(tmp_path: Path) -> None:
+    runner = RecordingRunner()
+    local = local_workspace(tmp_path, runner, worker_user=current_user())
+    with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
+        (worktree.path / "new.txt").write_text("new\n", "utf-8")
+        tree = worktree.tree_id()
+        assert worktree.changed()
+        worktree.read_change(tree)
+        worktree.clone_snapshot()
+    assert runner.git_calls()
+    assert all(call.run_as is None for call in runner.calls)
+
+
+def test_the_git_file_holds_the_worktree_and_the_environment_names_it(
+    tmp_path: Path,
+) -> None:
+    local = local_workspace(tmp_path, worker_user=current_user())
+    config_file = isolated_git_config(local.paths.state_dir)
+    with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
+        assert worktree.env["GIT_CONFIG_GLOBAL"] == str(config_file)
+        assert safe_directories(config_file, local.env) == [str(worktree.path)]
+
+
+def test_a_file_left_by_an_earlier_run_is_replaced(tmp_path: Path) -> None:
+    local = local_workspace(tmp_path, worker_user=current_user())
+    config_file = isolated_git_config(local.paths.state_dir)
+    config_file.parent.mkdir(parents=True)
+    git(
+        config_file.parent,
+        "config",
+        "--file",
+        str(config_file),
+        "safe.directory",
+        "/another/worktree",
+        env=local.env,
+    )
+    with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
+        assert safe_directories(config_file, local.env) == [str(worktree.path)]
+
+
+def test_a_path_that_needs_quoting_is_read_back_exactly(tmp_path: Path) -> None:
+    awkward = tmp_path / 'a b"c\\d#e'
+    awkward.mkdir()
+    local = local_workspace(awkward, worker_user=current_user())
+    config_file = isolated_git_config(local.paths.state_dir)
+    with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
+        assert safe_directories(config_file, local.env) == [str(worktree.path)]
+        assert "#e" in str(worktree.path)
+
+
+def test_a_failing_hand_over_removes_what_the_run_made(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    local = local_workspace(tmp_path, worker_user=current_user())
+
+    def refuse(root: Path, user: OsUser) -> None:
+        raise WorkspaceError(f"cannot give {root} to {user.name}")
+
+    monkeypatch.setattr(workspace_module, "give_tree", refuse)
+    with (
+        pytest.raises(WorkspaceError, match="cannot give"),
+        locked_worktree(local.workspace, pull_request(local.head)),
+    ):
+        pytest.fail("the block must not run")
+    assert not local.paths.worktree.exists()
+    assert not local.paths.index.exists()
+    assert not local.paths.marker.exists()
+
+
+def test_without_a_worker_user_nothing_is_written(local_plain: LocalWorkspace) -> None:
+    config_file = isolated_git_config(local_plain.paths.state_dir)
+    with locked_worktree(local_plain.workspace, pull_request(local_plain.head)) as tree:
+        assert tree.env["GIT_CONFIG_GLOBAL"] == os.devnull
+    assert not config_file.exists()
+
+
+@pytest.fixture
+def local_plain(tmp_path: Path) -> LocalWorkspace:
+    return local_workspace(tmp_path)
+
+
+def worktree_with(runner: ReplayingCommandRunner, user: OsUser | None) -> Worktree:
+    return Worktree(
+        Path("/wt"),
+        "abc",
+        Path("/clone"),
+        Path("/clone/worktrees/wt"),
+        Path("/index"),
+        runner,
+        {"PATH": "/bin"},
+        parent_env={},
+        run_as=user,
+    )
+
+
+@pytest.mark.parametrize("user", [None, current_user()], ids=["none", "worker"])
+def test_worktree_run_passes_its_user_to_the_runner(user: OsUser | None) -> None:
+    runner = ReplayingCommandRunner([ExpectedCall(["id"], CommandResult(0, "", ""))])
+    worktree_with(runner, user).run(["id"], timeout=1)
+    assert runner.calls[0].run_as == user

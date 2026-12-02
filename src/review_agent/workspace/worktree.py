@@ -7,7 +7,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from review_agent.errors import PushFailedError, WorkspaceError
-from review_agent.process import CommandResult, CommandRunner
+from review_agent.process import CommandResult, CommandRunner, OsUser
 from review_agent.workspace.change import Change
 from review_agent.workspace.clone_snapshot import (
     CloneSnapshot,
@@ -50,6 +50,7 @@ class Worktree:
         env: Mapping[str, str],
         *,
         parent_env: Mapping[str, str],
+        run_as: OsUser | None,
     ) -> None:
         """Hold the paths, the runner and the isolated environment.
 
@@ -63,17 +64,26 @@ class Worktree:
         self.env = dict(env)
         self._parent_env = dict(parent_env)
         self._runner = runner
+        self._run_as = run_as
 
     def run(
         self, argv: Sequence[str], *, timeout: float, stdin_text: str | None = None
     ) -> CommandResult:
         """Run a command in the worktree with the isolated environment.
 
+        With a worker user the command runs as that user; review-agent's own git
+        calls (`_git`) never do.
+
         Raises:
             The runner's errors.
         """
         return self._runner.run(
-            argv, timeout=timeout, env=self.env, cwd=self.path, stdin_text=stdin_text
+            argv,
+            timeout=timeout,
+            env=self.env,
+            cwd=self.path,
+            stdin_text=stdin_text,
+            run_as=self._run_as,
         )
 
     def tree_id(self) -> str:
