@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -18,6 +19,8 @@ from review_agent.round_record import (
     find_round_record,
 )
 from review_agent.target import parse_pull_request_url
+
+logger = logging.getLogger(__name__)
 
 
 class Ending(StrEnum):
@@ -45,9 +48,8 @@ def classify_ending(record: RoundRecord, state: PullRequestState) -> Ending:
         outcome is OutcomeResult.MERGING and state is PullRequestState.MERGED
     ):
         return Ending.MERGED
-    # `merging` anywhere else is read as no outcome (D4).
-    has_outcome = outcome is not None and outcome is not OutcomeResult.MERGING
-    if state is not PullRequestState.OPEN and not has_outcome:
+    # Only no outcome, or `merging` (read as none, D4), is left here.
+    if state is not PullRequestState.OPEN:
         return Ending.ENDED_OUTSIDE
     return Ending.IN_LOOP
 
@@ -135,10 +137,18 @@ def collect_measure(config_path: Path, host: HostPort) -> Measure:
             if lookup.record is None or not lookup.record.rounds:
                 continue
             ending = classify_ending(lookup.record, listed.state)
-            counts[ending] += 1
             if ending is Ending.HANDED_TO_PERSON:
-                reason = latest_hand_off_reason(lookup.record, listed.state)
+                try:
+                    reason = latest_hand_off_reason(lookup.record, listed.state)
+                except RoundRecordError as error:
+                    # A hand-off with no reason is a record that cannot be read:
+                    # listed apart like one, so one bad record does not stop the
+                    # report; it counts on neither side of the share.
+                    logger.exception("the hand-off of %s has no reason", listed.url)
+                    unreadable.append((listed.url, error))
+                    continue
                 handed.append((listed.url, reason))
+            counts[ending] += 1
     return Measure(
         handed_to_person=counts[Ending.HANDED_TO_PERSON],
         ready=counts[Ending.READY],

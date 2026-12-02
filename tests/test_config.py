@@ -462,4 +462,5 @@ def test_the_merge_method_hint_names_key_values_section_and_path() -> None:
     assert MERGE_METHOD_KEY in hint
     assert all(method.value in hint for method in MergeMethod)
     assert '[repositories."github.com/cli/cli"]' in hint
+    assert "any letter case" in hint
     assert str(path) in hint

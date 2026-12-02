@@ -14,7 +14,7 @@ from review_agent.round_record import (
     RoundRecordLookup,
     RoundState,
 )
-from tests.support.end_rounds import context_of, finished_round
+from tests.support.end_rounds import context_of, finished_round, outcome
 
 
 def check(context: RoundContext) -> Round:
@@ -98,3 +98,15 @@ def test_a_fork_is_refused() -> None:
     fork = replace(context.pull_request, is_cross_repository=True)
     with pytest.raises(RoundRefusedError, match="fork"):
         check(replace(context, pull_request=fork))
+
+
+def test_a_merging_marker_on_a_merged_pull_request_is_refused() -> None:
+    # The marker is read as `merged` by the measure (D4, D8); `end` has nothing
+    # left to decide on a pull request that is no longer open.
+    last = finished_round(1).model_copy(
+        update={"outcome": outcome(OutcomeResult.MERGING)}
+    )
+    merged = replace(context_of(last).pull_request, state=PullRequestState.MERGED)
+    context = replace(context_of(last), pull_request=merged)
+    with pytest.raises(RoundRefusedError, match="merged, not open"):
+        check(context)
