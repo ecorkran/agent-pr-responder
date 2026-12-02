@@ -10,7 +10,7 @@ from review_agent.errors import (
     PushFailedError,
     WorkspaceError,
 )
-from review_agent.process import CommandResult
+from review_agent.process import CommandResult, OsUser
 from review_agent.workspace import CommitIdentity
 from review_agent.workspace.repository_env import (
     GIT_COMMON_DIR_VARIABLE,
@@ -44,11 +44,17 @@ class PushTimesOut(RecordingRunner):
         env: Mapping[str, str] | None = None,
         cwd: Path | None = None,
         stdin_text: str | None = None,
+        run_as: OsUser | None = None,
     ) -> CommandResult:
         if "push" in argv:
             raise CommandTimedOutError("push took too long")
         return super().run(
-            argv, timeout=timeout, env=env, cwd=cwd, stdin_text=stdin_text
+            argv,
+            timeout=timeout,
+            env=env,
+            cwd=cwd,
+            stdin_text=stdin_text,
+            run_as=run_as,
         )
 
 

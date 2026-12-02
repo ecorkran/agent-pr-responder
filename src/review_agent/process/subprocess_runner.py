@@ -11,7 +11,7 @@ import tempfile
 import time
 from collections.abc import Generator, Mapping, Sequence
 from pathlib import Path
-from typing import IO
+from typing import IO, TypedDict
 
 from review_agent.encoding import TEXT_ENCODING
 from review_agent.errors import (
@@ -21,11 +21,31 @@ from review_agent.errors import (
     CommandTimedOutError,
 )
 from review_agent.process.command_result import CommandResult
+from review_agent.process.os_user import OsUser
 
 logger = logging.getLogger(__name__)
 
 REAP_TIMEOUT_SECONDS = 5.0
 WAIT_SLICE_SECONDS = 0.1
+
+
+class PopenUserArguments(TypedDict, total=False):
+    """The `Popen` arguments that start a child as another user."""
+
+    user: int
+    group: int
+    extra_groups: list[int]
+
+
+def popen_user_arguments(user: OsUser | None) -> PopenUserArguments:
+    """Return `Popen`'s arguments for starting a child as `user`.
+
+    No user gives none. A user gives its ids and no supplementary group, so
+    the child holds none of the caller's groups.
+    """
+    if user is None:
+        return {}
+    return {"user": user.uid, "group": user.gid, "extra_groups": []}
 
 
 class SubprocessCommandRunner:
@@ -39,6 +59,7 @@ class SubprocessCommandRunner:
         env: Mapping[str, str] | None = None,
         cwd: Path | None = None,
         stdin_text: str | None = None,
+        run_as: OsUser | None = None,
     ) -> CommandResult:
         """Run `argv`; see `CommandRunner.run`."""
         program = argv[0]
@@ -46,7 +67,7 @@ class SubprocessCommandRunner:
             raise CommandDirectoryError(
                 f"cannot run {program}: {cwd} is not a directory"
             )
-        child = _start(argv, env, cwd, stdin_text)
+        child = _start(argv, env, cwd, stdin_text, run_as)
         try:
             stdout, stderr = _wait(child, program, timeout)
         except BaseException:
@@ -66,6 +87,7 @@ def _start(
     env: Mapping[str, str] | None,
     cwd: Path | None,
     stdin_text: str | None,
+    run_as: OsUser | None,
 ) -> subprocess.Popen[bytes]:
     """Start the child as a session and process-group leader."""
     program = argv[0]
@@ -81,6 +103,7 @@ def _start(
                 env=None if env is None else dict(env),
                 cwd=cwd,
                 start_new_session=True,
+                **popen_user_arguments(run_as),
             )
         except OSError as error:
             logger.exception("cannot start %s", program)

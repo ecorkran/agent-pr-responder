@@ -13,7 +13,7 @@ from review_agent.host.port import (
     ReviewThread,
     ThreadComment,
 )
-from review_agent.process import CommandResult, CommandRunner
+from review_agent.process import CommandResult, CommandRunner, OsUser
 from review_agent.round_record import Round, find_round_record
 from tests.support.findings import CREATED_AT
 from tests.support.git_repos import git
@@ -101,9 +101,15 @@ class PushThenTimeout(RecordingRunner):
         env: Mapping[str, str] | None = None,
         cwd: Path | None = None,
         stdin_text: str | None = None,
+        run_as: OsUser | None = None,
     ) -> CommandResult:
         result = super().run(
-            argv, timeout=timeout, env=env, cwd=cwd, stdin_text=stdin_text
+            argv,
+            timeout=timeout,
+            env=env,
+            cwd=cwd,
+            stdin_text=stdin_text,
+            run_as=run_as,
         )
         if "push" in argv:
             raise CommandTimedOutError(f"{' '.join(argv)} took too long")

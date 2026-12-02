@@ -12,7 +12,7 @@ from review_agent.errors import (
     CommandStartError,
     CommandTimedOutError,
 )
-from review_agent.process import CommandResult
+from review_agent.process import CommandResult, OsUser
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "github"
 
@@ -46,6 +46,7 @@ class RecordedCall:
     env: dict[str, str] | None
     cwd: Path | None = None
     stdin_text: str | None = None
+    run_as: OsUser | None = None
 
 
 @dataclass
@@ -63,11 +64,17 @@ class ReplayingCommandRunner:
         env: Mapping[str, str] | None = None,
         cwd: Path | None = None,
         stdin_text: str | None = None,
+        run_as: OsUser | None = None,
     ) -> CommandResult:
         actual = list(argv)
         self.calls.append(
             RecordedCall(
-                actual, timeout, None if env is None else dict(env), cwd, stdin_text
+                actual,
+                timeout,
+                None if env is None else dict(env),
+                cwd,
+                stdin_text,
+                run_as,
             )
         )
         index = len(self.calls) - 1
