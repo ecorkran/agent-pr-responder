@@ -125,3 +125,9 @@ def test_real_git_reads_the_null_device_as_the_excludes_file(tmp_path: Path) -> 
         check=True,
     )
     assert completed.stdout.strip() == os.devnull
+
+
+def test_the_model_token_reaches_the_worker_when_set(tmp_path: Path) -> None:
+    parent = {**PARENT, "CLAUDE_CODE_OAUTH_TOKEN": "model-token"}
+    env = build_isolated_env(parent, tmp_path, tmp_path / "gitconfig", WORKER)
+    assert env["CLAUDE_CODE_OAUTH_TOKEN"] == "model-token"

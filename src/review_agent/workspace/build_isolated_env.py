@@ -23,6 +23,10 @@ COPIED_NAMES = (
     "no_proxy",
     "SSL_CERT_FILE",
     "SSL_CERT_DIR",
+    # The worker's own model sign-in from `claude setup-token`, when the
+    # instance is given one; no host credential. Without it the worker uses the
+    # sign-in in its home, which it can read just the same.
+    "CLAUDE_CODE_OAUTH_TOKEN",
 )
 
 
