@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 from review_agent.config import WorkerConfig
 from review_agent.errors import WorkerError
-from review_agent.process import RUNNER_ERRORS
+from review_agent.process import RUNNER_ERRORS, stderr_tail
 from review_agent.worker.worker_request import WorkerRequest
 from review_agent.worker.worker_response import WorkerResponse
 from review_agent.workspace import Worktree
@@ -17,7 +17,6 @@ from review_agent.workspace import Worktree
 logger = logging.getLogger(__name__)
 
 CHILD_MODULE = "review_agent.worker.child"
-STDERR_TAIL_CHARACTERS = 4000
 
 
 def child_argv() -> list[str]:
@@ -46,11 +45,10 @@ class ProcessWorker:
         except RUNNER_ERRORS as error:
             logger.exception("the worker child could not run")
             raise WorkerError(f"the worker could not run: {error}") from error
-        stderr_tail = result.stderr[-STDERR_TAIL_CHARACTERS:]
+        stderr_end = stderr_tail(result)
         if result.returncode != 0:
             raise WorkerError(
-                f"the worker exited {result.returncode}; "
-                f"its stderr ends:\n{stderr_tail}"
+                f"the worker exited {result.returncode}; its stderr ends:\n{stderr_end}"
             )
         try:
             response = WorkerResponse.model_validate_json(result.stdout)
@@ -58,6 +56,6 @@ class ProcessWorker:
             logger.exception("the worker's response is not valid")
             raise WorkerError(
                 f"the worker's response is not valid ({error.error_count()} "
-                f"errors); its stderr ends:\n{stderr_tail}"
+                f"errors); its stderr ends:\n{stderr_end}"
             ) from error
         return response.final_message

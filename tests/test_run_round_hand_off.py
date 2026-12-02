@@ -19,7 +19,7 @@ from review_agent.errors import (
     WorkspaceError,
 )
 from review_agent.host.github_rules import read_rules_response
-from review_agent.process import CommandResult, CommandRunner
+from review_agent.process import CommandResult, CommandRunner, OsUser
 from review_agent.round import CRASHED_ROUND_REASON, RoundRun, WriteKind
 from review_agent.round_record import RoundState, Verdict
 from review_agent.workspace import CloneSnapshot, workspace
@@ -239,8 +239,9 @@ def fail_to_remove_the_worktree(monkeypatch: pytest.MonkeyPatch) -> WorkspaceErr
         env: Mapping[str, str],
         snapshot: CloneSnapshot | None,
         admin_dir: Path | None,
+        worker_user: OsUser | None,
     ) -> list[WorkspaceError]:
-        end_run(runner, paths, env, snapshot, admin_dir)
+        end_run(runner, paths, env, snapshot, admin_dir, worker_user)
         return [error]
 
     monkeypatch.setattr(workspace, "end_run", failing_end_run)

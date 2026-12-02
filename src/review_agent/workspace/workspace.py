@@ -11,6 +11,7 @@ from review_agent.errors import WorkspaceError
 from review_agent.host.port import PullRequest
 from review_agent.process import CommandRunner, OsUser
 from review_agent.target import PullRequestRef
+from review_agent.worker_user.end_processes import end_worker_processes
 from review_agent.workspace.admin_dir import read_admin_dir
 from review_agent.workspace.build_isolated_env import build_isolated_env
 from review_agent.workspace.clone_snapshot import CloneSnapshot
@@ -124,9 +125,13 @@ class Workspace:
                 "open the worktree inside Workspace.run_lock()"
             )
         paths = WorkspacePaths(self._state_dir, pull_request.ref)
+        env = self._isolated_env()
+        if self._worker_user is not None:
+            # First, before anything is made or removed: a process a killed run
+            # left must not write while the next run sets up (design D6).
+            end_worker_processes(self._runner, self._worker_user, env)
         remove_tree(paths.gh_config_dir)
         make_directory(paths.gh_config_dir)
-        env = self._isolated_env()
         check_git_version(self._runner, self._state_dir, env)
         self._start_marker(paths, env)
         worktree: Worktree | None = None
@@ -160,7 +165,7 @@ class Workspace:
         worktree: Worktree | None,
     ) -> list[WorkspaceError]:
         admin_dir = None if worktree is None else worktree.admin_dir
-        return end_run(self._runner, paths, env, snapshot, admin_dir)
+        return end_run(self._runner, paths, env, snapshot, admin_dir, self._worker_user)
 
     def _start_marker(self, paths: WorkspacePaths, env: Mapping[str, str]) -> None:
         """A marker left by a killed run remakes the clone; then mark this run."""

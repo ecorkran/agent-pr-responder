@@ -19,13 +19,22 @@ from review_agent.workspace import Worktree
 from review_agent.workspace.workspace_paths import isolated_git_config
 from tests.support.git_repos import git
 from tests.support.recording_runner import RecordingRunner
-from tests.support.replaying_runner import ExpectedCall, ReplayingCommandRunner
+from tests.support.replaying_runner import (
+    ExpectedCall,
+    RecordedCall,
+    ReplayingCommandRunner,
+)
 from tests.support.workspace_setup import (
     LocalWorkspace,
     local_workspace,
     locked_worktree,
     pull_request,
 )
+
+
+def killed(call: RecordedCall) -> CommandResult:
+    """The answer to the kill child, which these tests never run."""
+    return CommandResult(0, "", "")
 
 
 def current_user() -> OsUser:
@@ -48,7 +57,7 @@ def safe_directories(config_file: Path, env: dict[str, str]) -> list[str]:
 
 
 def test_no_git_call_runs_as_the_worker_user(tmp_path: Path) -> None:
-    runner = RecordingRunner()
+    runner = RecordingRunner(as_user=killed)
     local = local_workspace(tmp_path, runner, worker_user=current_user())
     with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
         (worktree.path / "new.txt").write_text("new\n", "utf-8")
@@ -57,13 +66,15 @@ def test_no_git_call_runs_as_the_worker_user(tmp_path: Path) -> None:
         worktree.read_change(tree)
         worktree.clone_snapshot()
     assert runner.git_calls()
-    assert all(call.run_as is None for call in runner.calls)
+    assert all(call.run_as is None for call in runner.git_calls())
 
 
 def test_the_git_file_holds_the_worktree_and_the_environment_names_it(
     tmp_path: Path,
 ) -> None:
-    local = local_workspace(tmp_path, worker_user=current_user())
+    local = local_workspace(
+        tmp_path, RecordingRunner(as_user=killed), worker_user=current_user()
+    )
     config_file = isolated_git_config(local.paths.state_dir)
     with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
         assert worktree.env["GIT_CONFIG_GLOBAL"] == str(config_file)
@@ -71,7 +82,9 @@ def test_the_git_file_holds_the_worktree_and_the_environment_names_it(
 
 
 def test_a_file_left_by_an_earlier_run_is_replaced(tmp_path: Path) -> None:
-    local = local_workspace(tmp_path, worker_user=current_user())
+    local = local_workspace(
+        tmp_path, RecordingRunner(as_user=killed), worker_user=current_user()
+    )
     config_file = isolated_git_config(local.paths.state_dir)
     config_file.parent.mkdir(parents=True)
     git(
@@ -90,7 +103,9 @@ def test_a_file_left_by_an_earlier_run_is_replaced(tmp_path: Path) -> None:
 def test_a_path_that_needs_quoting_is_read_back_exactly(tmp_path: Path) -> None:
     awkward = tmp_path / 'a b"c\\d#e'
     awkward.mkdir()
-    local = local_workspace(awkward, worker_user=current_user())
+    local = local_workspace(
+        awkward, RecordingRunner(as_user=killed), worker_user=current_user()
+    )
     config_file = isolated_git_config(local.paths.state_dir)
     with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
         assert safe_directories(config_file, local.env) == [str(worktree.path)]
@@ -100,7 +115,9 @@ def test_a_path_that_needs_quoting_is_read_back_exactly(tmp_path: Path) -> None:
 def test_a_failing_hand_over_removes_what_the_run_made(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    local = local_workspace(tmp_path, worker_user=current_user())
+    local = local_workspace(
+        tmp_path, RecordingRunner(as_user=killed), worker_user=current_user()
+    )
 
     def refuse(root: Path, user: OsUser) -> None:
         raise WorkspaceError(f"cannot give {root} to {user.name}")

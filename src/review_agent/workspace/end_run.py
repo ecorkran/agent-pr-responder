@@ -7,7 +7,8 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from review_agent.errors import WorkspaceError
-from review_agent.process import CommandRunner
+from review_agent.process import CommandRunner, OsUser
+from review_agent.worker_user.end_processes import end_worker_processes
 from review_agent.workspace.clone_snapshot import (
     CloneSnapshot,
     capture_clone_snapshot,
@@ -25,8 +26,9 @@ def end_run(
     env: Mapping[str, str],
     snapshot: CloneSnapshot | None,
     admin_dir: Path | None,
+    worker_user: OsUser | None,
 ) -> list[WorkspaceError]:
-    """Compare, delete the worktree and the index, remove the marker.
+    """End the worker's processes, compare, delete the worktree, index and marker.
 
     Each step is attempted even when an earlier one failed, and what failed is
     returned. The marker stays only when deleting a changed clone failed. A
@@ -35,6 +37,14 @@ def end_run(
     """
     failures: list[WorkspaceError] = []
     clone_deletion_failed = False
+    if worker_user is not None:
+        # First: nothing of the worker may write while the rest is read or removed.
+        try:
+            end_worker_processes(runner, worker_user, env)
+        except WorkspaceError as error:
+            # Carried like the other end steps (design D6): they still run.
+            logger.exception("end of run: %s", error)
+            failures.append(error)
     if (
         snapshot is not None
         and admin_dir is not None
