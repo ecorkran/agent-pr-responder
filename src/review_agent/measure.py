@@ -84,7 +84,8 @@ class Measure:
     in_loop: int
     # (URL, reason of the latest hand-off), in listing order.
     handed: tuple[tuple[str, str], ...]
-    # Pull requests whose record cannot be read, apart from every count.
+    # Pull requests whose record cannot be read, apart from every count, and
+    # hand-offs with no reason, which are counted as handed as well.
     unreadable: tuple[tuple[str, RoundRecordError], ...]
     # Configured repository keys with no `merge_method`, sorted.
     sections_without_merge: tuple[str, ...]
@@ -141,13 +142,13 @@ def collect_measure(config_path: Path, host: HostPort) -> Measure:
                 try:
                     reason = latest_hand_off_reason(lookup.record, listed.state)
                 except RoundRecordError as error:
-                    # A hand-off with no reason is a record that cannot be read:
-                    # listed apart like one, so one bad record does not stop the
-                    # report; it counts on neither side of the share.
+                    # The classification stands, so the pull request counts as
+                    # handed; the missing reason is listed with the unreadable
+                    # records, and one bad record does not stop the report.
                     logger.exception("the hand-off of %s has no reason", listed.url)
                     unreadable.append((listed.url, error))
-                    continue
-                handed.append((listed.url, reason))
+                else:
+                    handed.append((listed.url, reason))
             counts[ending] += 1
     return Measure(
         handed_to_person=counts[Ending.HANDED_TO_PERSON],

@@ -209,14 +209,16 @@ def test_an_unreadable_record_is_apart_from_every_count(tmp_path: Path) -> None:
     assert "no fenced block" in str(error)
 
 
-def test_a_hand_off_with_no_reason_is_listed_apart_not_raised(tmp_path: Path) -> None:
+def test_a_hand_off_with_no_reason_counts_as_handed_and_is_listed_apart(
+    tmp_path: Path,
+) -> None:
     stage = stage_of_two(tmp_path)
     reasonless = add(stage, 1)
     seed_record(reasonless, handed_round(1, None))
     fine = add(stage, 2)
     seed_record(fine, handed_round(1))
     measure = collect_measure(stage.config, stage.hosts)
-    assert (measure.handed_to_person, measure.reviewed) == (1, 1)
+    assert (measure.handed_to_person, measure.reviewed) == (2, 2)
     assert measure.handed == ((fine.pull_request.url, "needs a person"),)
     ((url, error),) = measure.unreadable
     assert url == reasonless.pull_request.url
