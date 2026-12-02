@@ -53,12 +53,21 @@ def current_user() -> OsUser:
 
 
 def answer(
-    access: dict[Path, tuple[bool, bool, bool]], stdout: str | None = None
+    access: dict[Path, tuple[bool, bool, bool]],
+    stdout: str | None = None,
+    replaceable: frozenset[Path] = frozenset(),
 ) -> ExpectedCall:
-    """A probe's reply: (readable, writable, enterable) for each path."""
+    """A probe's reply: (readable, writable, enterable) for each path, and
+    the paths the worker could move aside."""
     body = ProbeAnswer(
         paths=[
-            PathAccess(path=str(path), readable=r, writable=w, enterable=e)
+            PathAccess(
+                path=str(path),
+                readable=r,
+                writable=w,
+                enterable=e,
+                replaceable=path in replaceable,
+            )
             for path, (r, w, e) in access.items()
         ]
     ).model_dump_json()
@@ -153,6 +162,24 @@ def test_the_state_directory_must_be_enterable_and_not_writable(
     assert words in str(caught.value)
 
 
+def test_a_state_directory_the_worker_can_move_aside_is_refused(
+    tmp_path: Path,
+) -> None:
+    call = answer({HOME: NONE, STATE: STATE_OK}, replaceable=frozenset({STATE}))
+    with pytest.raises(IsolationError, match=str(STATE)) as caught:
+        check(tmp_path, call, [HOME], [STATE])
+    assert "replace" in str(caught.value)
+
+
+def test_a_sign_in_the_worker_can_move_aside_is_refused(tmp_path: Path) -> None:
+    call = answer(
+        {HOME: NONE, CONFIG: NONE, STATE: STATE_OK}, replaceable=frozenset({CONFIG})
+    )
+    with pytest.raises(IsolationError, match=str(CONFIG)) as caught:
+        check(tmp_path, call, [HOME, CONFIG], [STATE])
+    assert "replace" in str(caught.value)
+
+
 def test_a_non_zero_exit_carries_the_end_of_stderr(tmp_path: Path) -> None:
     call = ExpectedCall(PROBE_ARGV, CommandResult(2, "", "boom\nthe end"))
     with pytest.raises(IsolationError, match="the end") as caught:
@@ -211,14 +238,25 @@ def test_the_real_probe_reports_a_file_a_missing_path_and_a_directory(
     assert (found[str(file)].readable, found[str(file)].enterable) == (True, False)
     assert found[str(file)].writable
     assert found[str(missing)] == PathAccess(
-        path=str(missing), readable=False, writable=False, enterable=False
+        path=str(missing),
+        readable=False,
+        writable=False,
+        enterable=False,
+        replaceable=True,
     )
+    assert found[str(file)].replaceable
     directory = found[str(tmp_path)]
     assert (directory.readable, directory.writable, directory.enterable) == (
         True,
         True,
         True,
     )
+
+
+@skip_as_root
+def test_the_real_probe_cannot_replace_a_path_under_root_owned_directories() -> None:
+    (system, top) = run_probe([Path("/usr/bin"), Path("/")]).paths
+    assert (system.replaceable, top.replaceable) == (False, False)
 
 
 @skip_as_root

@@ -40,7 +40,8 @@ def check_worker_isolation(
     """Run the probe as `user` and refuse any reach it must not have.
 
     A `hidden` path must give no access at all. A `shared` path must be
-    enterable and not writable.
+    enterable and not writable. Neither may sit under a directory `user` can
+    write, where it could move the path aside and put its own in its place.
 
     Raises:
         IsolationError: a path is reached wrongly, or the probe did not answer.
@@ -116,16 +117,23 @@ def _check_shared(user: OsUser, access: PathAccess) -> None:
             f"{user.name} can write {access.path}, which holds the clones: "
             "mount it from a volume that keeps its owner"
         )
+    if access.replaceable:
+        raise IsolationError(
+            f"{user.name} can replace {access.path}, which holds the clones, "
+            "because it can write a directory above it: keep it under "
+            "directories only root can write"
+        )
 
 
 def _abilities(access: PathAccess) -> str:
-    """The access in words: `read`, `write` and `enter`, joined."""
+    """The access in words: `read`, `write`, `enter` and `replace`, joined."""
     words = [
         word
         for word, allowed in (
             ("read", access.readable),
             ("write", access.writable),
             ("enter", access.enterable),
+            ("replace", access.replaceable),
         )
         if allowed
     ]
