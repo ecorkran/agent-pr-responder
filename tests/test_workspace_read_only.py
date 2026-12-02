@@ -1,10 +1,10 @@
 """The workspace removes read-only trees at the end and start of a run (D6)."""
 
-import os
 from pathlib import Path
 
 import pytest
 
+from tests.support.root_marker import skip_as_root
 from tests.support.workspace_setup import (
     LocalWorkspace,
     local_workspace,
@@ -12,7 +12,7 @@ from tests.support.workspace_setup import (
     pull_request,
 )
 
-pytestmark = pytest.mark.skipif(os.geteuid() == 0, reason="root ignores file modes")
+pytestmark = skip_as_root
 
 READ_ONLY = 0o555
 

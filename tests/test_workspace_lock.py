@@ -10,6 +10,7 @@ from review_agent.process import CommandResult, SubprocessCommandRunner
 from review_agent.workspace import RunLock, Workspace, build_git_args
 from review_agent.workspace.workspace_paths import lock_path
 from tests.support.replaying_runner import ExpectedCall, ReplayingCommandRunner
+from tests.support.root_marker import skip_as_root
 from tests.support.workspace_setup import (
     LocalWorkspace,
     home_env,
@@ -158,6 +159,7 @@ def test_old_or_unreadable_git_version(
     runner.assert_all_called()
 
 
+@skip_as_root
 def test_unwritable_state_directory(tmp_path: Path) -> None:
     parent = tmp_path / "read-only"
     parent.mkdir()

@@ -1,6 +1,5 @@
 """`remove_tree` on real directories, read-only ones included (slice 103 D6)."""
 
-import os
 import stat
 from pathlib import Path
 
@@ -8,8 +7,9 @@ import pytest
 
 from review_agent.errors import WorkspaceError
 from review_agent.workspace.file_operations import remove_tree
+from tests.support.root_marker import skip_as_root
 
-pytestmark = pytest.mark.skipif(os.geteuid() == 0, reason="root ignores file modes")
+pytestmark = skip_as_root
 
 READ_ONLY = 0o555
 UNLISTABLE = 0o333

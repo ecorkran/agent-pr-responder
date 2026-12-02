@@ -34,6 +34,7 @@ from tests.support.replaying_runner import (
     RecordedCall,
     ReplayingCommandRunner,
 )
+from tests.support.root_marker import skip_as_root
 from tests.support.workspace_setup import LocalWorkspace, local_workspace
 
 PROBE_ARGV = [sys.executable, "-I", "-m", ACCESS_PROBE_MODULE]
@@ -220,9 +221,7 @@ def test_the_real_probe_reports_a_file_a_missing_path_and_a_directory(
     )
 
 
-@pytest.mark.skipif(
-    os.geteuid() == 0, reason="root reads a file of mode 000 (DAC_OVERRIDE)"
-)
+@skip_as_root
 def test_the_real_probe_reports_a_file_of_mode_000_as_unreadable(
     tmp_path: Path,
 ) -> None:
