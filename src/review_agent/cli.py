@@ -23,6 +23,8 @@ from review_agent.errors import ReviewAgentError
 from review_agent.findings_report import render_findings_report
 from review_agent.host.github import PAGE_SIZE, GitHubHost
 from review_agent.log_formatter import OneLineFormatter
+from review_agent.measure import collect_measure
+from review_agent.measure_report import render_measure_report
 from review_agent.process import CommandRunner, SubprocessCommandRunner
 from review_agent.respond_report import render_respond_report
 from review_agent.review_state import read_review_state
@@ -163,6 +165,19 @@ def end(
             dry_run=dry_run,
         )
         typer.echo(render_end_report(run, path), nl=False)
+
+
+@app.command()
+def report(ctx: typer.Context) -> None:
+    """Count how many reviewed pull requests reached a person."""
+    with report_errors():
+        runner: CommandRunner = ctx.obj
+        path = config_path()
+        measure = collect_measure(path, GitHubHost(runner, PAGE_SIZE))
+        typer.echo(render_measure_report(measure, path), nl=False)
+        # As `findings` does: the report is printed, then the first record error.
+        if measure.unreadable:
+            raise measure.unreadable[0][1]
 
 
 @app.command(name=WATCH_COMMAND)

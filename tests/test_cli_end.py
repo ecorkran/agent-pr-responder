@@ -13,23 +13,23 @@ from review_agent.host import github_mutations
 from review_agent.host.github import PAGE_SIZE
 from review_agent.round_record import (
     ROUND_RECORD_MARKER,
-    SCHEMA_VERSION,
     Outcome,
     OutcomeResult,
-    Round,
-    RoundRecord,
-    RoundState,
-    render_round_record,
+)
+from tests.support.cli_records import (
+    COMMENT_ID,
+    HEAD,
+    comments_call,
+    finished_round,
+    record_of,
 )
 from tests.support.config_text import section
 from tests.support.dry_round_setup import (
-    OPERATOR,
     URL,
     empty_threads,
     host_calls,
 )
 from tests.support.gh import (
-    comments_argv,
     merge_readiness_argv,
     mutation_argv,
     result,
@@ -42,9 +42,7 @@ from tests.support.replaying_runner import (
 )
 
 CONFIG = section("github.com/cli/cli", '["copilot-pull-request-reviewer"]')
-HEAD = "abc"
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
-COMMENT_ID = "IC_1"
 
 
 class FixedDatetime:
@@ -72,38 +70,6 @@ def end(home: Path, runner: ReplayingCommandRunner, *args: str) -> Result:
         ["end", URL, *args],
         obj=runner,
         env={"HOME": str(home), "XDG_STATE_HOME": str(home / "state")},
-    )
-
-
-def finished_round(head_after: str | None) -> Round:
-    return Round(
-        number=1,
-        state=RoundState.FINISHED,
-        head_before=HEAD,
-        head_after=head_after,
-        started_at=datetime(2026, 11, 27, tzinfo=UTC),
-    )
-
-
-def comments_call(body: str) -> ExpectedCall:
-    node = {
-        "id": COMMENT_ID,
-        "author": {"login": OPERATOR},
-        "body": body,
-        "createdAt": "2026-11-27T12:00:00Z",
-        "url": f"{URL}#issuecomment-1",
-    }
-    connection = {
-        "pageInfo": {"hasNextPage": False, "endCursor": None},
-        "nodes": [node],
-    }
-    page = {"data": {"repository": {"pullRequest": {"comments": connection}}}}
-    return ExpectedCall(comments_argv(PAGE_SIZE), result(json.dumps(page)))
-
-
-def record_of(round_: Round) -> str:
-    return render_round_record(
-        RoundRecord(schema_version=SCHEMA_VERSION, rounds=[round_])
     )
 
 
