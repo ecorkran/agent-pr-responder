@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from review_agent.errors import RoundRefusedError
 from review_agent.host.port import SubmittedReview
+from review_agent.round.ended_message import pull_request_ended
 from review_agent.round.record_facts import last_round
 from review_agent.round_record import RoundRecordLookup, RoundState
 
@@ -11,7 +12,10 @@ from review_agent.round_record import RoundRecordLookup, RoundState
 def check_unattended_round(
     round_record: RoundRecordLookup, review: SubmittedReview | None
 ) -> SubmittedReview:
-    """Refuse what holds for the watcher only: a hand-off, and no due review.
+    """Refuse what holds for the watcher only: an outcome, a hand-off, no due review.
+
+    An outcome on the last round means the end rule ended the pull request
+    (slice 104, D6); it is checked first.
 
     Call it after `check_round_can_start`, which refuses a record that cannot
     be read: here such a record would look like no record.
@@ -23,6 +27,8 @@ def check_unattended_round(
         RoundRefusedError: naming the cause.
     """
     last = last_round(round_record)
+    if last is not None and last.outcome is not None:
+        raise RoundRefusedError(pull_request_ended(last.outcome.result))
     if last is not None and last.state is RoundState.HANDED_TO_PERSON:
         raise RoundRefusedError(f"round {last.number} was handed to a person")
     if review is not None and _is_due(review, round_record):

@@ -11,3 +11,6 @@ class LineLabel(StrEnum):
     RUN = "run"
     WOULD_RUN = "would run"
     NO_ROUND = "no round"
+    END = "end"
+    WOULD_END = "would end"
+    WAITING = "waiting"

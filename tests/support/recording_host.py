@@ -8,6 +8,9 @@ from enum import StrEnum
 from pathlib import Path
 
 from review_agent.host.port import (
+    ListedPullRequest,
+    MergeMethod,
+    MergeReadiness,
     Operator,
     PullRequest,
     PullRequestComment,
@@ -26,17 +29,20 @@ class HostMethod(StrEnum):
 
     IDENTIFY_OPERATOR = "identify_operator"
     LIST_OPEN_PULL_REQUESTS = "list_open_pull_requests"
+    LIST_PULL_REQUESTS = "list_pull_requests"
     READ_PULL_REQUEST = "read_pull_request"
     READ_REVIEW_THREADS = "read_review_threads"
     READ_COMMENTS = "read_comments"
     READ_REVIEWS = "read_reviews"
     READ_BRANCH_HEAD = "read_branch_head"
+    READ_MERGE_READINESS = "read_merge_readiness"
     PUSHES_BRING_REVIEW = "pushes_bring_review"
     REPLY_TO_THREAD = "reply_to_thread"
     RESOLVE_THREAD = "resolve_thread"
     CREATE_COMMENT = "create_comment"
     UPDATE_COMMENT = "update_comment"
     REQUEST_REVIEW = "request_review"
+    MERGE = "merge"
 
 
 WRITE_METHODS = frozenset(
@@ -46,8 +52,24 @@ WRITE_METHODS = frozenset(
         HostMethod.CREATE_COMMENT,
         HostMethod.UPDATE_COMMENT,
         HostMethod.REQUEST_REVIEW,
+        HostMethod.MERGE,
     }
 )
+
+
+def listing_of(
+    pull_request: PullRequest, host: str, owner: str, name: str, author_login: str
+) -> list[ListedPullRequest]:
+    """The pull request as a listing gives it, if the repository (any case) matches."""
+    ref = pull_request.ref
+    same_repository = (ref.host, ref.owner.lower(), ref.repository.lower()) == (
+        host,
+        owner.lower(),
+        name.lower(),
+    )
+    if same_repository and pull_request.author_login == author_login:
+        return [ListedPullRequest(pull_request.url, pull_request.state)]
+    return []
 
 
 @dataclass(frozen=True)
@@ -107,6 +129,10 @@ class RecordingHost:
     git_env: Mapping[str, str] | None = None
     branch_heads: dict[str, str | None] = field(default_factory=dict[str, str | None])
     brings_review: bool = False
+    # What `read_merge_readiness` returns; a read with None is a test's mistake.
+    readiness: MergeReadiness | None = None
+    # Whether `merge` leaves the pull request merged (False: accepted, not done).
+    merge_applies: bool = True
     review_requests: list[str] = field(default_factory=list[str])
     calls: list[HostCall] = field(default_factory=list[HostCall])
     failures: list[Failure] = field(default_factory=list[Failure])
@@ -141,6 +167,16 @@ class RecordingHost:
 
         return self._call(HostMethod.LIST_OPEN_PULL_REQUESTS, (host,), listed)
 
+    def list_pull_requests(
+        self, host: str, owner: str, name: str, author_login: str
+    ) -> list[ListedPullRequest]:
+        def listed() -> list[ListedPullRequest]:
+            return list(listing_of(self.pull_request, host, owner, name, author_login))
+
+        return self._call(
+            HostMethod.LIST_PULL_REQUESTS, (host, owner, name, author_login), listed
+        )
+
     def read_pull_request(self, ref: PullRequestRef) -> PullRequest:
         return self._call(HostMethod.READ_PULL_REQUEST, (), lambda: self.pull_request)
 
@@ -159,6 +195,14 @@ class RecordingHost:
         return self._call(
             HostMethod.READ_BRANCH_HEAD, (branch,), lambda: self._head_of(branch)
         )
+
+    def read_merge_readiness(self, ref: PullRequestRef) -> MergeReadiness:
+        def read() -> MergeReadiness:
+            if self.readiness is None:
+                raise AssertionError("no readiness set")
+            return self.readiness
+
+        return self._call(HostMethod.READ_MERGE_READINESS, (), read)
 
     def pushes_bring_review(self, pull_request: PullRequest) -> bool:
         return self._call(
@@ -215,6 +259,15 @@ class RecordingHost:
             (reviewer,),
             lambda: self.review_requests.append(reviewer),
         )
+
+    def merge(self, ref: PullRequestRef, method: MergeMethod, head_sha: str) -> None:
+        def apply() -> None:
+            if self.merge_applies:
+                self.pull_request = replace(
+                    self.pull_request, state=PullRequestState.MERGED
+                )
+
+        self._call(HostMethod.MERGE, (method, head_sha), apply)
 
     def _call[T](
         self,

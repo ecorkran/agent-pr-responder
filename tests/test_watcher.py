@@ -7,11 +7,16 @@ from pathlib import Path
 
 import pytest
 
-from review_agent.config import load_config
-from review_agent.host.port import PullRequestState
+from review_agent.config import load_config, merge_method_hint
+from review_agent.host.port import (
+    ChecksState,
+    MergeReadiness,
+    MergeState,
+    PullRequestState,
+)
 from review_agent.respond_report import render_respond_report
 from review_agent.round import CRASHED_ROUND_REASON, RoundRun, run_round
-from review_agent.round_record import RoundState, Verdict
+from review_agent.round_record import OutcomeResult, RoundState, Verdict
 from review_agent.target import PullRequestRef
 from review_agent.terminal_escape import escape_control_characters
 from review_agent.watch import PollResult
@@ -112,10 +117,17 @@ def test_a_due_review_with_nothing_to_answer_gets_one_finished_round(
     assert finished.verdicts == {}
     assert stage.worker.prompts == []
     stage.lines.clear()
+    # Slice 104, D1: a round that pushed nothing ends the loop, so the second
+    # poll applies the end rule instead of printing "no round".
+    head = host.pull_request.head_sha
+    host.readiness = MergeReadiness(head, MergeState.CLEAN, ChecksState.SUCCESS)
     watcher.poll()
-    named = "no review is due; the round record names review PRR_1"
-    assert stage.lines == [watch_line(host, f"no round: {named}")]
+    hint = merge_method_hint(REPOSITORY_KEY, stage.config)
+    assert stage.lines == [watch_line(host, f"end: ready at {head}; {hint}")]
     assert len(runs) == 1
+    (ended,) = recorded_rounds(host)
+    assert ended.outcome is not None
+    assert ended.outcome.result is OutcomeResult.READY
 
 
 def test_two_due_pull_requests_get_rounds_in_the_listing_order(tmp_path: Path) -> None:

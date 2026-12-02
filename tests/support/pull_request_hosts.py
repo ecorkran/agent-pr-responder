@@ -7,6 +7,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from review_agent.host.port import (
+    ListedPullRequest,
+    MergeMethod,
+    MergeReadiness,
     Operator,
     PullRequest,
     PullRequestComment,
@@ -21,6 +24,7 @@ from tests.support.recording_host import (
     HostCall,
     HostMethod,
     RecordingHost,
+    listing_of,
     record_call,
 )
 from tests.support.workspace_setup import pull_request
@@ -89,6 +93,23 @@ class PullRequestHosts:
         call = HostCall(HostMethod.LIST_OPEN_PULL_REQUESTS, (host,))
         return record_call(self.calls, self.failures, call, listed)
 
+    def list_pull_requests(
+        self, host: str, owner: str, name: str, author_login: str
+    ) -> list[ListedPullRequest]:
+        def listed() -> list[ListedPullRequest]:
+            return [
+                match
+                for held in self.held.values()
+                for match in listing_of(
+                    held.pull_request, host, owner, name, author_login
+                )
+            ]
+
+        call = HostCall(
+            HostMethod.LIST_PULL_REQUESTS, (host, owner, name, author_login)
+        )
+        return record_call(self.calls, self.failures, call, listed)
+
     def read_pull_request(self, ref: PullRequestRef) -> PullRequest:
         return self._of(ref).read_pull_request(ref)
 
@@ -103,6 +124,9 @@ class PullRequestHosts:
 
     def read_branch_head(self, ref: PullRequestRef, branch: str) -> str | None:
         return self._of(ref).read_branch_head(ref, branch)
+
+    def read_merge_readiness(self, ref: PullRequestRef) -> MergeReadiness:
+        return self._of(ref).read_merge_readiness(ref)
 
     def pushes_bring_review(self, pull_request: PullRequest) -> bool:
         return self._of(pull_request.ref).pushes_bring_review(pull_request)
@@ -123,6 +147,9 @@ class PullRequestHosts:
 
     def request_review(self, ref: PullRequestRef, reviewer: str) -> None:
         self._of(ref).request_review(ref, reviewer)
+
+    def merge(self, ref: PullRequestRef, method: MergeMethod, head_sha: str) -> None:
+        self._of(ref).merge(ref, method, head_sha)
 
     def _of(self, ref: PullRequestRef) -> RecordingHost:
         if ref not in self.held:

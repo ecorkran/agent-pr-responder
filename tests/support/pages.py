@@ -49,6 +49,21 @@ def pull_request_page(
     return json.dumps({"data": data})
 
 
+def authored_pull_requests_page(
+    states_by_url: dict[str, str],
+    issue_count: int,
+    has_next: bool = False,
+    cursor: str | None = None,
+) -> str:
+    """Return an authored pull requests response: one node for each URL and state."""
+    connection = {
+        "issueCount": issue_count,
+        "pageInfo": {"hasNextPage": has_next, "endCursor": cursor},
+        "nodes": [{"url": url, "state": state} for url, state in states_by_url.items()],
+    }
+    return json.dumps({"data": {"search": connection}})
+
+
 def open_pull_requests_page(
     urls: list[str], has_next: bool = False, cursor: str | None = None
 ) -> str:

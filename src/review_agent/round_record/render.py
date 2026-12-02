@@ -11,7 +11,9 @@ from review_agent.round_record.round_record import RoundRecord
 
 def render_round_record(record: RoundRecord) -> str:
     """Return the whole comment body for `record`."""
-    summary = [_summary_line(round_) for round_ in record.rounds] or ["No rounds."]
+    summary = [line for round_ in record.rounds for line in _summary_lines(round_)] or [
+        "No rounds."
+    ]
     return "\n".join(
         [
             ROUND_RECORD_MARKER,
@@ -31,9 +33,15 @@ def render_round_record(record: RoundRecord) -> str:
     )
 
 
-def _summary_line(round_: Round) -> str:
-    """Summarise a round from its number, state and verdict counts only."""
+def _summary_lines(round_: Round) -> list[str]:
+    """Summarise a round from its number, state, verdict counts and outcome result.
+
+    Never from a reason: reasons hold host text (slice 104, D4).
+    """
     counts = Counter(round_.verdicts.values())
     verdicts = ", ".join(f"{verdict} {count}" for verdict, count in counts.items())
     suffix = f" ({verdicts})" if verdicts else ""
-    return f"- Round {round_.number}: {round_.state}{suffix}"
+    lines = [f"- Round {round_.number}: {round_.state}{suffix}"]
+    if round_.outcome is not None:
+        lines.append(f"- Round {round_.number} outcome: {round_.outcome.result}")
+    return lines

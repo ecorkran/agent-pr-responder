@@ -10,10 +10,15 @@ from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
-from review_agent.errors import HostError, HostWriteError
+from review_agent.errors import HostError, HostWriteError, TargetError
 from review_agent.host.call_kind import READ_CALL, CallKind
-from review_agent.host.github_responses import Connection, GraphQLResponse
+from review_agent.host.github_responses import (
+    Connection,
+    GraphQLResponse,
+    RepositoryData,
+)
 from review_agent.process import GH_ENV_OVERRIDES, CommandResult, CommandRunner
+from review_agent.target import PullRequestRef, parse_pull_request_url
 from review_agent.validation_message import describe_validation_error
 
 logger = logging.getLogger(__name__)
@@ -110,6 +115,32 @@ def read_pages[NodeT](
             )
         cursor = page.pageInfo.endCursor
     raise HostError(f"{read_name}: more than {MAX_PAGES} pages; stopped at the bound")
+
+
+def pull_request_of[PullRequestT](
+    data: RepositoryData[PullRequestT] | None, read_name: str, ref: PullRequestRef
+) -> PullRequestT:
+    """Return the pull request in `data`, or fail naming the read."""
+    if data is None or data.repository is None or data.repository.pullRequest is None:
+        raise HostError(
+            f"{read_name}: no pull request {ref.owner}/{ref.repository}#{ref.number} "
+            f"on {ref.host}"
+        )
+    return data.repository.pullRequest
+
+
+def checked_pull_request_url(url: str, read_name: str) -> str:
+    """Return `url` if it names a pull request.
+
+    Raises:
+        HostError: it does not; the message names the read.
+    """
+    try:
+        parse_pull_request_url(url)
+    except TargetError as error:
+        logger.exception("%s: cannot use %r", read_name, url)
+        raise HostError(f"{read_name}: {error}") from error
+    return url
 
 
 def _validate[ModelT: BaseModel](

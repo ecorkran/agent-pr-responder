@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
+from review_agent.round_record.outcome import Outcome
 from review_agent.round_record.round_state import RoundState
 from review_agent.round_record.verdict import Verdict
 
@@ -24,6 +25,8 @@ class Round(BaseModel):
     verdicts: dict[str, Verdict] = Field(default_factory=dict[str, Verdict])
     reason: str | None = None
     started_at: AwareDatetime
+    # Set when the end rule was applied after this round (slice 104, D4).
+    outcome: Outcome | None = None
 
     @field_validator("review_submitted_at", "started_at")
     @classmethod

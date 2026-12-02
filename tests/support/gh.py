@@ -38,6 +38,25 @@ def open_pull_requests_argv(
     return argv + ["-F", f"pageSize={page_size}"]
 
 
+def authored_pull_requests_argv(
+    page_size: int,
+    cursor: str | None = None,
+    owner: str = "example-owner",
+    name: str = "example-repo-1",
+    author: str = "operator-login",
+    host: str = "github.com",
+) -> list[str]:
+    """The argv of one page of the authored pull requests read."""
+    argv = [
+        "gh", "api", "graphql", f"--hostname={host}",
+        "-f", f"query={github_queries.AUTHORED_PULL_REQUESTS_QUERY}",
+        "-f", f"searchQuery=repo:{owner}/{name} is:pr author:{author}",
+    ]  # fmt: skip
+    if cursor is not None:
+        argv += ["-f", f"cursor={cursor}"]
+    return argv + ["-F", f"pageSize={page_size}"]
+
+
 def pull_request_argv(ref: PullRequestRef = REF) -> list[str]:
     """The argv of the pull-request read."""
     return [
@@ -139,4 +158,23 @@ def rules_argv(encoded_branch: str, ref: PullRequestRef = REF) -> list[str]:
         "gh", "api", f"--hostname={ref.host}",
         f"repos/{ref.owner}/{ref.repository}/rules/branches/{encoded_branch}"
         "?per_page=100",
+    ]  # fmt: skip
+
+
+def merge_readiness_argv(ref: PullRequestRef = REF) -> list[str]:
+    """The argv of the merge-readiness read."""
+    return [
+        "gh", "api", "graphql", f"--hostname={ref.host}",
+        "-f", f"query={github_queries.MERGE_READINESS_QUERY}",
+        "-f", f"owner={ref.owner}", "-f", f"name={ref.repository}",
+        "-F", f"number={ref.number}",
+    ]  # fmt: skip
+
+
+def merge_argv(method: str, head_sha: str, ref: PullRequestRef = REF) -> list[str]:
+    """The argv of the merge."""
+    return [
+        "gh", "pr", "merge", str(ref.number),
+        "--repo", f"{ref.host}/{ref.owner}/{ref.repository}",
+        f"--{method}", "--match-head-commit", head_sha,
     ]  # fmt: skip

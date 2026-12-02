@@ -1,0 +1,1 @@
+{"data":{"repository":{"pullRequest":{"headRefOid":"f192b090a970f45874a88b6ca57ea9904b02b59e","mergeStateStatus":"UNSTABLE","commits":{"nodes":[{"commit":{"oid":"f192b090a970f45874a88b6ca57ea9904b02b59e","statusCheckRollup":{"state":"FAILURE"}}}]}}}}}

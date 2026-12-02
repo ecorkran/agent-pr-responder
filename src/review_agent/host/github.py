@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from review_agent.errors import HostError, HostWriteError
 from review_agent.host import (
     github_mapping,
+    github_merge,
     github_mutations,
     github_queries,
     github_rules,
@@ -20,9 +21,13 @@ from review_agent.host.gh_calls import (
     build_argv,
     exit_error,
     gh_env,
+    pull_request_of,
     read_call,
     read_pages,
     read_response,
+)
+from review_agent.host.github_authored_pull_requests import (
+    read_authored_pull_requests,
 )
 from review_agent.host.github_open_pull_requests import read_open_pull_requests
 from review_agent.host.github_responses import (
@@ -33,7 +38,6 @@ from review_agent.host.github_responses import (
     Connection,
     PullRequestResponse,
     ReplyResponse,
-    RepositoryData,
     ResolveThreadResponse,
     ReviewNode,
     ReviewRequestsResponse,
@@ -44,6 +48,9 @@ from review_agent.host.github_responses import (
     ViewerResponse,
 )
 from review_agent.host.port import (
+    ListedPullRequest,
+    MergeMethod,
+    MergeReadiness,
     Operator,
     PullRequest,
     PullRequestComment,
@@ -93,6 +100,14 @@ class GitHubHost:
         """Return the URLs of the operator's open pull requests on `host`."""
         return read_open_pull_requests(self._runner, self._page_size, host)
 
+    def list_pull_requests(
+        self, host: str, owner: str, name: str, author_login: str
+    ) -> list[ListedPullRequest]:
+        """Return every pull request `author_login` opened in `owner/name`."""
+        return read_authored_pull_requests(
+            self._runner, self._page_size, host, owner, name, author_login
+        )
+
     def read_pull_request(self, ref: PullRequestRef) -> PullRequest:
         """Return the pull request `ref` names."""
         argv = build_argv(
@@ -102,7 +117,7 @@ class GitHubHost:
             {"number": ref.number},
         )
         response = self._call(argv, PULL_REQUEST_READ, PullRequestResponse)
-        node = _pull_request_of(response.data, PULL_REQUEST_READ, ref)
+        node = pull_request_of(response.data, PULL_REQUEST_READ, ref)
         return github_mapping.to_pull_request(ref, node)
 
     def read_review_threads(self, ref: PullRequestRef) -> list[ReviewThread]:
@@ -111,7 +126,7 @@ class GitHubHost:
         def fetch(cursor: str | None) -> Connection[ThreadNode]:
             argv = self._list_argv(ref, github_queries.REVIEW_THREADS_QUERY, cursor)
             response = self._call(argv, REVIEW_THREADS_READ, ThreadsResponse)
-            return _pull_request_of(
+            return pull_request_of(
                 response.data, REVIEW_THREADS_READ, ref
             ).reviewThreads
 
@@ -124,7 +139,7 @@ class GitHubHost:
         def fetch(cursor: str | None) -> Connection[CommentNode]:
             argv = self._list_argv(ref, github_queries.COMMENTS_QUERY, cursor)
             response = self._call(argv, COMMENTS_READ, CommentsResponse)
-            return _pull_request_of(response.data, COMMENTS_READ, ref).comments
+            return pull_request_of(response.data, COMMENTS_READ, ref).comments
 
         nodes = read_pages(fetch, COMMENTS_READ)
         return [github_mapping.to_pull_request_comment(node) for node in nodes]
@@ -135,7 +150,7 @@ class GitHubHost:
         def fetch(cursor: str | None) -> Connection[ReviewNode]:
             argv = self._list_argv(ref, github_queries.REVIEWS_QUERY, cursor)
             response = self._call(argv, REVIEWS_READ, ReviewsResponse)
-            return _pull_request_of(response.data, REVIEWS_READ, ref).reviews
+            return pull_request_of(response.data, REVIEWS_READ, ref).reviews
 
         nodes = read_pages(fetch, REVIEWS_READ)
         return github_mapping.to_submitted_reviews(nodes)
@@ -239,7 +254,7 @@ class GitHubHost:
             {"number": ref.number},
         )
         response = self._call(argv, REVIEW_REQUESTS_READ, ReviewRequestsResponse)
-        pull = _pull_request_of(response.data, REVIEW_REQUESTS_READ, ref)
+        pull = pull_request_of(response.data, REVIEW_REQUESTS_READ, ref)
         nodes = pull.timelineItems.nodes
         return nodes[-1].id if nodes else None
 
@@ -257,6 +272,14 @@ class GitHubHost:
         response = read_response(result, name, model, WRITE_CALL)
         logger.info("wrote %s", name)
         return response
+
+    def read_merge_readiness(self, ref: PullRequestRef) -> MergeReadiness:
+        """Return the merge state and check state of the pull request's head."""
+        return github_merge.read_merge_readiness(self._runner, ref)
+
+    def merge(self, ref: PullRequestRef, method: MergeMethod, head_sha: str) -> None:
+        """Merge the pull request with `method`, only if its head is `head_sha`."""
+        github_merge.merge(self._runner, ref, method, head_sha)
 
     def pushes_bring_review(self, pull_request: PullRequest) -> bool:
         """Whether a rule of the base branch has each push reviewed."""
@@ -282,15 +305,3 @@ class GitHubHost:
     ) -> ResponseT:
         """Run one `gh` call and read its response."""
         return read_call(self._runner, argv, read_name, model)
-
-
-def _pull_request_of[PullRequestT](
-    data: RepositoryData[PullRequestT] | None, read_name: str, ref: PullRequestRef
-) -> PullRequestT:
-    """Return the pull request in `data`, or fail naming the read."""
-    if data is None or data.repository is None or data.repository.pullRequest is None:
-        raise HostError(
-            f"{read_name}: no pull request {ref.owner}/{ref.repository}#{ref.number} "
-            f"on {ref.host}"
-        )
-    return data.repository.pullRequest

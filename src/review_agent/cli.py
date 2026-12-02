@@ -17,10 +17,14 @@ import typer
 
 from review_agent.config import config_path
 from review_agent.encoding import TEXT_ENCODING
+from review_agent.end import end_pull_request
+from review_agent.end_report import render_end_report
 from review_agent.errors import ReviewAgentError
 from review_agent.findings_report import render_findings_report
 from review_agent.host.github import PAGE_SIZE, GitHubHost
 from review_agent.log_formatter import OneLineFormatter
+from review_agent.measure import collect_measure
+from review_agent.measure_report import render_measure_report
 from review_agent.process import CommandRunner, SubprocessCommandRunner
 from review_agent.respond_report import render_respond_report
 from review_agent.review_state import read_review_state
@@ -135,6 +139,45 @@ def respond(
             failure = run.prepared.failure
         if failure is not None:
             raise failure
+
+
+@app.command()
+def end(
+    ctx: typer.Context,
+    url: Annotated[str, typer.Argument(help="The pull request's URL.")],
+    dry_run: Annotated[
+        bool,
+        typer.Option(
+            "--dry-run", help="Decide and print what would be done; write nothing."
+        ),
+    ] = False,
+) -> None:
+    """Apply the end rule: wait, pass the pull request, or hand it to a person."""
+    with report_errors():
+        runner: CommandRunner = ctx.obj
+        path = config_path()
+        run = end_pull_request(
+            url,
+            path,
+            GitHubHost(runner, PAGE_SIZE),
+            _workspace(runner),
+            partial(datetime.now, UTC),
+            dry_run=dry_run,
+        )
+        typer.echo(render_end_report(run, path), nl=False)
+
+
+@app.command()
+def report(ctx: typer.Context) -> None:
+    """Count how many reviewed pull requests reached a person."""
+    with report_errors():
+        runner: CommandRunner = ctx.obj
+        path = config_path()
+        measure = collect_measure(path, GitHubHost(runner, PAGE_SIZE))
+        typer.echo(render_measure_report(measure, path), nl=False)
+        # As `findings` does: the report is printed, then the first record error.
+        if measure.unreadable:
+            raise measure.unreadable[0][1]
 
 
 @app.command(name=WATCH_COMMAND)

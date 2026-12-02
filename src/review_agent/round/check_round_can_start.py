@@ -45,10 +45,7 @@ def check_round_can_start(
         RoundRefusedError: naming the cause.
     """
     url = pull_request.url
-    if round_record.error is not None:
-        raise RoundRefusedError(
-            f"the round record of {url} cannot be read: {round_record.error}"
-        )
+    check_record_readable(url, round_record)
     rounds = [] if round_record.record is None else round_record.record.rounds
     started = None
     if rounds and rounds[-1].state is RoundState.STARTED:
@@ -56,7 +53,7 @@ def check_round_can_start(
     age_limit = timedelta(seconds=repository.crashed_round_age_seconds)
     if started is not None and now - started.started_at > age_limit:
         return started
-    _check_pull_request(operator, pull_request)
+    check_pull_request(operator, pull_request)
     if started is not None:
         raise RoundRefusedError(
             f"round {started.number} of {url} is still recorded as started; it counts "
@@ -70,7 +67,15 @@ def check_round_can_start(
     return None
 
 
-def _check_pull_request(operator: Operator, pull_request: PullRequest) -> None:
+def check_record_readable(url: str, round_record: RoundRecordLookup) -> None:
+    """Refuse a round record that cannot be read."""
+    if round_record.error is not None:
+        raise RoundRefusedError(
+            f"the round record of {url} cannot be read: {round_record.error}"
+        )
+
+
+def check_pull_request(operator: Operator, pull_request: PullRequest) -> None:
     """Refuse a pull request that is not open, not the operator's, or not pushable."""
     url = pull_request.url
     if pull_request.state is not PullRequestState.OPEN:
