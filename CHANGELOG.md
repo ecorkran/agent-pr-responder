@@ -27,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `review-agent report`: the share of reviewed pull requests that reached a person (handed or ended outside), with the hand-offs and their reasons.
 - Configuration key `merge_method` (`merge`, `squash` or `rebase`): a pull request that passes the end rule is merged once; without it the outcome is `ready`.
 - The watcher applies the end rule on every poll that runs no round (`end:`, `would end:` and `waiting:` lines), and an unattended round is refused after an outcome.
+- A container image (`Dockerfile`, four stages: `build`, `base`, `test`, `runtime`) for one review-agent per person, with `docs/container.md` on building, mounting, signing in, running, updating and what the worker user can reach. In it review-agent runs as root and the worker as an unprivileged `worker` user (`REVIEW_AGENT_WORKER_USER`, refused when half set up); `CommandRunner.run` gains `run_as`, and the worktree is handed to the worker user.
+- A startup check in `respond` and `watch` that the worker user cannot read or enter the sign-ins, the configuration or the home directory, and cannot write the state directory; a failure is an `error:` line naming the path, before any host call.
+- The worker user's processes are ended (group kill, then every process of that user) at the start and the end of every run, so nothing the worker leaves behind outlives the round.
 
 ### Changed
 - Command runner: working directory, stdin text, and the child's process group killed however a command ends.
