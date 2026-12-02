@@ -50,6 +50,7 @@ def invoke(
         "XDG_STATE_HOME": str(home / "state"),
         WORKER_USER_VARIABLE: variable,
         "GH_CONFIG_DIR": None,
+        "XDG_CONFIG_HOME": None,
         **(extra or {}),
     }
     return CliRunner().invoke(app, list(arguments), obj=runner, env=env)
@@ -171,9 +172,23 @@ def test_commands_that_run_nothing_in_a_worktree_run_as_root_without_the_variabl
     assert "error:" not in outcome.stderr
 
 
-@pytest.mark.parametrize("gh_config_dir", [None, "", "/open/gh"])
-def test_respond_checks_the_home_the_configuration_and_a_set_gh_directory(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gh_config_dir: str | None
+@pytest.mark.parametrize(
+    ("gh_config_dir", "xdg_config_home", "named"),
+    [
+        (None, None, []),
+        ("", "", []),
+        ("/open/gh", None, [Path("/open/gh")]),
+        (None, "/open", [Path("/open/gh")]),
+        ("/a/gh", "/b", [Path("/a/gh"), Path("/b/gh")]),
+    ],
+    ids=["unset", "empty", "gh-dir", "xdg", "both"],
+)
+def test_respond_checks_the_home_the_configuration_and_the_gh_directories_set(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    gh_config_dir: str | None,
+    xdg_config_home: str | None,
+    named: list[Path],
 ) -> None:
     as_user(monkeypatch, ROOT_UID)
     monkeypatch.setattr(cli, "find_os_user", find_worker)
@@ -191,11 +206,8 @@ def test_respond_checks_the_home_the_configuration_and_a_set_gh_directory(
             failing_runner(),
             ["respond", URL],
             "worker",
-            {"GH_CONFIG_DIR": gh_config_dir},
+            {"GH_CONFIG_DIR": gh_config_dir, "XDG_CONFIG_HOME": xdg_config_home},
         )
         assert outcome.exception is not None
         raise outcome.exception
-    expected = [tmp_path, config_path_under(tmp_path)]
-    if gh_config_dir:
-        expected.append(Path(gh_config_dir))
-    assert asked == [expected]
+    assert asked == [[tmp_path, config_path_under(tmp_path), *named]]

@@ -70,6 +70,21 @@ def test_every_entry_is_given_once_without_following_links(
     assert not any(outside in path.parents or path == outside for path in given)
 
 
+def test_a_root_that_is_a_link_is_given_itself_and_not_descended_into(
+    tmp_path: Path, recorder: ChownRecorder
+) -> None:
+    outside = tmp_path / "outside"
+    (outside / "inner").mkdir(parents=True)
+    (outside / "inner" / "file").write_text("x", "utf-8")
+    root = tmp_path / "tree"
+    root.symlink_to(outside)
+
+    user = current_user()
+    give_tree(root, user)
+
+    assert recorder.calls == [(root, user.uid, user.gid, False)]
+
+
 def test_a_link_to_a_directory_is_not_descended_into(
     tmp_path: Path, recorder: ChownRecorder
 ) -> None:

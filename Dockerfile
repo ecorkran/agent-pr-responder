@@ -6,8 +6,8 @@
 
 # Pinned by version tag and digest, read from the publisher: 3.12.16 on Debian 13.
 ARG PYTHON_IMAGE=python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
-# Pinned by version tag; the version `uv --version` prints in the project.
-ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.5
+# Pinned by version tag and digest, read from the publisher (the index digest).
+ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.5@sha256:32a7bb39b496babbd997b0a39a4d66c126bdaf5661b302bf6f06abda8deca6ff
 
 FROM ${UV_IMAGE} AS uv
 

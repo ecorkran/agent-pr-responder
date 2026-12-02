@@ -11,7 +11,6 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from functools import partial
-from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -26,7 +25,12 @@ from review_agent.host.github import PAGE_SIZE, GitHubHost
 from review_agent.log_formatter import OneLineFormatter
 from review_agent.measure import collect_measure
 from review_agent.measure_report import render_measure_report
-from review_agent.process import CommandRunner, SubprocessCommandRunner, find_os_user
+from review_agent.process import (
+    CommandRunner,
+    SubprocessCommandRunner,
+    find_os_user,
+    gh_config_directories,
+)
 from review_agent.respond_report import render_respond_report
 from review_agent.review_state import read_review_state
 from review_agent.round import run_round
@@ -42,7 +46,6 @@ STDOUT_FD = 1
 ERROR_EXIT_CODE = 1
 # `watch` names the loop function in this module, so the command's name is given.
 WATCH_COMMAND = "watch"
-GH_CONFIG_DIR_VARIABLE = "GH_CONFIG_DIR"
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -237,10 +240,7 @@ def _round_workspace(runner: CommandRunner) -> Workspace:
     """
     user = resolve_worker_user(os.environ, os.geteuid(), find_os_user)
     workspace = Workspace(runner, state_dir(os.environ), clone_url, os.environ, user)
-    hidden = [workspace.home, config_path()]
-    gh_config_dir = os.environ.get(GH_CONFIG_DIR_VARIABLE)
-    if gh_config_dir:
-        hidden.append(Path(gh_config_dir))
+    hidden = [workspace.home, config_path(), *gh_config_directories(os.environ)]
     workspace.check_isolation(hidden)
     return workspace
 

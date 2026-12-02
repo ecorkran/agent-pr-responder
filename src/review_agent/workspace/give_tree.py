@@ -16,14 +16,16 @@ def give_tree(root: Path, user: OsUser) -> None:
     """Make `user` and its group own `root` and every entry under it.
 
     A link is changed itself and never followed, and a link to a directory is
-    not descended into: a pull request can hold a link to a sign-in, and
-    following it would hand the sign-in over.
+    not descended into, the root included: a pull request can hold a link to a
+    sign-in, and following it would hand the sign-in over.
 
     Raises:
         WorkspaceError: any path cannot be examined or changed; it names the path.
     """
     try:
         _give(root, user)
+        if root.is_symlink():
+            return
         for directory, directory_names, file_names in os.walk(
             root, followlinks=False, onerror=_raise
         ):

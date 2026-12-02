@@ -6,7 +6,7 @@ import os
 from collections.abc import Mapping
 from pathlib import Path
 
-from review_agent.process import GH_ENV_OVERRIDES, OsUser
+from review_agent.process import GH_CONFIG_DIR_VARIABLE, GH_ENV_OVERRIDES, OsUser
 
 COPIED_NAMES = (
     "PATH",
@@ -71,7 +71,7 @@ def build_isolated_env(
     return {
         **copied,
         **user_names,
-        "GH_CONFIG_DIR": str(gh_config_dir),
+        GH_CONFIG_DIR_VARIABLE: str(gh_config_dir),
         **GH_ENV_OVERRIDES,
         "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_CONFIG_GLOBAL": global_config,
