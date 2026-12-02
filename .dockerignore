@@ -1,0 +1,9 @@
+# Nothing of a checkout reaches a layer except what the image builds from.
+*
+!pyproject.toml
+!uv.lock
+!src/
+!tests/
+**/__pycache__
+**/.env*
+**/.context-forge.local.toml
