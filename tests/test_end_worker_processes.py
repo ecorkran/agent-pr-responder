@@ -190,7 +190,7 @@ def test_the_starts_failing_kill_stops_the_run_before_any_git_call(
 
 
 @pytest.mark.parametrize("failure", ["exit", "timeout"])
-def test_the_ends_failing_kill_still_removes_everything_then_raises(
+def test_the_ends_failing_kill_removes_the_worktree_keeps_the_marker_then_raises(
     tmp_path: Path, failure: str
 ) -> None:
     answers: list[CommandResult] = []
@@ -212,4 +212,6 @@ def test_the_ends_failing_kill_still_removes_everything_then_raises(
         pass
     assert not local.paths.worktree.exists()
     assert not local.paths.index.exists()
-    assert not local.paths.marker.exists()
+    # A worker that may still run makes the clone's comparison no proof: the
+    # next run finds the marker and remakes the clone.
+    assert local.paths.marker.exists()

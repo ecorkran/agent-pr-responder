@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Mapping
+from functools import partial
 from pathlib import Path
 
 from review_agent.errors import WorkspaceError
@@ -31,39 +32,38 @@ def end_run(
     """End the worker's processes, compare, delete the worktree, index and marker.
 
     Each step is attempted even when an earlier one failed, and what failed is
-    returned. The marker stays only when deleting a changed clone failed. A
+    returned. The marker stays when deleting a changed clone failed, and when
+    the worker user's processes could not be ended: a worker that may still run
+    makes the comparison no proof, so the next run remakes the clone. A
     worktree that was never made has no `admin_dir` and no snapshot, and its
     `HEAD` is not read.
     """
     failures: list[WorkspaceError] = []
-    clone_deletion_failed = False
+    keep_marker = False
     if worker_user is not None:
         # First: nothing of the worker may write while the rest is read or removed.
-        try:
-            end_worker_processes(runner, worker_user, env)
-        except WorkspaceError as error:
-            # Carried like the other end steps (design D6): they still run.
-            logger.exception("end of run: %s", error)
-            failures.append(error)
+        ended = _attempt(
+            partial(end_worker_processes, runner, worker_user, env), failures
+        )
+        keep_marker = not ended
     if (
         snapshot is not None
         and admin_dir is not None
         and _clone_changed(runner, paths, env, snapshot, admin_dir)
     ):
-        clone_deletion_failed = not _attempt(remove_tree, paths.clone, failures)
-    _attempt(remove_tree, paths.worktree, failures)
-    _attempt(remove_file, paths.index, failures)
-    if not clone_deletion_failed:
-        _attempt(remove_file, paths.marker, failures)
+        removed = _attempt(partial(remove_tree, paths.clone), failures)
+        keep_marker = keep_marker or not removed
+    _attempt(partial(remove_tree, paths.worktree), failures)
+    _attempt(partial(remove_file, paths.index), failures)
+    if not keep_marker:
+        _attempt(partial(remove_file, paths.marker), failures)
     return failures
 
 
-def _attempt(
-    remove: Callable[[Path], None], path: Path, failures: list[WorkspaceError]
-) -> bool:
+def _attempt(step: Callable[[], None], failures: list[WorkspaceError]) -> bool:
     """Run one end step; add its failure to `failures`; return whether it worked."""
     try:
-        remove(path)
+        step()
     except WorkspaceError as error:
         # Carried: the other end steps still run, and the caller raises it.
         logger.exception("end of run: %s", error)
