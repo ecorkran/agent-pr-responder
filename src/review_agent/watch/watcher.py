@@ -8,15 +8,18 @@ from datetime import datetime
 from pathlib import Path
 
 from review_agent.config import Config, load_config, repository_key, require_watch
-from review_agent.errors import ConfigError, ReviewAgentError
+from review_agent.end import check_loop_ended, end_pull_request
+from review_agent.errors import ConfigError, ReviewAgentError, RoundRefusedError
 from review_agent.host.port import HostPort
 from review_agent.respond_report import render_respond_report
 from review_agent.review_state import read_round_context
 from review_agent.round import answered_review, run_round
+from review_agent.round_context import RoundContext
 from review_agent.target import parse_pull_request_url
 from review_agent.terminal_escape import escape_control_characters
 from review_agent.utc_time import format_utc
 from review_agent.watch.decide_watch import decide_watch
+from review_agent.watch.end_line import end_line
 from review_agent.watch.line_labels import LineLabel
 from review_agent.watch.poll_result import PollResult
 from review_agent.watch.watch_decision import WatchDecision
@@ -98,46 +101,81 @@ class Watcher:
         return listed, failed_hosts
 
     def _attend(self, url: str) -> bool:
-        """Examine one pull request and run its round when due; False on failure."""
+        """Examine one pull request, then run its round or apply the end rule.
+
+        Returns False on failure. The end rule is applied only to a pull request
+        with no round to run, so never in the poll that ran its round.
+        """
         try:
-            decision = self._examine(url)
-            self._print_decision(url, decision)
-            if not decision.run or self._dry_run:
-                return True
-            run = run_round(
-                url,
-                self._config_path,
-                self._host,
-                self._workspace,
-                self._worker,
-                self._now,
-                dry_run=False,
-                unattended=True,
-            )
+            context, decision = self._examine(url)
+            if decision.run:
+                return self._run_due_round(url, decision)
+            self._end_or_idle(url, context, decision)
         except ReviewAgentError as error:
             # Not raised (D4): this loop is the service's boundary, and one pull
             # request's failure must not stop the watcher.
             logger.exception("%s: %s", url, error)
             return False
+        return True
+
+    def _run_due_round(self, url: str, decision: WatchDecision) -> bool:
+        """Print the run line and, outside a dry run, run the round."""
+        label = LineLabel.WOULD_RUN if self._dry_run else LineLabel.RUN
+        self._print_line(url, label, decision.explanation)
+        if self._dry_run:
+            return True
+        run = run_round(
+            url,
+            self._config_path,
+            self._host,
+            self._workspace,
+            self._worker,
+            self._now,
+            dry_run=False,
+            unattended=True,
+        )
         # `echo` ends the line itself, so the output equals what `respond` prints.
         self._echo(render_respond_report(run).removesuffix("\n"))
         # A carried failure is already recorded as a hand-off and logged.
         return run.failure is None
 
-    def _examine(self, url: str) -> WatchDecision:
+    def _end_or_idle(
+        self, url: str, context: RoundContext, decision: WatchDecision
+    ) -> None:
+        """Apply the end rule when the loop is over; else print why no round."""
+        try:
+            check_loop_ended(
+                context.repository,
+                context.operator,
+                context.pull_request,
+                context.round_record,
+            )
+        except RoundRefusedError:
+            # Not raised and not logged: "the loop is not over" is an ordinary
+            # answer, and the "no round" line says why.
+            self._print_line(url, LineLabel.NO_ROUND, decision.explanation)
+            return
+        run = end_pull_request(
+            url,
+            self._config_path,
+            self._host,
+            self._workspace,
+            self._now,
+            dry_run=self._dry_run,
+        )
+        label, text = end_line(run, self._config_path)
+        self._print_line(url, label, text)
+
+    def _examine(self, url: str) -> tuple[RoundContext, WatchDecision]:
         """Read what the decision needs, and decide."""
         context = read_round_context(url, self._config_path, self._host)
         reviews = self._host.read_reviews(context.ref)
         review = answered_review(reviews, context.repository.reviewers)
-        return decide_watch(context, review, self._now())
+        return context, decide_watch(context, review, self._now())
 
-    def _print_decision(self, url: str, decision: WatchDecision) -> None:
+    def _print_line(self, url: str, label: LineLabel, text: str) -> None:
         """Print the pull request's line unless it is the one last printed for it."""
-        if not decision.run:
-            label = LineLabel.NO_ROUND
-        else:
-            label = LineLabel.WOULD_RUN if self._dry_run else LineLabel.RUN
-        body = escape_control_characters(f"{url}  {label}: {decision.explanation}")
+        body = escape_control_characters(f"{url}  {label}: {text}")
         if self._printed.get(url) == body:
             return
         self._echo(f"{format_utc(self._now())}  {body}")

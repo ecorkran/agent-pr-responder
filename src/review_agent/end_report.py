@@ -117,13 +117,14 @@ def _would(run: EndRun, config_path: Path) -> str:
     if run.decision.kind is not EndKind.PASS:
         return f"{label}: {escape(run.decision.reason)}; nothing written"
     if run.context.repository.merge_method is None:
-        return f"{label}: record ready; {_hint(run, config_path)}"
+        return f"{label}: record ready; {ready_hint(run, config_path)}"
     return f"{label}: merge by {run.context.repository.merge_method}"
 
 
 def _ready_sentence(run: EndRun, config_path: Path) -> str:
-    return f"{escape(run.decision.reason)}; {_hint(run, config_path)}"
+    return f"{escape(run.decision.reason)}; {ready_hint(run, config_path)}"
 
 
-def _hint(run: EndRun, config_path: Path) -> str:
+def ready_hint(run: EndRun, config_path: Path) -> str:
+    """The sentence on how to turn merging on, for a ready line."""
     return merge_method_hint(repository_key(run.context.ref), config_path)
