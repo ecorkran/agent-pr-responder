@@ -77,3 +77,7 @@ class ChecksFailedError(ReviewAgentError):
 
 class PushFailedError(ReviewAgentError):
     """git's push failed or did not reach the branch."""
+
+
+class IsolationError(ReviewAgentError):
+    """The worker user is missing, refused, or can reach what it must not."""

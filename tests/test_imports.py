@@ -15,6 +15,7 @@ MODULES = [
     "review_agent.measure",
     "review_agent.workspace",
     "review_agent.worker",
+    "review_agent.worker_user",
     "review_agent.watch",
 ]
 
