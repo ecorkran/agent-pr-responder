@@ -2,7 +2,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from review_agent.process import GH_ENV_OVERRIDES
+from review_agent.process import GH_ENV_OVERRIDES, OsUser
 from review_agent.workspace import build_isolated_env
 
 GIT_ENTRIES = {
@@ -40,7 +40,7 @@ PARENT = {
 
 
 def test_exact_keys(tmp_path: Path) -> None:
-    env = build_isolated_env(PARENT, tmp_path)
+    env = build_isolated_env(PARENT, tmp_path, tmp_path / "gitconfig", None)
     expected = (
         {"PATH", "HOME", "USER", "LANG", "TMPDIR", "GH_CONFIG_DIR"}
         | set(NETWORK_NAMES)
@@ -56,13 +56,13 @@ def test_exact_keys(tmp_path: Path) -> None:
 
 
 def test_name_unset_in_parent_is_absent(tmp_path: Path) -> None:
-    env = build_isolated_env({"PATH": "/bin"}, tmp_path)
+    env = build_isolated_env({"PATH": "/bin"}, tmp_path, tmp_path / "gitconfig", None)
     assert "LC_ALL" not in env
     assert "HOME" not in env
 
 
 def test_real_child_sees_one_empty_credential_helper(tmp_path: Path) -> None:
-    env = build_isolated_env(os.environ, tmp_path)
+    env = build_isolated_env(os.environ, tmp_path, tmp_path / "gitconfig", None)
     completed = subprocess.run(
         ["git", "config", "--get-all", "credential.helper"],
         env=env,
@@ -72,3 +72,56 @@ def test_real_child_sees_one_empty_credential_helper(tmp_path: Path) -> None:
         check=True,
     )
     assert completed.stdout == "\n"
+
+
+WORKER = OsUser("worker", 10001, 10001, Path("/home/worker"))
+
+
+def test_without_a_worker_user_the_git_file_is_not_used(tmp_path: Path) -> None:
+    env = build_isolated_env(PARENT, tmp_path, tmp_path / "gitconfig", None)
+    assert env["GIT_CONFIG_GLOBAL"] == os.devnull
+    assert env["GIT_CONFIG_COUNT"] == "1"
+
+
+def test_worker_user_environment(tmp_path: Path) -> None:
+    git_file = tmp_path / "gitconfig"
+    env = build_isolated_env(PARENT, tmp_path, git_file, WORKER)
+    assert env["HOME"] == "/home/worker"
+    assert env["USER"] == "worker"
+    assert env["GIT_CONFIG_GLOBAL"] == str(git_file)
+    assert env["GIT_CONFIG_COUNT"] == "3"
+    pairs = {
+        (env[f"GIT_CONFIG_KEY_{index}"], env[f"GIT_CONFIG_VALUE_{index}"])
+        for index in range(3)
+    }
+    assert pairs == {
+        ("credential.helper", ""),
+        ("core.excludesFile", os.devnull),
+        ("core.attributesFile", os.devnull),
+    }
+    assert set(env) == (
+        {"PATH", "HOME", "USER", "LANG", "TMPDIR", "GH_CONFIG_DIR"}
+        | set(NETWORK_NAMES)
+        | set(GH_ENV_OVERRIDES)
+        | GIT_ENTRIES
+        | {"GIT_CONFIG_KEY_1", "GIT_CONFIG_VALUE_1"}
+        | {"GIT_CONFIG_KEY_2", "GIT_CONFIG_VALUE_2"}
+    )
+    assert "/home/person" not in env.values()
+    for name in ("GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN"):
+        assert name not in env
+
+
+def test_real_git_reads_the_null_device_as_the_excludes_file(tmp_path: Path) -> None:
+    git_file = tmp_path / "gitconfig"
+    git_file.write_text("[core]\n\texcludesFile = /somewhere/else\n", "utf-8")
+    env = build_isolated_env(os.environ, tmp_path, git_file, WORKER)
+    completed = subprocess.run(
+        ["git", "config", "--get", "core.excludesFile"],
+        env=env,
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert completed.stdout.strip() == os.devnull

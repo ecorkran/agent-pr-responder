@@ -21,7 +21,7 @@ def real_worktree(
     repos = make_clone_and_worktree(tmp_path)
     gh_dir = tmp_path / "isolation-gh"
     gh_dir.mkdir()
-    env = build_isolated_env(os.environ, gh_dir)
+    env = build_isolated_env(os.environ, gh_dir, tmp_path / "gitconfig", None)
     worktree = Worktree(
         repos.worktree,
         repos.head,

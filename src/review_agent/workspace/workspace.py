@@ -31,7 +31,7 @@ from review_agent.workspace.repository_env import clone_repository_env
 from review_agent.workspace.run_git import run_git, run_git_result
 from review_agent.workspace.run_lock import run_lock
 from review_agent.workspace.run_lock_token import RunLock
-from review_agent.workspace.workspace_paths import WorkspacePaths
+from review_agent.workspace.workspace_paths import WorkspacePaths, isolated_git_config
 from review_agent.workspace.worktree import Worktree
 
 logger = logging.getLogger(__name__)
@@ -116,7 +116,12 @@ class Workspace:
         paths = WorkspacePaths(self._state_dir, pull_request.ref)
         remove_tree(paths.gh_config_dir)
         make_directory(paths.gh_config_dir)
-        env = build_isolated_env(self._parent_env, paths.gh_config_dir)
+        env = build_isolated_env(
+            self._parent_env,
+            paths.gh_config_dir,
+            isolated_git_config(self._state_dir),
+            None,
+        )
         check_git_version(self._runner, self._state_dir, env)
         self._start_marker(paths, env)
         worktree: Worktree | None = None
