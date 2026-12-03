@@ -18,6 +18,7 @@ def merge_method_hint(section: str, config_path: Path) -> str:
     values = ", ".join(f'"{method}"' for method in MergeMethod)
     return (
         f"to merge passing pull requests, set {MERGE_METHOD_KEY} "
-        f'(one of {values}) in [repositories."{section}"] of {config_path}, '
+        f"(one of {values}) at the top of {config_path} for every repository, "
+        f'or in [repositories."{section}"] for this one, '
         "a section whose name may be written in any letter case"
     )

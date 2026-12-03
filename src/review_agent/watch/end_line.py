@@ -32,7 +32,7 @@ def end_line(run: EndRun, config_path: Path) -> tuple[LineLabel, str]:
 def _would(run: EndRun, head: str, config_path: Path) -> str:
     if run.decision.kind is EndKind.HAND_OFF:
         return f"handed to a person ({run.decision.reason})"
-    method = run.context.repository.merge_method
+    method = run.context.repository.merge_by
     if method is None:
         return f"ready at {head}; {ready_hint(run, config_path)}"
     return f"merge ({method}) at {head}"

@@ -4,10 +4,15 @@ from __future__ import annotations
 
 from typing import cast
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
-from review_agent.config.repository_config import RepositoryConfig
+from review_agent.config.repository_config import (
+    MERGE_METHOD_KEY,
+    MERGE_METHOD_VALUES,
+    RepositoryConfig,
+)
 from review_agent.config.watch_config import WatchConfig
+from review_agent.host.port import MergeMethod
 
 KEY_PARTS = 3
 REPOSITORIES_KEY = "repositories"
@@ -17,13 +22,32 @@ class Config(BaseModel):
     """Every configured repository, keyed by lowercased `host/owner/name`.
 
     Keys are checked and sections validated as written, so errors name the key
-    the person wrote; the mapping is lowercased after validation.
+    the person wrote; the mapping is lowercased after validation. A top-level
+    `merge_method` is copied into each section that does not set its own.
     """
 
     model_config = ConfigDict(extra="forbid")
 
     repositories: dict[str, RepositoryConfig]
     watch: WatchConfig | None = None
+    merge_method: MergeMethod | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _inherit_merge_method(cls, data: object) -> object:
+        if not isinstance(data, dict):
+            return data
+        table = cast(dict[str, object], data)
+        default = table.get(MERGE_METHOD_KEY)
+        sections = table.get(REPOSITORIES_KEY)
+        # An invalid top-level value is reported once, at the top, not per section.
+        if default not in MERGE_METHOD_VALUES or not isinstance(sections, dict):
+            return table
+        inherited = {
+            key: _with_merge_method(section, default)
+            for key, section in cast(dict[object, object], sections).items()
+        }
+        return {**table, REPOSITORIES_KEY: inherited}
 
     @field_validator("repositories", mode="before")
     @classmethod
@@ -52,3 +76,13 @@ class Config(BaseModel):
         cls, repositories: dict[str, RepositoryConfig]
     ) -> dict[str, RepositoryConfig]:
         return {key.lower(): section for key, section in repositories.items()}
+
+
+def _with_merge_method(section: object, default: object) -> object:
+    """The section with `default` as its `merge_method` unless it sets one."""
+    if not isinstance(section, dict):
+        return section
+    table = cast(dict[str, object], section)
+    if MERGE_METHOD_KEY in table:
+        return table
+    return {**table, MERGE_METHOD_KEY: default}

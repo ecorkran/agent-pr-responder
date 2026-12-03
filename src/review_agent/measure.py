@@ -87,7 +87,8 @@ class Measure:
     # Pull requests whose record cannot be read, apart from every count, and
     # hand-offs with no reason, which are counted as handed as well.
     unreadable: tuple[tuple[str, RoundRecordError], ...]
-    # Configured repository keys with no `merge_method`, sorted.
+    # Configured repository keys with no `merge_method`, in the section or at
+    # the top of the file, sorted. A section set to "none" chose not to merge.
     sections_without_merge: tuple[str, ...]
 
     @property

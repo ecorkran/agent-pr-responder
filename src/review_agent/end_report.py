@@ -107,7 +107,7 @@ def _result(run: EndRun, config_path: Path) -> str:
     if run.outcome.result is OutcomeResult.READY:
         return f"{label}: {_ready_sentence(run, config_path)}"
     if run.outcome.result is OutcomeResult.MERGED:
-        return f"{label} ({run.context.repository.merge_method})"
+        return f"{label} ({run.context.repository.merge_by})"
     reason = escape(run.outcome.reason or "")
     return f"{label}: {reason}" if reason else label
 
@@ -116,9 +116,9 @@ def _would(run: EndRun, config_path: Path) -> str:
     label = WOULD_LABELS[run.decision.kind]
     if run.decision.kind is not EndKind.PASS:
         return f"{label}: {escape(run.decision.reason)}; nothing written"
-    if run.context.repository.merge_method is None:
+    if run.context.repository.merge_by is None:
         return f"{label}: record ready; {ready_hint(run, config_path)}"
-    return f"{label}: merge by {run.context.repository.merge_method}"
+    return f"{label}: merge by {run.context.repository.merge_by}"
 
 
 def _ready_sentence(run: EndRun, config_path: Path) -> str:

@@ -7,6 +7,7 @@ from typing import Self
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from review_agent.config.command import Command
+from review_agent.config.merge_off import MergeOff
 from review_agent.config.own_review_placeholder import (
     PLACEHOLDER_PATTERN,
     OwnReviewPlaceholder,
@@ -15,6 +16,8 @@ from review_agent.config.worker_config import WorkerConfig
 from review_agent.host.port import MergeMethod
 
 MERGE_METHOD_KEY = "merge_method"
+MERGE_METHOD_VALUES = tuple(method.value for method in MergeMethod)
+SECTION_MERGE_VALUES = (*MERGE_METHOD_VALUES, MergeOff.NONE.value)
 
 
 class RepositoryConfig(BaseModel):
@@ -32,8 +35,26 @@ class RepositoryConfig(BaseModel):
     own_review: Command | None = None
     request_review_from: str | None = None
     request_review: bool | None = None
-    # Absent: the agent may not merge; a value says it may, and how (D3).
-    merge_method: MergeMethod | None = None
+    # Absent here and at the top of the file, or "none": the agent may not
+    # merge. A method says it may, and how (slice 104, D3). `Config` copies
+    # the top-level value into a section that does not set its own.
+    merge_method: MergeMethod | MergeOff | None = None
+
+    @property
+    def merge_by(self) -> MergeMethod | None:
+        """The method the agent merges by, or None where it may not merge."""
+        if isinstance(self.merge_method, MergeMethod):
+            return self.merge_method
+        return None
+
+    @field_validator("merge_method", mode="before")
+    @classmethod
+    def _check_merge_value(cls, value: object) -> object:
+        # One message naming every value, instead of one per member of the union.
+        if value is None or value in SECTION_MERGE_VALUES:
+            return value
+        values = ", ".join(f"'{allowed}'" for allowed in SECTION_MERGE_VALUES)
+        raise ValueError(f"Input should be one of {values}")
 
     @field_validator("reviewers")
     @classmethod

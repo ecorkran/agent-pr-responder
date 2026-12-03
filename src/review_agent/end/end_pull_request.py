@@ -130,8 +130,8 @@ class _Ending:
         return self._run(threads, readiness, decision, outcome)
 
     def _pass(self) -> Outcome:
-        """Record `ready`, or merge where the section sets `merge_method`."""
-        method = self._context.repository.merge_method
+        """Record `ready`, or merge where the repository has a merge method."""
+        method = self._context.repository.merge_by
         if method is None:
             return self._record_ready()
         self._write(OutcomeResult.MERGING)

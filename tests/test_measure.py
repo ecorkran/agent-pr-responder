@@ -155,12 +155,14 @@ OTHER_KEY = f"{REF.host}/{REF.owner}/other"
 SAME_KEY = f"{REF.host}/{REF.owner}/{REF.repository}"
 
 
-def stage_of_two(tmp_path: Path, *, merge_in: tuple[str, ...] = ()) -> WatchStage:
+def stage_of_two(
+    tmp_path: Path, *, merge_in: tuple[str, ...] = (), value: str = "squash"
+) -> WatchStage:
     stage = watch_stage(tmp_path, SAME_KEY, OTHER_KEY)
     text = stage.config.read_text(encoding="utf-8")
     for key in merge_in:
         header = f'[repositories."{key}"]\n'
-        merging = f'{MERGE_METHOD_KEY} = "squash"\n'
+        merging = f'{MERGE_METHOD_KEY} = "{value}"\n'
         text = text.replace(header, header + merging, 1)
     stage.config.write_text(text, encoding="utf-8")
     return stage
@@ -263,4 +265,18 @@ def test_sections_without_merge_method(tmp_path: Path) -> None:
 
 def test_every_section_with_merge_method_leaves_the_list_empty(tmp_path: Path) -> None:
     stage = stage_of_two(tmp_path, merge_in=(SAME_KEY, OTHER_KEY))
+    assert collect_measure(stage.config, stage.hosts).sections_without_merge == ()
+
+
+def test_a_section_set_to_none_is_not_listed(tmp_path: Path) -> None:
+    stage = stage_of_two(tmp_path, merge_in=(OTHER_KEY,), value="none")
+    assert collect_measure(stage.config, stage.hosts).sections_without_merge == (
+        SAME_KEY,
+    )
+
+
+def test_a_top_level_merge_method_leaves_the_list_empty(tmp_path: Path) -> None:
+    stage = stage_of_two(tmp_path)
+    text = stage.config.read_text(encoding="utf-8")
+    stage.config.write_text(f'{MERGE_METHOD_KEY} = "squash"\n{text}', encoding="utf-8")
     assert collect_measure(stage.config, stage.hosts).sections_without_merge == ()

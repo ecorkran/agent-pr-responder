@@ -13,6 +13,7 @@ from review_agent.config import (
     repository_key,
     require_watch,
 )
+from review_agent.config.merge_off import MergeOff
 from review_agent.errors import ConfigError, RepositoryNotConfiguredError
 from review_agent.host.port import MergeMethod
 from review_agent.target import PullRequestRef
@@ -463,4 +464,61 @@ def test_the_merge_method_hint_names_key_values_section_and_path() -> None:
     assert all(method.value in hint for method in MergeMethod)
     assert '[repositories."github.com/cli/cli"]' in hint
     assert "any letter case" in hint
-    assert str(path) in hint
+    assert f"at the top of {path} for every repository" in hint
+
+
+def with_default_merge_method(default: str, sections: str) -> str:
+    return f'{MERGE_METHOD_KEY} = "{default}"\n\n{sections}'
+
+
+def test_a_top_level_merge_method_applies_to_a_section_without_one(
+    tmp_path: Path,
+) -> None:
+    text = with_default_merge_method("squash", with_merge_method(None))
+    section_config = load_config(write(tmp_path, text)).repositories[
+        "github.com/cli/cli"
+    ]
+    assert section_config.merge_method is MergeMethod.SQUASH
+    assert section_config.merge_by is MergeMethod.SQUASH
+
+
+def test_a_section_merge_method_overrides_the_top_level_one(tmp_path: Path) -> None:
+    text = with_default_merge_method("squash", with_merge_method("rebase"))
+    section_config = load_config(write(tmp_path, text)).repositories[
+        "github.com/cli/cli"
+    ]
+    assert section_config.merge_by is MergeMethod.REBASE
+
+
+def test_a_section_set_to_none_does_not_merge(tmp_path: Path) -> None:
+    text = with_default_merge_method("squash", with_merge_method("none"))
+    section_config = load_config(write(tmp_path, text)).repositories[
+        "github.com/cli/cli"
+    ]
+    assert section_config.merge_method is MergeOff.NONE
+    assert section_config.merge_by is None
+
+
+def test_no_merge_method_anywhere_does_not_merge(tmp_path: Path) -> None:
+    config = load_config(write(tmp_path, with_merge_method(None)))
+    assert config.repositories["github.com/cli/cli"].merge_by is None
+
+
+def test_none_at_the_top_is_refused_once_naming_the_top_level_key(
+    tmp_path: Path,
+) -> None:
+    text = with_default_merge_method("none", with_merge_method(None))
+    with pytest.raises(ConfigError) as raised:
+        load_config(write(tmp_path, text))
+    message = str(raised.value)
+    assert f"is invalid: {MERGE_METHOD_KEY}:" in message
+    assert "repositories" not in message
+
+
+def test_an_unknown_section_merge_method_names_none_as_well(tmp_path: Path) -> None:
+    with pytest.raises(ConfigError) as raised:
+        load_config(write(tmp_path, with_merge_method("fast")))
+    message = str(raised.value)
+    assert f'repositories."github.com/cli/cli".{MERGE_METHOD_KEY}:' in message
+    assert f"'{MergeOff.NONE}'" in message
+    assert message.count(MERGE_METHOD_KEY) == 1
