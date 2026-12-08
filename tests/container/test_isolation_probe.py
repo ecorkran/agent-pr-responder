@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pytest
 
-from review_agent.errors import IsolationError
-from review_agent.process import OsUser, SubprocessCommandRunner
-from review_agent.worker_user.check_isolation import check_worker_isolation
-from review_agent.workspace import build_isolated_env
-from review_agent.workspace.workspace_paths import isolated_gh_dir, isolated_git_config
+from agent_review.errors import IsolationError
+from agent_review.process import OsUser, SubprocessCommandRunner
+from agent_review.worker_user.check_isolation import check_worker_isolation
+from agent_review.workspace import build_isolated_env
+from agent_review.workspace.workspace_paths import isolated_gh_dir, isolated_git_config
 
 ROOT_HOME = Path("/root")
 PRIVATE_MODE = 0o700

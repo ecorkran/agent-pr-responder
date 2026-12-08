@@ -1,14 +1,14 @@
 """The four attacks of slice 102 design D4, on a real clone and worktree.
 
 Each plants something git would read if it discovered its repository, then shows
-that review-agent's tree id is that of an untouched worktree.
+that agent-review's tree id is that of an untouched worktree.
 """
 
 from pathlib import Path
 
 import pytest
 
-from review_agent.workspace import Worktree
+from agent_review.workspace import Worktree
 from tests.support.git_repos import CloneAndWorktree, git
 from tests.support.round_setup import real_worktree
 from tests.support.workspace_setup import (

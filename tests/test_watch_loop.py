@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from review_agent.errors import ConfigError
-from review_agent.round_record import RoundState
-from review_agent.watch import PollResult, install_sigterm_handler, watch
-from review_agent.watch import watch_loop as watch_loop_module
+from agent_review.errors import ConfigError
+from agent_review.round_record import RoundState
+from agent_review.watch import PollResult, install_sigterm_handler, watch
+from agent_review.watch import watch_loop as watch_loop_module
 from tests.support.run_stage import RunStage, run_stage
 from tests.support.scripted_worker import Step
 from tests.support.watch_stage import (

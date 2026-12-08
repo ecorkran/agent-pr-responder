@@ -2,9 +2,9 @@ from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
-from review_agent.errors import RoundRecordError
-from review_agent.host.port import Operator, PullRequestComment
-from review_agent.round_record import (
+from agent_review.errors import RoundRecordError
+from agent_review.host.port import Operator, PullRequestComment
+from agent_review.round_record import (
     ROUND_RECORD_MARKER,
     Outcome,
     OutcomeResult,
@@ -16,7 +16,7 @@ from review_agent.round_record import (
     parse_round_record,
     render_round_record,
 )
-from review_agent.round_record.marker import DETAILS_TAG
+from agent_review.round_record.marker import DETAILS_TAG
 from tests.support.replaying_runner import load_fixture
 
 OPERATOR = Operator("github.com", "operator-login")

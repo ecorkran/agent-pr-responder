@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from review_agent.errors import WorkerError
-from review_agent.review_state import read_round_context
-from review_agent.round import answered_review
-from review_agent.round_record import RoundState
-from review_agent.watch import WatchDecision, decide_watch
+from agent_review.errors import WorkerError
+from agent_review.review_state import read_round_context
+from agent_review.round import answered_review
+from agent_review.round_record import RoundState
+from agent_review.watch import WatchDecision, decide_watch
 from tests.support.round_helpers import NOW
 from tests.support.run_stage import (
     RUN_URL,

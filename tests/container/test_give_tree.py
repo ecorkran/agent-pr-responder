@@ -6,8 +6,8 @@ import os
 import stat
 from pathlib import Path
 
-from review_agent.process import OsUser
-from review_agent.workspace.give_tree import give_tree
+from agent_review.process import OsUser
+from agent_review.workspace.give_tree import give_tree
 from tests.container.support import container_workspace
 from tests.support.workspace_setup import locked_worktree, pull_request
 

@@ -2,9 +2,9 @@ from datetime import UTC, datetime
 
 import pytest
 
-from review_agent.errors import FindingError
-from review_agent.findings import select_findings, unanswered_findings
-from review_agent.host.port import Operator, ReviewThread, ThreadComment
+from agent_review.errors import FindingError
+from agent_review.findings import select_findings, unanswered_findings
+from agent_review.host.port import Operator, ReviewThread, ThreadComment
 
 # Values taken from the recorded threads fixture (cli/cli#15081).
 REVIEWER = "copilot-pull-request-reviewer"

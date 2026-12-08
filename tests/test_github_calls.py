@@ -2,11 +2,11 @@ import os
 
 import pytest
 
-from review_agent.errors import CommandStartError, CommandTimedOutError, HostError
-from review_agent.host.gh_calls import GH_TIMEOUT_SECONDS
-from review_agent.host.github import PAGE_SIZE, GitHubHost
-from review_agent.host.github_queries import PULL_REQUEST_QUERY, REVIEW_THREADS_QUERY
-from review_agent.target import PullRequestRef
+from agent_review.errors import CommandStartError, CommandTimedOutError, HostError
+from agent_review.host.gh_calls import GH_TIMEOUT_SECONDS
+from agent_review.host.github import PAGE_SIZE, GitHubHost
+from agent_review.host.github_queries import PULL_REQUEST_QUERY, REVIEW_THREADS_QUERY
+from agent_review.target import PullRequestRef
 from tests.support.gh import REF, pull_request_argv, result, viewer_argv
 from tests.support.pages import threads_page
 from tests.support.replaying_runner import (

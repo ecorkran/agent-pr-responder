@@ -7,7 +7,7 @@ from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from pathlib import Path
 
-from review_agent.host.port import (
+from agent_review.host.port import (
     ListedPullRequest,
     MergeMethod,
     MergeReadiness,
@@ -19,7 +19,7 @@ from review_agent.host.port import (
     SubmittedReview,
     ThreadComment,
 )
-from review_agent.target import PullRequestRef
+from agent_review.target import PullRequestRef
 from tests.support.findings import CREATED_AT
 from tests.support.git_repos import git
 

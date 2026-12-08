@@ -10,26 +10,26 @@ from pathlib import Path
 
 import pytest
 
-import review_agent.worker_user.end_processes as end_processes
-from review_agent.errors import (
+import agent_review.worker_user.end_processes as end_processes
+from agent_review.errors import (
     CommandDirectoryError,
     CommandOutputError,
     CommandStartError,
     CommandTimedOutError,
     WorkspaceError,
 )
-from review_agent.process import (
+from agent_review.process import (
     STDERR_TAIL_CHARACTERS,
     CommandResult,
     OsUser,
     find_os_user,
 )
-from review_agent.worker_user.constants import (
+from agent_review.worker_user.constants import (
     END_PROCESSES_MODULE,
     WORKER_USER_CHILD_TIMEOUT_SECONDS,
 )
-from review_agent.worker_user.end_processes import end_worker_processes
-from review_agent.workspace import build_isolated_env
+from agent_review.worker_user.end_processes import end_worker_processes
+from agent_review.workspace import build_isolated_env
 from tests.support.recording_runner import RecordingRunner
 from tests.support.replaying_runner import (
     ExpectedCall,

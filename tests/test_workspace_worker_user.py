@@ -12,11 +12,11 @@ from pathlib import Path
 
 import pytest
 
-import review_agent.workspace.workspace as workspace_module
-from review_agent.errors import WorkspaceError
-from review_agent.process import CommandResult, OsUser, find_os_user
-from review_agent.workspace import Worktree
-from review_agent.workspace.workspace_paths import isolated_git_config
+import agent_review.workspace.workspace as workspace_module
+from agent_review.errors import WorkspaceError
+from agent_review.process import CommandResult, OsUser, find_os_user
+from agent_review.workspace import Worktree
+from agent_review.workspace.workspace_paths import isolated_git_config
 from tests.support.git_repos import git
 from tests.support.recording_runner import RecordingRunner
 from tests.support.replaying_runner import (

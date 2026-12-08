@@ -5,19 +5,19 @@ from pathlib import Path
 
 import pytest
 
-from review_agent.errors import (
+from agent_review.errors import (
     HostError,
     HostWriteError,
     RoundRefusedError,
     SetupFailedError,
     WorkspaceError,
 )
-from review_agent.host.github import PAGE_SIZE, GitHubHost
-from review_agent.round import CRASHED_ROUND_REASON, RoundRun, run_round
-from review_agent.round_record import RoundState, Verdict
-from review_agent.worker import Worker
-from review_agent.workspace import Workspace
-from review_agent.workspace.workspace_paths import WorkspacePaths, lock_path
+from agent_review.host.github import PAGE_SIZE, GitHubHost
+from agent_review.round import CRASHED_ROUND_REASON, RoundRun, run_round
+from agent_review.round_record import RoundState, Verdict
+from agent_review.worker import Worker
+from agent_review.workspace import Workspace
+from agent_review.workspace.workspace_paths import WorkspacePaths, lock_path
 from tests.support.dry_round_setup import (
     NUMBER,
     URL,

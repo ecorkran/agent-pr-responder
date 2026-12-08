@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from review_agent.errors import WorkspaceError
-from review_agent.workspace.file_operations import remove_tree
+from agent_review.errors import WorkspaceError
+from agent_review.workspace.file_operations import remove_tree
 from tests.support.root_marker import skip_as_root
 
 pytestmark = skip_as_root

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from review_agent.process import (
+from agent_review.process import (
     CommandResult,
     OsUser,
     find_os_user,

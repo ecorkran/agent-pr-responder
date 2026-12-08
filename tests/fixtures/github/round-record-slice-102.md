@@ -1,4 +1,4 @@
-<!-- review-agent:round-record -->
+<!-- agent-review:round-record -->
 
 - Round 1: handed_to_person
 - Round 2: handed_to_person (fixed 1)

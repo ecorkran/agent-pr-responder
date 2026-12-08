@@ -2,19 +2,19 @@ from dataclasses import replace
 
 import pytest
 
-from review_agent.config import RepositoryConfig
-from review_agent.errors import (
+from agent_review.config import RepositoryConfig
+from agent_review.errors import (
+    AgentReviewError,
     ChecksFailedError,
     FindingError,
     HostWriteError,
     OwnReviewError,
     PushFailedError,
-    ReviewAgentError,
     WorkerError,
 )
-from review_agent.host.port import SubmittedReview
-from review_agent.respond_report import render_respond_report
-from review_agent.round import (
+from agent_review.host.port import SubmittedReview
+from agent_review.respond_report import render_respond_report
+from agent_review.round import (
     CommandOutcome,
     CommandStep,
     PreparedRound,
@@ -24,15 +24,15 @@ from review_agent.round import (
     WriteKind,
     WrittenRound,
 )
-from review_agent.round.review_request import ReviewRequestReason
-from review_agent.round_record import (
+from agent_review.round.review_request import ReviewRequestReason
+from agent_review.round_record import (
     SCHEMA_VERSION,
     Round,
     RoundRecord,
     RoundRecordLookup,
     RoundState,
 )
-from review_agent.workspace import Change
+from agent_review.workspace import Change
 from tests.support.dry_rounds import (
     CHANGE,
     CHECK,
@@ -260,7 +260,7 @@ REQUESTED = ReviewRequestDecision("second-reader", ReviewRequestReason.BY_DEFAUL
 NOT_REQUESTED = ReviewRequestDecision(None, ReviewRequestReason.NOTHING_PUSHED)
 
 
-def real_run(written: WrittenRound, failure: ReviewAgentError | None = None) -> str:
+def real_run(written: WrittenRound, failure: AgentReviewError | None = None) -> str:
     round_ = prepared(the_answer=answer(), change=CHANGE)
     run = round_run(repository(), round_)
     return render_respond_report(replace(run, written=written, failure=failure))

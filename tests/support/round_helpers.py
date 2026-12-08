@@ -6,15 +6,15 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
-from review_agent.errors import CommandTimedOutError
-from review_agent.host.port import (
+from agent_review.errors import CommandTimedOutError
+from agent_review.host.port import (
     Operator,
     PullRequestComment,
     ReviewThread,
     ThreadComment,
 )
-from review_agent.process import CommandResult, CommandRunner, OsUser
-from review_agent.round_record import Round, find_round_record
+from agent_review.process import CommandResult, CommandRunner, OsUser
+from agent_review.round_record import Round, find_round_record
 from tests.support.findings import CREATED_AT
 from tests.support.git_repos import git
 from tests.support.recording_host import HostMethod, RecordingHost

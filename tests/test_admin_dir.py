@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from review_agent.errors import WorkspaceError
-from review_agent.workspace.admin_dir import read_admin_dir
+from agent_review.errors import WorkspaceError
+from agent_review.workspace.admin_dir import read_admin_dir
 from tests.support.git_repos import CloneAndWorktree, make_clone_and_worktree
 
 

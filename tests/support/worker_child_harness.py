@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from squadron.core.models import Message
 from squadron.providers.profiles import ProviderProfile
 
-from review_agent.worker import child
+from agent_review.worker import child
 
 MODE = sys.argv[1]
 

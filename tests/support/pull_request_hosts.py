@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from review_agent.host.port import (
+from agent_review.host.port import (
     ListedPullRequest,
     MergeMethod,
     MergeReadiness,
@@ -17,7 +17,7 @@ from review_agent.host.port import (
     ReviewThread,
     SubmittedReview,
 )
-from review_agent.target import PullRequestRef
+from agent_review.target import PullRequestRef
 from tests.support.git_repos import git
 from tests.support.recording_host import (
     Failure,

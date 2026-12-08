@@ -11,23 +11,23 @@ from pathlib import Path
 
 import pytest
 
-from review_agent.errors import (
+from agent_review.errors import (
     CommandStartError,
     CommandTimedOutError,
     IsolationError,
 )
-from review_agent.process import CommandResult, OsUser, find_os_user
-from review_agent.worker_user.access_probe import (
+from agent_review.process import CommandResult, OsUser, find_os_user
+from agent_review.worker_user.access_probe import (
     PathAccess,
     ProbeAnswer,
     ProbeRequest,
 )
-from review_agent.worker_user.check_isolation import check_worker_isolation
-from review_agent.worker_user.constants import (
+from agent_review.worker_user.check_isolation import check_worker_isolation
+from agent_review.worker_user.constants import (
     ACCESS_PROBE_MODULE,
     WORKER_USER_CHILD_TIMEOUT_SECONDS,
 )
-from review_agent.workspace import build_isolated_env
+from agent_review.workspace import build_isolated_env
 from tests.support.recording_runner import RecordingRunner
 from tests.support.replaying_runner import (
     ExpectedCall,
@@ -39,9 +39,9 @@ from tests.support.workspace_setup import LocalWorkspace, local_workspace
 
 PROBE_ARGV = [sys.executable, "-I", "-m", ACCESS_PROBE_MODULE]
 WORKER = OsUser("worker", 10001, 10001, Path("/home/worker"))
-CONFIG = Path("/root/.config/review-agent/config.toml")
+CONFIG = Path("/root/.config/agent-review/config.toml")
 HOME = Path("/root")
-STATE = Path("/var/lib/review-agent")
+STATE = Path("/var/lib/agent-review")
 NONE = (False, False, False)
 STATE_OK = (True, False, True)
 

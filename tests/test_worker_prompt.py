@@ -2,9 +2,9 @@ import re
 
 import pytest
 
-from review_agent.worker import WorkerAnswer
-from review_agent.worker.failed_check import FailedCheck
-from review_agent.worker.prompt import (
+from agent_review.worker import WorkerAnswer
+from agent_review.worker.failed_check import FailedCheck
+from agent_review.worker.prompt import (
     EARLIER_EDITS,
     FEEDBACK_OUTPUT_LIMIT,
     after_failed_checks_prompt,

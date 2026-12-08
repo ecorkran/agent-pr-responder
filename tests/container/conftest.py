@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from review_agent.process import OsUser, find_os_user
-from review_agent.worker_user import WORKER_USER_VARIABLE
+from agent_review.process import OsUser, find_os_user
+from agent_review.worker_user import WORKER_USER_VARIABLE
 
 ROOT_UID = 0
 # A directory every user can enter: pytest's `tmp_path` is under a root-only one.

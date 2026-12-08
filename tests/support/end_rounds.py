@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from review_agent.host.port import (
+from agent_review.host.port import (
     ChecksState,
     MergeReadiness,
     MergeState,
@@ -12,8 +12,8 @@ from review_agent.host.port import (
     PullRequest,
     ReviewThread,
 )
-from review_agent.round_context import RoundContext
-from review_agent.round_record import (
+from agent_review.round_context import RoundContext
+from agent_review.round_record import (
     SCHEMA_VERSION,
     Outcome,
     OutcomeResult,

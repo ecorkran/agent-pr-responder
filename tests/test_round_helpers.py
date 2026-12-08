@@ -2,19 +2,19 @@ from pathlib import Path
 
 import pytest
 
-from review_agent.errors import PushFailedError, WorkspaceError
-from review_agent.process import SubprocessCommandRunner
-from review_agent.round import (
+from agent_review.errors import PushFailedError, WorkspaceError
+from agent_review.process import SubprocessCommandRunner
+from agent_review.round import (
     REASON_LIMIT,
     commit_message,
     hand_off_reason,
     needs_person_reason,
 )
-from review_agent.workspace import Workspace
+from agent_review.workspace import Workspace
 from tests.support.dry_rounds import FINDINGS, answer
 
 HOME = Path("/home/person")
-STATE = HOME / ".local" / "state" / "review-agent"
+STATE = HOME / ".local" / "state" / "agent-review"
 
 
 def reason(message: str) -> str:
@@ -60,7 +60,7 @@ def test_needs_person_reason(count: int, total: int, expected: str) -> None:
 def test_commit_message_lists_only_fixed_findings() -> None:
     message = commit_message(2, FINDINGS, answer(t1="fixed", t2="rejected"))
     assert message == (
-        "Address review findings (review-agent round 2)\n\n" + FINDINGS[0].url
+        "Address review findings (agent-review round 2)\n\n" + FINDINGS[0].url
     )
 
 
@@ -71,7 +71,7 @@ def test_commit_message_has_a_line_for_each_fixed_finding() -> None:
 
 def test_commit_message_with_nothing_fixed_is_the_subject() -> None:
     message = commit_message(1, FINDINGS, answer(t1="needs_person", t2="rejected"))
-    assert message == "Address review findings (review-agent round 1)"
+    assert message == "Address review findings (agent-review round 1)"
 
 
 @pytest.mark.parametrize("parent_env", [{}, {"HOME": ""}], ids=["absent", "empty"])

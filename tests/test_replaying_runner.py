@@ -2,12 +2,12 @@ from pathlib import Path
 
 import pytest
 
-from review_agent.errors import (
+from agent_review.errors import (
     CommandDirectoryError,
     CommandOutputError,
     CommandStartError,
 )
-from review_agent.process import CommandResult
+from agent_review.process import CommandResult
 from tests.support.replaying_runner import (
     ExpectedCall,
     ReplayingCommandRunner,

@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from review_agent.errors import WorkspaceError
-from review_agent.process import CommandResult, SubprocessCommandRunner
-from review_agent.workspace import RunLock, Workspace, build_git_args
-from review_agent.workspace.workspace_paths import lock_path
+from agent_review.errors import WorkspaceError
+from agent_review.process import CommandResult, SubprocessCommandRunner
+from agent_review.workspace import RunLock, Workspace, build_git_args
+from agent_review.workspace.workspace_paths import lock_path
 from tests.support.replaying_runner import ExpectedCall, ReplayingCommandRunner
 from tests.support.root_marker import skip_as_root
 from tests.support.workspace_setup import (

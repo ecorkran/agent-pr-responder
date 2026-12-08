@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from review_agent.config import (
+from agent_review.config import (
     MERGE_METHOD_KEY,
     RepositoryConfig,
     WatchConfig,
@@ -13,10 +13,10 @@ from review_agent.config import (
     repository_key,
     require_watch,
 )
-from review_agent.config.merge_off import MergeOff
-from review_agent.errors import ConfigError, RepositoryNotConfiguredError
-from review_agent.host.port import MergeMethod
-from review_agent.target import PullRequestRef
+from agent_review.config.merge_off import MergeOff
+from agent_review.errors import ConfigError, RepositoryNotConfiguredError
+from agent_review.host.port import MergeMethod
+from agent_review.target import PullRequestRef
 from tests.support.config_text import REQUIRED_KEYS, section, watch_table
 
 FULL_SECTION = """

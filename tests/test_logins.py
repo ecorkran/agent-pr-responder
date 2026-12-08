@@ -1,4 +1,4 @@
-from review_agent.logins import login_in
+from agent_review.logins import login_in
 
 
 def test_ignores_case() -> None:

@@ -2,7 +2,7 @@ from types import ModuleType
 
 import pytest
 
-from review_agent.host import github_mutations, github_queries
+from agent_review.host import github_mutations, github_queries
 
 
 def texts(module: ModuleType) -> list[str]:

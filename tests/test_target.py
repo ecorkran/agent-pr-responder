@@ -1,7 +1,7 @@
 import pytest
 
-from review_agent.errors import TargetError
-from review_agent.target import PullRequestRef, parse_pull_request_url
+from agent_review.errors import TargetError
+from agent_review.target import PullRequestRef, parse_pull_request_url
 
 EXPECTED = PullRequestRef("github.com", "cli", "cli", 15081)
 

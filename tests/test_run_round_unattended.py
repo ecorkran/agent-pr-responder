@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from review_agent.errors import RoundRefusedError
-from review_agent.round import CRASHED_ROUND_REASON
-from review_agent.round_record import OutcomeResult, Round, RoundState
+from agent_review.errors import RoundRefusedError
+from agent_review.round import CRASHED_ROUND_REASON
+from agent_review.round_record import OutcomeResult, Round, RoundState
 from tests.support.end_rounds import outcome
 from tests.support.round_helpers import NOW
 from tests.support.run_stage import RunStage, recorded_round, run_stage

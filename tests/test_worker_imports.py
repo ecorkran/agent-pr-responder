@@ -5,7 +5,7 @@ from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parent.parent / "src"
 IMPORTS_SQUADRON = re.compile(r"^\s*(from|import)\s+squadron\b", re.MULTILINE)
-ONLY_IMPORTER = SOURCE / "review_agent" / "worker" / "child.py"
+ONLY_IMPORTER = SOURCE / "agent_review" / "worker" / "child.py"
 
 
 def test_only_the_child_imports_squadron() -> None:
@@ -19,7 +19,7 @@ def test_only_the_child_imports_squadron() -> None:
 
 def test_worker_package_loads_neither_squadron_nor_typer() -> None:
     code = (
-        "import sys, review_agent.worker\n"
+        "import sys, agent_review.worker\n"
         "loaded = {name.split('.')[0] for name in sys.modules}\n"
         "print(sorted(loaded & {'squadron', 'typer'}))\n"
     )

@@ -4,10 +4,10 @@ from datetime import UTC, datetime
 
 import pytest
 
-from review_agent.errors import HostError
-from review_agent.host import github_queries
-from review_agent.host.github import PAGE_SIZE, GitHubHost
-from review_agent.host.port import (
+from agent_review.errors import HostError
+from agent_review.host import github_queries
+from agent_review.host.github import PAGE_SIZE, GitHubHost
+from agent_review.host.port import (
     Operator,
     PullRequest,
     PullRequestState,

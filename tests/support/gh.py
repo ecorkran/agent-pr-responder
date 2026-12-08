@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import json
 
-from review_agent.host import github_queries
-from review_agent.process import CommandResult
-from review_agent.target import PullRequestRef
+from agent_review.host import github_queries
+from agent_review.process import CommandResult
+from agent_review.target import PullRequestRef
 from tests.support.replaying_runner import ExpectedCall, load_fixture
 
 REF = PullRequestRef("github.com", "cli", "cli", 15081)

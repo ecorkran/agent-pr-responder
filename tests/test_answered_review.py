@@ -3,9 +3,9 @@
 import json
 from datetime import UTC, datetime
 
-from review_agent.host.github import PAGE_SIZE, GitHubHost
-from review_agent.host.port import SubmittedReview
-from review_agent.round.answered_review import answered_review
+from agent_review.host.github import PAGE_SIZE, GitHubHost
+from agent_review.host.port import SubmittedReview
+from agent_review.round.answered_review import answered_review
 from tests.support.gh import REF, result, reviews_argv
 from tests.support.replaying_runner import ExpectedCall, ReplayingCommandRunner
 

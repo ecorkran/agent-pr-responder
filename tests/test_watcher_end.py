@@ -6,18 +6,18 @@ from typing import Any
 
 import pytest
 
-from review_agent.config import MERGE_METHOD_KEY
-from review_agent.end import merge_not_confirmed_reason
-from review_agent.errors import HostError
-from review_agent.host.port import (
+from agent_review.config import MERGE_METHOD_KEY
+from agent_review.end import merge_not_confirmed_reason
+from agent_review.errors import HostError
+from agent_review.host.port import (
     ChecksState,
     MergeMethod,
     MergeReadiness,
     MergeState,
 )
-from review_agent.round import RoundRun, run_round
-from review_agent.round_record import OutcomeResult
-from review_agent.watch import watcher as watcher_module
+from agent_review.round import RoundRun, run_round
+from agent_review.round_record import OutcomeResult
+from agent_review.watch import watcher as watcher_module
 from tests.support.config_text import REQUIRED_KEYS
 from tests.support.end_rounds import finished_round
 from tests.support.host_setup import add_review, recorded_rounds, seed_record

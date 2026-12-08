@@ -7,8 +7,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from review_agent.config import WorkerConfig
-from review_agent.workspace import Worktree
+from agent_review.config import WorkerConfig
+from agent_review.workspace import Worktree
 
 Edit = Callable[[Path], None]
 

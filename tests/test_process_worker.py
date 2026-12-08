@@ -3,18 +3,18 @@ from pathlib import Path
 
 import pytest
 
-from review_agent.config import WorkerConfig
-from review_agent.errors import (
+from agent_review.config import WorkerConfig
+from agent_review.errors import (
+    AgentReviewError,
     CommandDirectoryError,
     CommandOutputError,
     CommandStartError,
     CommandTimedOutError,
-    ReviewAgentError,
     WorkerError,
 )
-from review_agent.process import CommandResult
-from review_agent.worker.process_worker import ProcessWorker, child_argv
-from review_agent.workspace import Worktree, build_isolated_env
+from agent_review.process import CommandResult
+from agent_review.worker.process_worker import ProcessWorker, child_argv
+from agent_review.workspace import Worktree, build_isolated_env
 from tests.support.replaying_runner import ExpectedCall, ReplayingCommandRunner
 
 CONFIG = WorkerConfig(profile="sdk", model="model-x", timeout_seconds=123)
@@ -93,7 +93,7 @@ def test_failures_carry_the_end_of_stderr(
     ],
 )
 def test_runner_errors_become_worker_errors(
-    tmp_path: Path, error: ReviewAgentError
+    tmp_path: Path, error: AgentReviewError
 ) -> None:
     worktree, _ = worktree_for(tmp_path, ExpectedCall(child_argv(), error=error))  # type: ignore[arg-type]
     with pytest.raises(WorkerError) as raised:

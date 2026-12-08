@@ -2,8 +2,8 @@
 
 import pytest
 
-from review_agent.config import RepositoryConfig
-from review_agent.round.review_request import (
+from agent_review.config import RepositoryConfig
+from agent_review.round.review_request import (
     COPILOT_REVIEWER,
     ReviewRequestDecision,
     ReviewRequestReason,

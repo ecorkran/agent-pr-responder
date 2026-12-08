@@ -4,9 +4,9 @@ import json
 
 import pytest
 
-from review_agent.errors import CommandTimedOutError, HostError, HostWriteError
-from review_agent.host.github import PAGE_SIZE, GitHubHost
-from review_agent.host.port import ChecksState, MergeMethod, MergeReadiness, MergeState
+from agent_review.errors import CommandTimedOutError, HostError, HostWriteError
+from agent_review.host.github import PAGE_SIZE, GitHubHost
+from agent_review.host.port import ChecksState, MergeMethod, MergeReadiness, MergeState
 from tests.support.gh import REF, merge_argv, merge_readiness_argv, result
 from tests.support.replaying_runner import (
     ExpectedCall,

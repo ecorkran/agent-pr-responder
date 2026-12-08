@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from review_agent.errors import WorkspaceError
-from review_agent.process import SubprocessCommandRunner
-from review_agent.workspace import Worktree, build_isolated_env
-from review_agent.workspace.admin_dir import read_admin_dir
+from agent_review.errors import WorkspaceError
+from agent_review.process import SubprocessCommandRunner
+from agent_review.workspace import Worktree, build_isolated_env
+from agent_review.workspace.admin_dir import read_admin_dir
 from tests.support.git_repos import CloneAndWorktree, git, make_clone_and_worktree
 from tests.support.workspace_setup import parent_environment, write_global_config
 

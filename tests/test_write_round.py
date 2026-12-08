@@ -4,30 +4,30 @@ from pathlib import Path
 
 import pytest
 
-from review_agent.config import RepositoryConfig
-from review_agent.errors import (
+from agent_review.config import RepositoryConfig
+from agent_review.errors import (
     HostError,
     HostWriteError,
     PushFailedError,
     WorkspaceError,
 )
-from review_agent.process import CommandRunner
-from review_agent.round import (
+from agent_review.process import CommandRunner
+from agent_review.round import (
     PreparedRound,
     WriteKind,
     WrittenRound,
     prepare_round,
     write_round,
 )
-from review_agent.round.review_request import ReviewRequestReason
-from review_agent.round_record import (
+from agent_review.round.review_request import ReviewRequestReason
+from agent_review.round_record import (
     Round,
     RoundRecordWriter,
     RoundState,
     Verdict,
     find_round_record,
 )
-from review_agent.workspace import Worktree
+from agent_review.workspace import Worktree
 from tests.support.findings import finding
 from tests.support.git_repos import commit_file, git
 from tests.support.recording_host import HostMethod, RecordingHost
@@ -193,7 +193,7 @@ def test_pushed_commit_is_the_change_by_the_operator(tmp_path: Path) -> None:
         identity,
         identity,
     ]
-    assert shown[4] == "Address review findings (review-agent round 1)"
+    assert shown[4] == "Address review findings (agent-review round 1)"
 
 
 def test_all_rejected_makes_no_commit_and_asks_no_review(tmp_path: Path) -> None:

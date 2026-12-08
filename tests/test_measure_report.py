@@ -2,12 +2,12 @@
 
 from pathlib import Path
 
-from review_agent.config import MERGE_METHOD_KEY
-from review_agent.errors import RoundRecordError
-from review_agent.measure import Measure
-from review_agent.measure_report import NOTHING_REVIEWED, render_measure_report
+from agent_review.config import MERGE_METHOD_KEY
+from agent_review.errors import RoundRecordError
+from agent_review.measure import Measure
+from agent_review.measure_report import NOTHING_REVIEWED, render_measure_report
 
-CONFIG = Path("/home/operator/.config/review-agent/config.toml")
+CONFIG = Path("/home/operator/.config/agent-review/config.toml")
 URL = "https://github.com/o/r/pull/1"
 
 

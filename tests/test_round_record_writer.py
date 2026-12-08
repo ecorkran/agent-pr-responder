@@ -4,9 +4,9 @@ from datetime import UTC, datetime
 
 import pytest
 
-from review_agent.errors import HostError, HostWriteError, RoundRecordError
-from review_agent.host.port import Operator, PullRequestComment
-from review_agent.round_record import (
+from agent_review.errors import HostError, HostWriteError, RoundRecordError
+from agent_review.host.port import Operator, PullRequestComment
+from agent_review.round_record import (
     ROUND_RECORD_MARKER,
     Outcome,
     OutcomeResult,

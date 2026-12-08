@@ -7,11 +7,11 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner, Result
 
-from review_agent import cli
-from review_agent.cli import app
-from review_agent.host import github_mutations
-from review_agent.host.github import PAGE_SIZE
-from review_agent.round_record import (
+from agent_review import cli
+from agent_review.cli import app
+from agent_review.host import github_mutations
+from agent_review.host.github import PAGE_SIZE
+from agent_review.round_record import (
     ROUND_RECORD_MARKER,
     Outcome,
     OutcomeResult,
@@ -61,7 +61,7 @@ def fixed_clock(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def write_config(home: Path) -> None:
-    path = home / ".config" / "review-agent" / "config.toml"
+    path = home / ".config" / "agent-review" / "config.toml"
     path.parent.mkdir(parents=True)
     path.write_text(CONFIG, encoding="utf-8")
 

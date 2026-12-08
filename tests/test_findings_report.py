@@ -1,9 +1,9 @@
 from datetime import UTC, datetime
 
-from review_agent.errors import RoundRecordError
-from review_agent.findings import select_findings
-from review_agent.findings_report import render_findings_report
-from review_agent.host.port import (
+from agent_review.errors import RoundRecordError
+from agent_review.findings import select_findings
+from agent_review.findings_report import render_findings_report
+from agent_review.host.port import (
     Operator,
     PullRequest,
     PullRequestState,
@@ -11,16 +11,16 @@ from review_agent.host.port import (
     ReviewThread,
     ThreadComment,
 )
-from review_agent.review_state import ReviewState
-from review_agent.round_context import RoundContext
-from review_agent.round_record import (
+from agent_review.review_state import ReviewState
+from agent_review.round_context import RoundContext
+from agent_review.round_record import (
     Round,
     RoundRecord,
     RoundRecordLookup,
     RoundState,
     Verdict,
 )
-from review_agent.target import PullRequestRef
+from agent_review.target import PullRequestRef
 from tests.support.config_text import repository_config
 
 REF = PullRequestRef("github.com", "cli", "cli", 15081)

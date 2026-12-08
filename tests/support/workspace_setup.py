@@ -8,11 +8,11 @@ from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
 
-from review_agent.host.port import PullRequest, PullRequestState, RepositoryPermission
-from review_agent.process import CommandRunner, OsUser, SubprocessCommandRunner
-from review_agent.target import PullRequestRef
-from review_agent.workspace import Workspace, Worktree
-from review_agent.workspace.workspace_paths import WorkspacePaths
+from agent_review.host.port import PullRequest, PullRequestState, RepositoryPermission
+from agent_review.process import CommandRunner, OsUser, SubprocessCommandRunner
+from agent_review.target import PullRequestRef
+from agent_review.workspace import Workspace, Worktree
+from agent_review.workspace.workspace_paths import WorkspacePaths
 from tests.support.git_repos import git_env, make_origin
 
 REF = PullRequestRef("github.com", "owner", "name", 1)

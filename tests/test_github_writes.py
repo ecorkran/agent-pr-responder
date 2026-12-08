@@ -6,10 +6,10 @@ from dataclasses import dataclass
 
 import pytest
 
-from review_agent.errors import CommandStartError, CommandTimedOutError, HostWriteError
-from review_agent.host import github_mutations
-from review_agent.host.gh_calls import GH_TIMEOUT_SECONDS, gh_env
-from review_agent.host.github import PAGE_SIZE, GitHubHost
+from agent_review.errors import CommandStartError, CommandTimedOutError, HostWriteError
+from agent_review.host import github_mutations
+from agent_review.host.gh_calls import GH_TIMEOUT_SECONDS, gh_env
+from agent_review.host.github import PAGE_SIZE, GitHubHost
 from tests.support.gh import (
     REF,
     latest_review_request_call,

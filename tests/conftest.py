@@ -5,9 +5,9 @@ from collections.abc import Generator
 
 import pytest
 
-import review_agent.cli as cli
-from review_agent.process import CommandRunner
-from review_agent.workspace import Workspace
+import agent_review.cli as cli
+from agent_review.process import CommandRunner
+from agent_review.workspace import Workspace
 
 REAL_WORKER_USER_MARKER = "real_worker_user"
 

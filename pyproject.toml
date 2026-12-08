@@ -1,5 +1,5 @@
 [project]
-name = "review-agent"
+name = "agent-review"
 version = "0.1.0"
 description = "Takes a person out of the loop between an AI reviewer and an AI coder on a pull request."
 authors = [
@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [project.scripts]
-review-agent = "review_agent.cli:app"
+agent-review = "agent_review.cli:app"
 
 [build-system]
 requires = ["uv_build>=0.13.5,<0.14.0"]

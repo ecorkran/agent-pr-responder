@@ -7,12 +7,12 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner, Result
 
-from review_agent import cli
-from review_agent.cli import app
-from review_agent.errors import WorkerError
-from review_agent.host.github import PAGE_SIZE
-from review_agent.round import RoundRun, WriteKind, WrittenRound
-from review_agent.round_record import (
+from agent_review import cli
+from agent_review.cli import app
+from agent_review.errors import WorkerError
+from agent_review.host.github import PAGE_SIZE
+from agent_review.round import RoundRun, WriteKind, WrittenRound
+from agent_review.round_record import (
     SCHEMA_VERSION,
     Round,
     RoundRecord,
@@ -40,7 +40,7 @@ CONFIG = section("github.com/cli/cli", '["copilot-pull-request-reviewer"]')
 
 
 def write_config(home: Path) -> None:
-    path = home / ".config" / "review-agent" / "config.toml"
+    path = home / ".config" / "agent-review" / "config.toml"
     path.parent.mkdir(parents=True)
     path.write_text(CONFIG, encoding="utf-8")
 
@@ -131,7 +131,7 @@ def test_each_refusal_exits_1(
     assert outcome.exit_code == 1
     assert message in last_stderr_line(outcome)
     runner.assert_all_called()
-    state_dir = tmp_path / "state" / "review-agent"
+    state_dir = tmp_path / "state" / "agent-review"
     assert [path.name for path in state_dir.iterdir()] == ["lock"]
 
 
@@ -172,7 +172,7 @@ def replace_round(
 
     def replaced(*_: object, **options: object) -> RoundRun:
         calls.append((options["dry_run"], options["unattended"]))
-        logging.getLogger("review_agent.round").info("worker: call 1 (answer): started")
+        logging.getLogger("agent_review.round").info("worker: call 1 (answer): started")
         if isinstance(given, BaseException):
             raise given
         return given
