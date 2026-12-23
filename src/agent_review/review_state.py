@@ -54,6 +54,7 @@ def read_findings(context: RoundContext, host: HostPort) -> FindingSelection:
         host.read_review_threads(context.ref),
         context.repository.reviewers,
         context.operator,
+        context.ref,
     )
 
 

@@ -9,9 +9,11 @@ from agent_review.findings.finding_comment import FindingComment
 
 @dataclass(frozen=True)
 class Finding:
-    """An unresolved thread started by an allowed reviewer.
+    """An unresolved thread a round answers.
 
-    `answered` is set when the last comment is the operator's.
+    An allowed reviewer started it, or the operator's login did with Squadron's
+    thread marker, and then `from_squadron` is set. `answered` is set when the
+    thread has a reply and the last comment is the operator's (slice 108, D3).
     """
 
     thread_id: str
@@ -21,3 +23,4 @@ class Finding:
     url: str
     comments: tuple[FindingComment, ...]
     answered: bool
+    from_squadron: bool = False

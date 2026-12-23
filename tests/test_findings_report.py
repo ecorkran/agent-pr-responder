@@ -70,7 +70,7 @@ def state(
         ),
         round_record=lookup,
     )
-    return ReviewState(context, select_findings(threads, [REVIEWER], OPERATOR))
+    return ReviewState(context, select_findings(threads, [REVIEWER], OPERATOR, REF))
 
 
 def test_escapes_control_characters_and_crlf() -> None:

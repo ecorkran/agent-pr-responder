@@ -10,12 +10,20 @@ from agent_review.findings.finding_comment import FindingComment
 from agent_review.findings.finding_selection import FindingSelection
 from agent_review.host.port import THREAD_COMMENTS_LIMIT, Operator, ReviewThread
 from agent_review.logins import login_in
+from agent_review.squadron_marker import is_squadron_comment
+from agent_review.target import PullRequestRef
 
 
 def select_findings(
-    threads: Sequence[ReviewThread], reviewers: Sequence[str], operator: Operator
+    threads: Sequence[ReviewThread],
+    reviewers: Sequence[str],
+    operator: Operator,
+    ref: PullRequestRef,
 ) -> FindingSelection:
     """Split the unresolved threads into findings and excluded threads.
+
+    For a thread the operator's login started only Squadron's marker for `ref`
+    counts, whatever `reviewers` holds (slice 108, D2).
 
     Raises:
         FindingError: an unresolved thread has no comments, or a finding's
@@ -28,8 +36,15 @@ def select_findings(
             continue
         if not thread.comments:
             raise FindingError(f"unresolved thread {thread.id} has no comments")
-        if login_in(thread.comments[0].author_login, reviewers):
-            findings.append(_to_finding(thread, reviewers, operator))
+        first = thread.comments[0]
+        from_operator = login_in(first.author_login, [operator.login])
+        wanted = (
+            is_squadron_comment(first.body, ref)
+            if from_operator
+            else login_in(first.author_login, reviewers)
+        )
+        if wanted:
+            findings.append(_to_finding(thread, reviewers, operator, from_operator))
         else:
             excluded.append(thread)
     return FindingSelection(findings=tuple(findings), excluded=tuple(excluded))
@@ -41,9 +56,12 @@ def unanswered_findings(selection: FindingSelection) -> list[Finding]:
 
 
 def _to_finding(
-    thread: ReviewThread, reviewers: Sequence[str], operator: Operator
+    thread: ReviewThread,
+    reviewers: Sequence[str],
+    operator: Operator,
+    from_squadron: bool,
 ) -> Finding:
-    """Build a finding from a thread an allowed reviewer started."""
+    """Build a finding from a thread that was selected."""
     url = thread.comments[0].url
     if thread.comments_truncated:
         raise FindingError(
@@ -60,5 +78,7 @@ def _to_finding(
             FindingComment(c, login_in(c.author_login, trusted_logins))
             for c in thread.comments
         ),
-        answered=login_in(thread.comments[-1].author_login, [operator.login]),
+        answered=len(thread.comments) > 1
+        and login_in(thread.comments[-1].author_login, [operator.login]),
+        from_squadron=from_squadron,
     )
