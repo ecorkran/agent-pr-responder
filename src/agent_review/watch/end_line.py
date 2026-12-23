@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from agent_review.end import EndKind, EndRun
-from agent_review.end_report import ready_hint
+from agent_review.end_report import ready_hint_suffix
 from agent_review.round_record import Outcome, OutcomeResult
 from agent_review.watch.line_labels import LineLabel
 
@@ -34,7 +34,7 @@ def _would(run: EndRun, head: str, config_path: Path) -> str:
         return f"handed to a person ({run.decision.reason})"
     method = run.context.repository.merge_by
     if method is None:
-        return f"ready at {head}; {ready_hint(run, config_path)}"
+        return f"ready at {head}{ready_hint_suffix(run, config_path)}"
     return f"merge ({method}) at {head}"
 
 
@@ -43,7 +43,7 @@ def _did(run: EndRun, outcome: Outcome, head: str, config_path: Path) -> str:
         case OutcomeResult.MERGED:
             return f"merged at {head}"
         case OutcomeResult.READY:
-            return f"ready at {head}; {ready_hint(run, config_path)}"
+            return f"ready at {head}{ready_hint_suffix(run, config_path)}"
         case OutcomeResult.HANDED_TO_PERSON:
             return f"handed to a person ({outcome.reason})"
         case OutcomeResult.MERGING:

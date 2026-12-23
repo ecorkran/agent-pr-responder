@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from agent_review.config import merge_method_hint, repository_key
+from agent_review.config import MergeOff, merge_method_hint, repository_key
 from agent_review.end import EndKind, EndRun, answered_threads
 from agent_review.report_layout import labelled
 from agent_review.round_record import OutcomeResult, Round
@@ -117,14 +117,19 @@ def _would(run: EndRun, config_path: Path) -> str:
     if run.decision.kind is not EndKind.PASS:
         return f"{label}: {escape(run.decision.reason)}; nothing written"
     if run.context.repository.merge_by is None:
-        return f"{label}: record ready; {ready_hint(run, config_path)}"
+        return f"{label}: record ready{ready_hint_suffix(run, config_path)}"
     return f"{label}: merge by {run.context.repository.merge_by}"
 
 
 def _ready_sentence(run: EndRun, config_path: Path) -> str:
-    return f"{escape(run.decision.reason)}; {ready_hint(run, config_path)}"
+    return f"{escape(run.decision.reason)}{ready_hint_suffix(run, config_path)}"
 
 
-def ready_hint(run: EndRun, config_path: Path) -> str:
-    """The sentence on how to turn merging on, for a ready line."""
-    return merge_method_hint(repository_key(run.context.ref), config_path)
+def ready_hint_suffix(run: EndRun, config_path: Path) -> str:
+    """What a ready line ends with: `; ` and how to turn merging on.
+
+    Empty where the section refuses merging: someone already chose not to.
+    """
+    if run.context.repository.merge_method is MergeOff.NONE:
+        return ""
+    return f"; {merge_method_hint(repository_key(run.context.ref), config_path)}"

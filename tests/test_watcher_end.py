@@ -55,10 +55,10 @@ def over_stage(tmp_path: Path) -> tuple[WatchStage, RecordingHost]:
     return stage, host
 
 
-def set_merge_method(stage: WatchStage) -> None:
+def set_merge_method(stage: WatchStage, value: str = "squash") -> None:
     """Add `merge_method` to the configured section."""
     text = stage.config.read_text(encoding="utf-8")
-    merging = REQUIRED_KEYS + f'{MERGE_METHOD_KEY} = "squash"\n'
+    merging = REQUIRED_KEYS + f'{MERGE_METHOD_KEY} = "{value}"\n'
     stage.config.write_text(text.replace(REQUIRED_KEYS, merging), encoding="utf-8")
 
 
@@ -142,6 +142,19 @@ def test_a_ready_line_says_how_to_turn_merging_on(tmp_path: Path) -> None:
         assert f'"{method}"' in line
     assert f'[repositories."{REPOSITORY_KEY.lower()}"]' in line
     assert str(stage.config) in line
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_a_ready_line_has_no_hint_where_merging_is_refused(
+    tmp_path: Path, dry_run: bool
+) -> None:
+    stage, host = over_stage(tmp_path)
+    set_merge_method(stage, "none")
+    readiness(host, ChecksState.SUCCESS)
+    stage.watcher(dry_run=dry_run).poll()
+    label = "would end" if dry_run else "end"
+    head = host.pull_request.head_sha
+    assert stage.lines == [watch_line(host, f"{label}: ready at {head}")]
 
 
 def test_an_ended_pull_request_below_its_limit_gets_no_round_line(

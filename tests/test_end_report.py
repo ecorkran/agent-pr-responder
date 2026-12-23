@@ -10,6 +10,7 @@ from agent_review.end import EndDecision, EndKind, EndRun
 from agent_review.end_report import render_end_report
 from agent_review.host.port import ChecksState, MergeMethod
 from tests.support.end_stage import EndStage, end_stage
+from tests.support.run_stage import run_stage
 
 
 def report(stage: EndStage, run: EndRun) -> str:
@@ -71,6 +72,17 @@ def test_ready_ends_with_the_hint_naming_everything_to_set(tmp_path: Path) -> No
     assert MERGE_METHOD_KEY in line
     assert "[repositories." in line
     assert str(stage.stage.config) in line
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_no_hint_where_merging_is_refused(tmp_path: Path, dry_run: bool) -> None:
+    stage = EndStage(run_stage(tmp_path, keys='merge_method = "none"\n'))
+    stage.readiness()
+    stage.seed_over()
+    text = report(stage, stage.end(dry_run=dry_run))
+    expected = "Would pass: record ready" if dry_run else "Ready: "
+    assert result_line(text).startswith(f"Result        {expected}")
+    assert MERGE_METHOD_KEY not in text
 
 
 def test_no_hint_when_merge_method_is_set(tmp_path: Path) -> None:

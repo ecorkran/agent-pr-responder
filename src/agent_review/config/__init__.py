@@ -9,6 +9,7 @@ from agent_review.config.load import (
     require_watch,
 )
 from agent_review.config.merge_method_hint import merge_method_hint
+from agent_review.config.merge_off import MergeOff
 from agent_review.config.own_review_placeholder import OwnReviewPlaceholder
 from agent_review.config.path import config_path
 from agent_review.config.repository_config import MERGE_METHOD_KEY, RepositoryConfig
@@ -17,6 +18,7 @@ from agent_review.config.worker_config import WorkerConfig
 
 __all__ = [
     "MERGE_METHOD_KEY",
+    "MergeOff",
     "REPOSITORIES_KEY",
     "Command",
     "Config",

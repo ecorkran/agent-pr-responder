@@ -38,4 +38,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Git calls on a worktree name their repository and build the index afresh, so a worker that rewrites `.git`, `commondir` or the index cannot change what is committed.
 
 ### Fixed
+- A repository whose section sets `merge_method = "none"` no longer gets the sentence on how to turn merging on in its ready lines.
 - A worktree holding directories made read-only is now removed: the owner's permissions are restored and the removal is retried.
