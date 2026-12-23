@@ -170,7 +170,9 @@ class Watcher:
         """Read what the decision needs, and decide."""
         context = read_round_context(url, self._config_path, self._host)
         reviews = self._host.read_reviews(context.ref)
-        review = answered_review(reviews, context.repository.reviewers)
+        review = answered_review(
+            reviews, context.repository.reviewers, context.operator, context.ref
+        )
         return context, decide_watch(context, review, self._now())
 
     def _print_line(self, url: str, label: LineLabel, text: str) -> None:

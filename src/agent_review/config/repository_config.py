@@ -25,7 +25,8 @@ class RepositoryConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    reviewers: list[str] = Field(min_length=1)
+    # Empty is for a repository only Squadron reviews (slice 108, D6).
+    reviewers: list[str]
     round_limit: int = Field(ge=1)
     checks: list[Command] = Field(min_length=1)
     command_timeout_seconds: int = Field(ge=1)

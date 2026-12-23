@@ -74,6 +74,7 @@ def due_calls() -> list[ExpectedCall]:
         "id": "PRR_1",
         "author": {"login": REVIEWER},
         "submittedAt": "2026-11-30T10:00:00Z",
+        "comments": {"nodes": []},
     }
     comments = result(pull_request_page("comments", []))
     reviews = result(pull_request_page("reviews", [review]))

@@ -64,11 +64,13 @@ def host_for(local: LocalWorkspace) -> RecordingHost:
     )
 
 
-def open_thread(thread_id: str) -> ReviewThread:
-    """An unresolved thread with one comment by the allowed reviewer."""
+def open_thread(
+    thread_id: str, author: str = "reviewer", body: str | None = None
+) -> ReviewThread:
+    """An unresolved thread with one comment, by default the allowed reviewer's."""
     comment = ThreadComment(
-        "reviewer",
-        f"comment on {thread_id}",
+        author,
+        f"comment on {thread_id}" if body is None else body,
         CREATED_AT,
         f"https://host/c/{thread_id}",
     )

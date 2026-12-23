@@ -7,10 +7,17 @@ from datetime import datetime
 from agent_review.errors import RoundRefusedError
 from agent_review.host.port import SubmittedReview
 from agent_review.logins import DELETED_ACCOUNT
-from agent_review.round import check_round_can_start, check_unattended_round
+from agent_review.round import (
+    check_round_can_start,
+    check_unattended_round,
+    is_squadron_review,
+)
 from agent_review.round_context import RoundContext
 from agent_review.utc_time import format_utc
 from agent_review.watch.watch_decision import WatchDecision
+
+_REVIEW_KIND = "review"
+_SQUADRON_REVIEW_KIND = "Squadron review"
 
 
 def decide_watch(
@@ -39,7 +46,12 @@ def decide_watch(
         # watcher prints the message.
         return WatchDecision(False, str(error))
     author = due.author_login or DELETED_ACCOUNT
+    kind = (
+        _SQUADRON_REVIEW_KIND
+        if is_squadron_review(due, context.operator, context.ref)
+        else _REVIEW_KIND
+    )
     return WatchDecision(
         True,
-        f"review {due.id} by {author}, submitted {format_utc(due.submitted_at)}",
+        f"{kind} {due.id} by {author}, submitted {format_utc(due.submitted_at)}",
     )

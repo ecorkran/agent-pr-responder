@@ -55,6 +55,8 @@ from agent_review.host.github_responses.resolve_thread_data import ResolveThread
 from agent_review.host.github_responses.resolve_thread_payload import (
     ResolveThreadPayload,
 )
+from agent_review.host.github_responses.review_comment_node import ReviewCommentNode
+from agent_review.host.github_responses.review_comments import ReviewComments
 from agent_review.host.github_responses.review_node import ReviewNode
 from agent_review.host.github_responses.review_requests_pull_request import (
     ReviewRequestEvents,
@@ -139,6 +141,8 @@ __all__ = [
     "RefTarget",
     "Repository",
     "RepositoryData",
+    "ReviewCommentNode",
+    "ReviewComments",
     "ReviewNode",
     "ReviewRequestEvents",
     "ReviewRequestsPullRequest",

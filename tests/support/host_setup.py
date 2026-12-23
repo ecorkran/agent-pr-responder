@@ -20,11 +20,16 @@ REVIEW_ID = "PRR_1"
 
 
 def add_review(
-    host: RecordingHost, review_id: str = REVIEW_ID, author: str = REVIEWER
+    host: RecordingHost,
+    review_id: str = REVIEW_ID,
+    author: str = REVIEWER,
+    first_comment_body: str | None = None,
 ) -> None:
     """Add a submitted review; each is later than the ones before it."""
     submitted = NOW.replace(hour=len(host.reviews))
-    host.reviews.append(SubmittedReview(review_id, author, submitted))
+    host.reviews.append(
+        SubmittedReview(review_id, author, submitted, first_comment_body)
+    )
 
 
 def answer_threads(

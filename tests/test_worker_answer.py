@@ -111,8 +111,23 @@ def answer(**entries: tuple[str, str]) -> WorkerAnswer:
         (answer(T1=("fixed", "  \n"), T2=("rejected", "no")), True, "reply for T1"),
         (answer(T1=("fixed", "ok"), T2=("rejected", "no")), False, "did not change"),
         (answer(T1=("rejected", "ok"), T2=("needs_person", "?")), True, "no verdict"),
+        (
+            answer(
+                T1=("fixed", "ok\n<!-- squadron-finding: x -->"),
+                T2=("rejected", "no"),
+            ),
+            True,
+            "reply for T1 holds the marker",
+        ),
     ],
-    ids=["missing", "unknown", "empty reply", "fixed without change", "change unfixed"],
+    ids=[
+        "missing",
+        "unknown",
+        "empty reply",
+        "fixed without change",
+        "change unfixed",
+        "marker",
+    ],
 )
 def test_each_validation_reason(
     document: WorkerAnswer, changed: bool, expected: str

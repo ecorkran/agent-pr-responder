@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from agent_review.errors import RoundRecordError
@@ -20,6 +21,7 @@ from agent_review.round_record import (
     RoundState,
     Verdict,
 )
+from agent_review.squadron_marker import pull_request_key
 from agent_review.target import PullRequestRef
 from tests.support.config_text import repository_config
 
@@ -70,7 +72,7 @@ def state(
         ),
         round_record=lookup,
     )
-    return ReviewState(context, select_findings(threads, [REVIEWER], OPERATOR))
+    return ReviewState(context, select_findings(threads, [REVIEWER], OPERATOR, REF))
 
 
 def test_escapes_control_characters_and_crlf() -> None:
@@ -179,3 +181,29 @@ def test_marks_bodies_and_left_out() -> None:
     assert "Findings: 3" in text
     assert "Left out: 1 unresolved thread started by: stranger" in text
     assert "hidden excluded body" not in text
+
+
+def test_summary_names_nobody_with_no_reviewers() -> None:
+    empty = state([])
+    context = replace(empty.context, repository=repository_config([]))
+
+    text = render_findings_report(replace(empty, context=context))
+
+    assert "started by: nobody" in text
+
+
+def test_squadron_findings_are_marked_and_the_operator_named() -> None:
+    marker = f"<!-- squadron-finding: {pull_request_key(REF)} sha=abc id=1 -->"
+    text = render_findings_report(
+        state(
+            [
+                thread("T1", comment(OPERATOR.login, marker)),
+                thread("T2", comment(REVIEWER, "body")),
+            ]
+        )
+    )
+
+    headings = {line.split()[1]: line for line in text.splitlines() if line[:1] == "["}
+    assert "[squadron]" in headings["T1"]
+    assert "[squadron]" not in headings["T2"]
+    assert f"; Squadron threads by {OPERATOR.login})" in text

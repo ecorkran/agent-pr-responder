@@ -24,6 +24,7 @@ from agent_review.round_record import (
     find_round_record,
     render_round_record,
 )
+from agent_review.squadron_marker import pull_request_key
 from agent_review.watch import WatchDecision, decide_watch
 from tests.support.config_text import repository_config
 from tests.support.end_rounds import outcome
@@ -92,6 +93,15 @@ def test_due_review_runs_and_is_named() -> None:
     )
 
 
+def test_due_squadron_review_is_named_as_one() -> None:
+    marker = f"<!-- squadron-finding: {pull_request_key(REF)} sha=abc id=1 -->"
+    squadron = replace(review(author=OPERATOR.login), first_comment_body=marker)
+
+    assert decide(NO_RECORD, squadron) == WatchDecision(
+        True, "Squadron review PRR_2 by operator, submitted 2026-11-30T13:00:00Z"
+    )
+
+
 def test_due_review_of_a_deleted_account_runs() -> None:
     decision = decide(NO_RECORD, review(author=None))
     assert decision.run
@@ -152,7 +162,7 @@ def test_no_answered_review_gives_no_round() -> None:
 def test_older_review_left_by_a_removed_reviewer_gives_no_round() -> None:
     older = review("PRR_1", EARLIER, "kept")
     newer = review("PRR_2", NOW, "removed")
-    answered = answered_review([older, newer], ["kept"])
+    answered = answered_review([older, newer], ["kept"], OPERATOR, REF)
     assert answered == older
     record = lookup(recorded(1, review_id="PRR_2", submitted_at=NOW))
     assert not decide(record, answered).run
