@@ -56,7 +56,9 @@ query(
     pullRequest(number: $number) {
       reviews(first: $pageSize, after: $cursor) {
         pageInfo { hasNextPage endCursor }
-        nodes { id author { login } submittedAt }
+        nodes {
+          id author { login } submittedAt comments(first: 1) { nodes { body } }
+        }
       }
     }
   }

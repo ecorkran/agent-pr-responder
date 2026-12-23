@@ -91,10 +91,18 @@ def to_submitted_reviews(nodes: Sequence[ReviewNode]) -> list[SubmittedReview]:
             id=node.id,
             author_login=_login(node.author),
             submitted_at=node.submittedAt,
+            first_comment_body=_first_comment_body(node),
         )
         for node in nodes
         if node.submittedAt is not None
     ]
+
+
+def _first_comment_body(node: ReviewNode) -> str | None:
+    """Return the text of the review's first comment, or None where it has none."""
+    if node.comments is None or not node.comments.nodes:
+        return None
+    return node.comments.nodes[0].body
 
 
 def _login(author: Author | None) -> str | None:

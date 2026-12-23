@@ -93,6 +93,12 @@ def test_recorded_reviews() -> None:
     assert len(pull_request.reviews.nodes) == 6
 
 
+def test_recorded_squadron_responses() -> None:
+    reviews = ReviewsResponse.model_validate_json(load_fixture("squadron-reviews.json"))
+    threads = ThreadsResponse.model_validate_json(load_fixture("squadron-threads.json"))
+    assert reviews.data is not None and threads.data is not None
+
+
 @pytest.mark.parametrize("field", ["id", "baseRefName", "isDraft"])
 def test_pull_request_without_a_new_field_fails(field: str) -> None:
     data = json.loads(load_fixture("pull-request.json"))

@@ -223,6 +223,30 @@ def test_read_reviews_from_the_recording() -> None:
     )
 
 
+def test_read_reviews_gives_the_first_comment_of_each() -> None:
+    host = host_for(
+        ExpectedCall(
+            reviews_argv(PAGE_SIZE), result(load_fixture("squadron-reviews.json"))
+        )
+    )
+
+    bodies = [review.first_comment_body for review in host.read_reviews(REF)]
+
+    workflow, squadron, reply, empty = bodies
+    assert workflow is not None and squadron is not None
+    assert squadron.startswith("<!-- squadron-finding:")
+    assert reply == "Fixture reply."
+    assert empty is None
+
+
+def test_reviews_without_the_comments_key_have_no_first_comment() -> None:
+    host = host_for(
+        ExpectedCall(reviews_argv(PAGE_SIZE), result(load_fixture("reviews.json")))
+    )
+
+    assert {r.first_comment_body for r in host.read_reviews(REF)} == {None}
+
+
 def test_two_pages_of_reviews_join_without_pending_ones() -> None:
     first = [review(1, None, "2026-11-22T12:00:00Z"), review(2, "a", None)]
     second = [review(3, "b", "2026-11-22T13:00:00Z")]
