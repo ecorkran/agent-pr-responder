@@ -9,6 +9,7 @@ from pydantic import ValidationError
 
 from agent_review.findings import Finding
 from agent_review.round_record import Verdict
+from agent_review.squadron_marker import THREAD_MARKER_PREFIX
 from agent_review.validation_message import describe_validation_error
 from agent_review.worker.answer_reading import AnswerReading
 from agent_review.worker.worker_answer import WorkerAnswer
@@ -53,6 +54,11 @@ def validate_answer(
             reasons.append(f"entry for {thread_id}, which is not a finding here")
         if not entry.reply.strip():
             reasons.append(f"the reply for {thread_id} is empty")
+        # A reply that started with a marker would pass for a Squadron review.
+        if THREAD_MARKER_PREFIX in entry.reply:
+            reasons.append(
+                f"the reply for {thread_id} holds the marker {THREAD_MARKER_PREFIX!r}"
+            )
         if entry.verdict is Verdict.FIXED and not changed:
             reasons.append(
                 f"{thread_id} is {Verdict.FIXED.value} but the worktree did not change"
