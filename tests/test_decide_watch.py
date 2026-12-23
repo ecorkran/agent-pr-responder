@@ -24,6 +24,7 @@ from agent_review.round_record import (
     find_round_record,
     render_round_record,
 )
+from agent_review.squadron_marker import pull_request_key
 from agent_review.watch import WatchDecision, decide_watch
 from tests.support.config_text import repository_config
 from tests.support.end_rounds import outcome
@@ -89,6 +90,15 @@ def test_due_review_runs_and_is_named() -> None:
     decision = decide(NO_RECORD, review())
     assert decision == WatchDecision(
         True, "review PRR_2 by reviewer, submitted 2026-11-30T13:00:00Z"
+    )
+
+
+def test_due_squadron_review_is_named_as_one() -> None:
+    marker = f"<!-- squadron-finding: {pull_request_key(REF)} sha=abc id=1 -->"
+    squadron = replace(review(author=OPERATOR.login), first_comment_body=marker)
+
+    assert decide(NO_RECORD, squadron) == WatchDecision(
+        True, "Squadron review PRR_2 by operator, submitted 2026-11-30T13:00:00Z"
     )
 
 

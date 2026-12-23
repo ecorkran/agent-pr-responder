@@ -18,6 +18,7 @@ BODY_INDENT = "        "
 MARK_OUTDATED = "[outdated]"
 MARK_ANSWERED = "[answered by the operator]"
 MARK_UNTRUSTED = "[not given to the worker]"
+MARK_SQUADRON = "[squadron]"
 NO_VALUE = "-"
 NO_REVIEWERS = "nobody"
 
@@ -100,7 +101,11 @@ def _summary(state: ReviewState) -> str:
     allowed = state.context.repository.reviewers
     reviewers = ", ".join(escape(login) for login in allowed) or NO_REVIEWERS
     count = len(state.selection.findings)
-    lines = [f"Findings: {count}   (unresolved threads started by: {reviewers})"]
+    operator = escape(state.context.operator.login)
+    lines = [
+        f"Findings: {count}   (unresolved threads started by: {reviewers}; "
+        f"Squadron threads by {operator})"
+    ]
     excluded = state.selection.excluded
     if excluded:
         authors = dict.fromkeys(_login(t.comments[0].author_login) for t in excluded)
@@ -117,7 +122,11 @@ def _finding(number: int, finding: Finding) -> str:
     location = escape(finding.path)
     if finding.line is not None:
         location += f":{finding.line}"
-    marks = [MARK_OUTDATED] * finding.is_outdated + [MARK_ANSWERED] * finding.answered
+    marks = [
+        *[MARK_SQUADRON] * finding.from_squadron,
+        *[MARK_OUTDATED] * finding.is_outdated,
+        *[MARK_ANSWERED] * finding.answered,
+    ]
     heading = "  ".join([f"[{number}] {escape(finding.thread_id)}", location, *marks])
     lines = [heading, COMMENT_INDENT + escape(finding.url)]
     for item in finding.comments:
