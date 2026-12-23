@@ -52,7 +52,9 @@ def decision_now(stage: RunStage) -> WatchDecision:
     """The decision on the pull request as the host holds it now."""
     context = read_round_context(RUN_URL, stage.config, stage.host)
     reviews = stage.host.read_reviews(context.ref)
-    review = answered_review(reviews, context.repository.reviewers)
+    review = answered_review(
+        reviews, context.repository.reviewers, context.operator, context.ref
+    )
     return decide_watch(context, review, NOW)
 
 

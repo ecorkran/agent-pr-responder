@@ -8,9 +8,13 @@ import pytest
 from agent_review.errors import RoundRefusedError
 from agent_review.round import CRASHED_ROUND_REASON
 from agent_review.round_record import OutcomeResult, Round, RoundState
+from agent_review.squadron_marker import pull_request_key
 from tests.support.end_rounds import outcome
-from tests.support.round_helpers import NOW
+from tests.support.host_setup import add_review
+from tests.support.recording_host import HostMethod
+from tests.support.round_helpers import NOW, open_thread
 from tests.support.run_stage import RunStage, recorded_round, run_stage
+from tests.support.scripted_worker import Step, answer_message, write
 
 OLD = NOW - timedelta(hours=5)
 
@@ -113,3 +117,27 @@ def test_attended_run_after_an_outcome_at_the_limit_is_refused(tmp_path: Path) -
         stage.run()
     assert stage.host.writes() == []
     assert [r.outcome is not None for r in stage.rounds()] == [True, True]
+
+
+def test_squadron_review_gets_one_round_and_its_replies_none(tmp_path: Path) -> None:
+    stage = run_stage(tmp_path)
+    operator = stage.host.operator.login
+    ref = stage.host.pull_request.ref
+    marked = f"<!-- squadron-finding: {pull_request_key(ref)} sha=abc id=1 -->\nText"
+    stage.host.threads.append(open_thread("T1", operator, marked))
+    add_review(stage.host, "PRR_SQ", operator, marked)
+    answer = answer_message(T1=("fixed", "On T1."))
+    stage.worker.steps.append(Step(answer, write("file.txt", "two\n")))
+
+    stage.run(unattended=True)
+
+    (first,) = stage.rounds()
+    assert (first.state, first.review_id) == (RoundState.FINISHED, "PRR_SQ")
+    methods = [call.method for call in stage.host.writes()]
+    assert methods.count(HostMethod.REPLY_TO_THREAD) == 1
+    assert methods.count(HostMethod.RESOLVE_THREAD) == 1
+
+    add_review(stage.host, "PRR_REPLY", operator, "On T1.")
+    with pytest.raises(RoundRefusedError):
+        stage.run(unattended=True)
+    assert len(stage.host.writes()) == len(methods)

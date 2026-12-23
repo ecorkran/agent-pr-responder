@@ -17,6 +17,7 @@ from agent_review.host.port import (
 from agent_review.respond_report import render_respond_report
 from agent_review.round import CRASHED_ROUND_REASON, RoundRun, run_round
 from agent_review.round_record import OutcomeResult, RoundState, Verdict
+from agent_review.squadron_marker import pull_request_key
 from agent_review.target import PullRequestRef
 from agent_review.terminal_escape import escape_control_characters
 from agent_review.watch import PollResult
@@ -219,6 +220,18 @@ def test_a_dry_run_prints_once_and_runs_no_round(
     assert runs == []
     assert host.writes() == []
     assert stage.worker.prompts == []
+
+
+def test_a_squadron_review_by_the_operator_is_due(tmp_path: Path) -> None:
+    stage = watch_stage(tmp_path)
+    host = stage.hosts.add(REF)
+    marked = f"<!-- squadron-finding: {pull_request_key(REF)} sha=abc id=1 -->"
+    add_review(host, author=host.operator.login, first_comment_body=marked)
+
+    stage.watcher(dry_run=True).poll()
+
+    (line,) = stage.lines
+    assert "would run: " in line and "PRR_1" in line
 
 
 def test_a_closed_pull_request_is_forgotten(tmp_path: Path) -> None:

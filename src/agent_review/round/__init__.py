@@ -1,6 +1,9 @@
 """One round: its refusals, its commands, its preparation and its result."""
 
-from agent_review.round.answered_review import answered_review
+from agent_review.round.answered_review import (
+    answered_review,
+    is_squadron_review,
+)
 from agent_review.round.check_round_can_start import (
     CRASHED_ROUND_REASON,
     check_pull_request,
@@ -64,6 +67,7 @@ __all__ = [
     "check_unattended_round",
     "commit_message",
     "hand_off_reason",
+    "is_squadron_review",
     "is_unrecorded_review",
     "last_round",
     "needs_person_reason",

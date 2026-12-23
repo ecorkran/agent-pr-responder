@@ -94,7 +94,9 @@ def run_round(
                 close_crashed_round(real.writer, crashed, head)
             return run
         reviews = host.read_reviews(context.ref)
-        review = answered_review(reviews, context.repository.reviewers)
+        review = answered_review(
+            reviews, context.repository.reviewers, context.operator, context.ref
+        )
         if unattended:
             check_unattended_round(context.round_record, review)
         started = _started_round(context, review, now())

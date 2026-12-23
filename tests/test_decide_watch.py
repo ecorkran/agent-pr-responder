@@ -152,7 +152,7 @@ def test_no_answered_review_gives_no_round() -> None:
 def test_older_review_left_by_a_removed_reviewer_gives_no_round() -> None:
     older = review("PRR_1", EARLIER, "kept")
     newer = review("PRR_2", NOW, "removed")
-    answered = answered_review([older, newer], ["kept"])
+    answered = answered_review([older, newer], ["kept"], OPERATOR, REF)
     assert answered == older
     record = lookup(recorded(1, review_id="PRR_2", submitted_at=NOW))
     assert not decide(record, answered).run
