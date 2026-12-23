@@ -32,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The worker user's processes are ended (group kill, then every process of that user) at the start and the end of every run, so nothing the worker leaves behind outlives the round.
 
 ### Changed
-- `squadron-ai` pinned to 0.25.18 (was 0.24.38).
+- `squadron-ai` pinned to 0.26.0 (was 0.24.38).
 - Command runner: working directory, stdin text, and the child's process group killed however a command ends.
 - `respond` takes the run lock before any host call; a real round also needs `user.name` and `user.email` in git's global configuration. `HOME` must be set.
 - Git calls on a worktree name their repository and build the index afresh, so a worker that rewrites `.git`, `commondir` or the index cannot change what is committed.
