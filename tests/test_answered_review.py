@@ -63,10 +63,12 @@ def test_none_when_no_allowed_reviewer_reviewed() -> None:
 
 def test_pending_review_read_from_the_host_is_not_answered() -> None:
     author = {"login": "reviewer"}
+    comments: dict[str, list[object]] = {"nodes": []}
     nodes = [
         {"id": "done", "author": author, "submittedAt": "2026-11-22T09:00:00Z"},
         {"id": "pending", "author": author, "submittedAt": None},
     ]
+    nodes = [{**node, "comments": comments} for node in nodes]
     connection = {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": nodes}
     pull_request = {"reviews": connection}
     stdout = json.dumps({"data": {"repository": {"pullRequest": pull_request}}})

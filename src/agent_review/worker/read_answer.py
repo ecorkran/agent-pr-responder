@@ -54,7 +54,7 @@ def validate_answer(
             reasons.append(f"entry for {thread_id}, which is not a finding here")
         if not entry.reply.strip():
             reasons.append(f"the reply for {thread_id} is empty")
-        # A reply that started with a marker would pass for a Squadron review.
+        # A reply holding a marker, wherever it is, could pass for a Squadron review.
         if THREAD_MARKER_PREFIX in entry.reply:
             reasons.append(
                 f"the reply for {thread_id} holds the marker {THREAD_MARKER_PREFIX!r}"

@@ -11,11 +11,11 @@ from agent_review.host.github_responses.review_comments import ReviewComments
 class ReviewNode(BaseModel):
     """A review; a pending one has no time.
 
-    `comments` holds at most the first comment, and is None when the response
-    does not have the key.
+    `comments` holds at most the first comment. It is required: read as absent,
+    it would hide every Squadron review.
     """
 
     id: str
     author: Author | None
     submittedAt: AwareDatetime | None
-    comments: ReviewComments | None = None
+    comments: ReviewComments

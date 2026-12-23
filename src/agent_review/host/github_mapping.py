@@ -100,7 +100,7 @@ def to_submitted_reviews(nodes: Sequence[ReviewNode]) -> list[SubmittedReview]:
 
 def _first_comment_body(node: ReviewNode) -> str | None:
     """Return the text of the review's first comment, or None where it has none."""
-    if node.comments is None or not node.comments.nodes:
+    if not node.comments.nodes:
         return None
     return node.comments.nodes[0].body
 

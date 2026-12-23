@@ -1,5 +1,6 @@
 import json
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest
@@ -194,7 +195,12 @@ def test_draft_pull_request_maps() -> None:
 
 def review(number: int, login: str | None, submitted_at: str | None) -> object:
     author = None if login is None else {"login": login}
-    return {"id": f"PRR_{number}", "author": author, "submittedAt": submitted_at}
+    return {
+        "id": f"PRR_{number}",
+        "author": author,
+        "submittedAt": submitted_at,
+        "comments": {"nodes": []},
+    }
 
 
 def reviews_page(nodes: list[object], has_next: bool, cursor: str | None) -> str:
@@ -216,7 +222,7 @@ def test_read_reviews_from_the_recording() -> None:
         *["babakks"] * 4,
         "BagToad",
     ]
-    assert reviews[0] == SubmittedReview(
+    assert replace(reviews[0], first_comment_body=None) == SubmittedReview(
         "PRR_kwDODKw3uc8AAAABYkADsA",
         "copilot-pull-request-reviewer",
         datetime(2026, 11, 17, 17, 25, 19, tzinfo=UTC),
@@ -239,12 +245,14 @@ def test_read_reviews_gives_the_first_comment_of_each() -> None:
     assert empty is None
 
 
-def test_reviews_without_the_comments_key_have_no_first_comment() -> None:
-    host = host_for(
-        ExpectedCall(reviews_argv(PAGE_SIZE), result(load_fixture("reviews.json")))
-    )
+def test_reviews_without_the_comments_key_fail() -> None:
+    recorded = json.loads(load_fixture("squadron-reviews.json"))
+    for node in recorded["data"]["repository"]["pullRequest"]["reviews"]["nodes"]:
+        del node["comments"]
+    call = ExpectedCall(reviews_argv(PAGE_SIZE), result(json.dumps(recorded)))
 
-    assert {r.first_comment_body for r in host.read_reviews(REF)} == {None}
+    with pytest.raises(HostError, match="comments"):
+        host_for(call).read_reviews(REF)
 
 
 def test_two_pages_of_reviews_join_without_pending_ones() -> None:
