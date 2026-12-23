@@ -118,11 +118,6 @@ ERROR_CASES = [
         'repositories."github.com/a/b".reviewers',
     ),
     (
-        "empty reviewers",
-        section("github.com/a/b", "[]"),
-        'repositories."github.com/a/b".reviewers',
-    ),
-    (
         "empty entry",
         section("github.com/a/b", '[""]'),
         'repositories."github.com/a/b".reviewers',
@@ -163,8 +158,17 @@ def test_keys_equal_after_lowercasing_name_both(tmp_path: Path) -> None:
     assert 'repositories."github.com/A/B"' in str(raised.value)
 
 
+def test_reviewers_may_be_empty(tmp_path: Path) -> None:
+    path = write(tmp_path, section("github.com/a/b", "[]"))
+
+    config = load_config(path)
+
+    (repository,) = config.repositories.values()
+    assert repository.reviewers == []
+
+
 def test_error_names_key_as_written(tmp_path: Path) -> None:
-    path = write(tmp_path, section("GitHub.com/Cli/Cli", "[]"))
+    path = write(tmp_path, section("GitHub.com/Cli/Cli", '[""]'))
     with pytest.raises(ConfigError) as raised:
         load_config(path)
     assert 'repositories."GitHub.com/Cli/Cli".reviewers' in str(raised.value)

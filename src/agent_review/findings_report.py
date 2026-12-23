@@ -19,6 +19,7 @@ MARK_OUTDATED = "[outdated]"
 MARK_ANSWERED = "[answered by the operator]"
 MARK_UNTRUSTED = "[not given to the worker]"
 NO_VALUE = "-"
+NO_REVIEWERS = "nobody"
 
 
 def render_findings_report(state: ReviewState) -> str:
@@ -96,7 +97,8 @@ def _round_line(round_: Round) -> str:
 
 def _summary(state: ReviewState) -> str:
     """The `Findings` line and, when threads were left out, the `Left out` line."""
-    reviewers = ", ".join(escape(login) for login in state.context.repository.reviewers)
+    allowed = state.context.repository.reviewers
+    reviewers = ", ".join(escape(login) for login in allowed) or NO_REVIEWERS
     count = len(state.selection.findings)
     lines = [f"Findings: {count}   (unresolved threads started by: {reviewers})"]
     excluded = state.selection.excluded

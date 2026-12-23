@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from agent_review.errors import RoundRecordError
@@ -179,3 +180,12 @@ def test_marks_bodies_and_left_out() -> None:
     assert "Findings: 3" in text
     assert "Left out: 1 unresolved thread started by: stranger" in text
     assert "hidden excluded body" not in text
+
+
+def test_summary_names_nobody_with_no_reviewers() -> None:
+    empty = state([])
+    context = replace(empty.context, repository=repository_config([]))
+
+    text = render_findings_report(replace(empty, context=context))
+
+    assert "started by: nobody" in text
