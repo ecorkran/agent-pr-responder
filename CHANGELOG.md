@@ -30,12 +30,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A container image (`Dockerfile`, four stages: `build`, `base`, `test`, `runtime`) for one agent-review per person, with `docs/container.md` on building, mounting, signing in, running, updating and what the worker user can reach. In it agent-review runs as root and the worker as an unprivileged `worker` user (`AGENT_REVIEW_WORKER_USER`, refused when half set up); `CommandRunner.run` gains `run_as`, and the worktree is handed to the worker user.
 - A startup check in `respond` and `watch` that the worker user cannot read or enter the sign-ins, the configuration or the home directory, and cannot write the state directory; a failure is an `error:` line naming the path, before any host call.
 - The worker user's processes are ended (group kill, then every process of that user) at the start and the end of every run, so nothing the worker leaves behind outlives the round.
+- A review posted by `sq review pr --post --inline` under the operator's login is answered like an allowed reviewer's: its threads are findings (marked `[squadron]`) and it starts one round.
 
 ### Changed
 - `squadron-ai` pinned to 0.26.0 (was 0.24.38).
 - Command runner: working directory, stdin text, and the child's process group killed however a command ends.
 - `respond` takes the run lock before any host call; a real round also needs `user.name` and `user.email` in git's global configuration. `HOME` must be set.
 - Git calls on a worktree name their repository and build the index afresh, so a worker that rewrites `.git`, `commondir` or the index cannot change what is committed.
+- `reviewers` may be an empty list, for a repository only Squadron reviews.
 
 ### Fixed
 - A repository whose section sets `merge_method = "none"` no longer gets the sentence on how to turn merging on in its ready lines.
