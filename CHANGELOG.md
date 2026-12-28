@@ -33,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A review posted by `sq review pr --post --inline` under the operator's login is answered like an allowed reviewer's: its threads are findings (marked `[squadron]`) and it starts one round.
 
 ### Changed
-- `squadron-ai` pinned to 0.26.9 (was 0.24.38). On macOS and on Linux 6.12 or later, the worker can stop only processes it started, and cannot use `sudo`; elsewhere it logs one warning.
+- `squadron-ai` pinned to 0.26.10 (was 0.24.38). On macOS and on Linux 6.12 or later, the worker can stop only processes it started, and cannot use `sudo`; elsewhere it logs one warning.
 - Command runner: working directory, stdin text, and the child's process group killed however a command ends.
 - `respond` takes the run lock before any host call; a real round also needs `user.name` and `user.email` in git's global configuration. `HOME` must be set.
 - Git calls on a worktree name their repository and build the index afresh, so a worker that rewrites `.git`, `commondir` or the index cannot change what is committed.
