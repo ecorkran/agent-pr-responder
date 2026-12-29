@@ -2,7 +2,7 @@
 docType: guide
 project: agent-pr-responder
 dateCreated: 20261207
-dateUpdated: 20261207
+dateUpdated: 20261229
 status: complete
 ---
 
@@ -14,13 +14,32 @@ agent-pr-responder has run only against github.com. This is the order to prove i
 
 ## 1. Install
 
+If you only want to run it, install it as the [README](../README.md) says and go to step 2.
+
+To keep a copy on your own host that you can change, make an empty repository there, then:
+
 ```
-git clone <the fork's URL> && cd <its folder>
+git clone https://github.com/ecorkran/agent-pr-responder.git
+cd agent-pr-responder
+git remote rename origin upstream
+git remote add origin <YOUR-REPOSITORY-URL>
+git push -u origin main
 uv tool install --force .
 agent-pr-responder --help
 ```
 
 The help must list `findings`, `respond`, `end`, `report` and `watch`.
+
+To bring in later versions:
+
+```
+git checkout main && git pull
+git fetch upstream && git merge upstream/main
+git push
+uv tool install --force .
+```
+
+If your `main` takes changes only through pull requests, merge the update with a merge commit. A squash makes later updates conflict. Keep your own settings in the configuration file, which is outside the repository.
 
 ## 2. Sign in
 

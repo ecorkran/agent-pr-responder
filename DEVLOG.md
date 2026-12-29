@@ -11,6 +11,7 @@ Format: `## YYYYMMDD` followed by brief notes (1-3 lines per session). Update `d
 ---
 
 ## 20261229
+- Published: the repository is public, with a README. The history of the planning documents and guides starts at the publication, so commit ids quoted in older documents and entries, and pull requests 2 and 3, are from before it and are not in this repository.
 - Slice 110 `one-shared-instance-as-a-github-app` designed ahead of slice 109 (pipeline P4, run `run-20261229-p4-acbf7ed0`; reviews FAIL twice, valid findings fixed, no third review by the PM's standing answer). Slices 111 (several teams) and 112 (ask from the pull request) added to the plan. Architecture, slice 109 and the agent system reference edited to match. Implementation not started.
 - Checked on the scratch repository with a workflow's token: with `contents: read` it can comment and reply, not resolve or push; with `contents: write` it can also resolve, push and merge. `viewerPermission` is null for an app. A Copilot review asked for that way exits 0 and is not recorded.
 - Renamed `agent-review` to `agent-pr-responder` in PR 3 (review PASS, merged as 6bcc20f): package, command, configuration and state directories, container paths and the GitHub repository. Round records under the old marker are still read. Suite 1088 passed, 19 skipped. The container was not rebuilt: Docker Desktop answered with an error. The local folder stays `agent-kit` and the Context Forge project `review-agent`.
