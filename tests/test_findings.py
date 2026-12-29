@@ -2,16 +2,16 @@ from datetime import UTC, datetime
 
 import pytest
 
-from agent_review.errors import FindingError
-from agent_review.findings import (
+from agent_pr_responder.errors import FindingError
+from agent_pr_responder.findings import (
     FindingSelection,
     select_findings,
     unanswered_findings,
 )
-from agent_review.host.github import PAGE_SIZE, GitHubHost
-from agent_review.host.port import Operator, ReviewThread, ThreadComment
-from agent_review.squadron_marker import pull_request_key
-from agent_review.target import PullRequestRef
+from agent_pr_responder.host.github import PAGE_SIZE, GitHubHost
+from agent_pr_responder.host.port import Operator, ReviewThread, ThreadComment
+from agent_pr_responder.squadron_marker import pull_request_key
+from agent_pr_responder.target import PullRequestRef
 from tests.support.gh import REF as RECORDED_CALL_REF
 from tests.support.gh import result, threads_argv
 from tests.support.replaying_runner import (

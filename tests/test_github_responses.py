@@ -3,14 +3,14 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from agent_review.host.github_responses import (
+from agent_pr_responder.host.github_responses import (
     CommentsResponse,
     PullRequestResponse,
     ReviewsResponse,
     ThreadsResponse,
     ViewerResponse,
 )
-from agent_review.host.port import RepositoryPermission
+from agent_pr_responder.host.port import RepositoryPermission
 from tests.support.replaying_runner import load_fixture
 
 

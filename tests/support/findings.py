@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from agent_review.findings import Finding, FindingComment
-from agent_review.host.port import ThreadComment
+from agent_pr_responder.findings import Finding, FindingComment
+from agent_pr_responder.host.port import ThreadComment
 
 CREATED_AT = datetime(2026, 11, 27, tzinfo=UTC)
 

@@ -1,4 +1,4 @@
-# One agent-review instance for one person (slice 105, design D9).
+# One agent-pr-responder instance for one person (slice 105, design D9).
 #
 # Stages, in order: `build` (locked dependencies and the package), `base` (what
 # an instance runs on), `test` (the container tests, run as root), `runtime`
@@ -19,7 +19,7 @@ ARG GH_VERSION=2.102.0
 # From the release's checksums file, one per architecture.
 ARG GH_SHA256_AMD64=bb766f710eef8ede859c18578c72c327597cd4c8a85b06001b1f3843c6019386
 ARG GH_SHA256_ARM64=7862c86c72f43df3a2d93ddde6f473285b4e2af61b494849846827e513ef6484
-ENV UV_PROJECT_ENVIRONMENT=/opt/agent-review/.venv \
+ENV UV_PROJECT_ENVIRONMENT=/opt/agent-pr-responder/.venv \
     UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=never
 COPY --from=uv /uv /usr/local/bin/uv
@@ -47,7 +47,7 @@ FROM ${PYTHON_IMAGE} AS base
 # which is mode 700, so this user cannot read them.
 ARG WORKER_ID=10001
 # git comes from the Debian archive and is not pinned to a package version,
-# which the archive stops serving at its next update; agent-review checks git's
+# which the archive stops serving at its next update; agent-pr-responder checks git's
 # version itself.
 RUN apt-get update \
     && apt-get install --no-install-recommends -y ca-certificates git \
@@ -57,19 +57,19 @@ RUN apt-get update \
     && chmod 700 /root
 COPY --from=uv /uv /uvx /usr/local/bin/
 COPY --from=build /usr/local/bin/gh /usr/local/bin/gh
-COPY --from=build /opt/agent-review /opt/agent-review
-ENV PATH="/opt/agent-review/.venv/bin:${PATH}" \
+COPY --from=build /opt/agent-pr-responder /opt/agent-pr-responder
+ENV PATH="/opt/agent-pr-responder/.venv/bin:${PATH}" \
     XDG_STATE_HOME=/var/lib \
-    AGENT_REVIEW_WORKER_USER=worker \
+    AGENT_PR_RESPONDER_WORKER_USER=worker \
     PYTHONUNBUFFERED=1
-ENTRYPOINT ["agent-review"]
+ENTRYPOINT ["agent-pr-responder"]
 CMD ["watch"]
 
 FROM base AS test
-ENV UV_PROJECT_ENVIRONMENT=/opt/agent-review/.venv \
+ENV UV_PROJECT_ENVIRONMENT=/opt/agent-pr-responder/.venv \
     UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=never
-WORKDIR /opt/agent-review-tests
+WORKDIR /opt/agent-pr-responder-tests
 COPY pyproject.toml uv.lock ./
 COPY src ./src
 RUN uv sync --frozen --no-editable

@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from agent_review.errors import WorkspaceError
-from agent_review.workspace.repository_env import clone_repository_env
+from agent_pr_responder.errors import WorkspaceError
+from agent_pr_responder.workspace.repository_env import clone_repository_env
 from tests.support.git_repos import commit_file, git
 from tests.support.recording_runner import RecordingRunner, git_subcommand
 from tests.support.replaying_runner import RecordedCall

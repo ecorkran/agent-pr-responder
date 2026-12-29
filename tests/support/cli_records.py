@@ -5,8 +5,8 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime
 
-from agent_review.host.github import PAGE_SIZE
-from agent_review.round_record import (
+from agent_pr_responder.host.github import PAGE_SIZE
+from agent_pr_responder.round_record import (
     SCHEMA_VERSION,
     Round,
     RoundRecord,

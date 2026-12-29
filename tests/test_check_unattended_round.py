@@ -4,10 +4,10 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from agent_review.errors import RoundRefusedError
-from agent_review.host.port import SubmittedReview
-from agent_review.round import check_unattended_round
-from agent_review.round_record import (
+from agent_pr_responder.errors import RoundRefusedError
+from agent_pr_responder.host.port import SubmittedReview
+from agent_pr_responder.round import check_unattended_round
+from agent_pr_responder.round_record import (
     SCHEMA_VERSION,
     Outcome,
     OutcomeResult,

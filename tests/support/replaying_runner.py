@@ -6,13 +6,13 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from agent_review.errors import (
+from agent_pr_responder.errors import (
     CommandDirectoryError,
     CommandOutputError,
     CommandStartError,
     CommandTimedOutError,
 )
-from agent_review.process import CommandResult, OsUser
+from agent_pr_responder.process import CommandResult, OsUser
 
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures" / "github"
 

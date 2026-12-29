@@ -1,6 +1,6 @@
 import pytest
 
-from agent_review.terminal_escape import escape_control_characters
+from agent_pr_responder.terminal_escape import escape_control_characters
 
 
 @pytest.mark.parametrize(

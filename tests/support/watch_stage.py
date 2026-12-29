@@ -6,9 +6,9 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from agent_review.host.port import Operator
-from agent_review.utc_time import format_utc
-from agent_review.watch import Watcher
+from agent_pr_responder.host.port import Operator
+from agent_pr_responder.utc_time import format_utc
+from agent_pr_responder.watch import Watcher
 from tests.support.config_text import section, watch_table
 from tests.support.host_setup import REVIEWER
 from tests.support.pull_request_hosts import PullRequestHosts

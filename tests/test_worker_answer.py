@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_review.worker import WorkerAnswer, read_answer, validate_answer
+from agent_pr_responder.worker import WorkerAnswer, read_answer, validate_answer
 from tests.support.findings import finding
 
 FIXTURE = Path(__file__).parent / "fixtures" / "worker" / "final-message.txt"

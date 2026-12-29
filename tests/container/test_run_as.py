@@ -1,4 +1,4 @@
-"""A command in the worktree runs as the worker user; agent-review's git does not."""
+"""A command in the worktree runs as the worker user; the operator's git does not."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-from agent_review.process import OsUser
+from agent_pr_responder.process import OsUser
 from tests.container.support import container_workspace, switching_runner
 from tests.support.workspace_setup import locked_worktree, pull_request
 
@@ -33,7 +33,7 @@ def test_a_command_runs_as_the_worker_user(
     }
 
 
-def test_agent_reviews_own_git_calls_run_as_root(
+def test_agent_pr_responders_own_git_calls_run_as_root(
     worker_user: OsUser, state_parent: Path
 ) -> None:
     runner = switching_runner()

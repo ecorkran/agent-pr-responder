@@ -7,21 +7,21 @@ from pathlib import Path
 
 import pytest
 
-from agent_review.config import load_config, merge_method_hint
-from agent_review.host.port import (
+from agent_pr_responder.config import load_config, merge_method_hint
+from agent_pr_responder.host.port import (
     ChecksState,
     MergeReadiness,
     MergeState,
     PullRequestState,
 )
-from agent_review.respond_report import render_respond_report
-from agent_review.round import CRASHED_ROUND_REASON, RoundRun, run_round
-from agent_review.round_record import OutcomeResult, RoundState, Verdict
-from agent_review.squadron_marker import pull_request_key
-from agent_review.target import PullRequestRef
-from agent_review.terminal_escape import escape_control_characters
-from agent_review.watch import PollResult
-from agent_review.watch import watcher as watcher_module
+from agent_pr_responder.respond_report import render_respond_report
+from agent_pr_responder.round import CRASHED_ROUND_REASON, RoundRun, run_round
+from agent_pr_responder.round_record import OutcomeResult, RoundState, Verdict
+from agent_pr_responder.squadron_marker import pull_request_key
+from agent_pr_responder.target import PullRequestRef
+from agent_pr_responder.terminal_escape import escape_control_characters
+from agent_pr_responder.watch import PollResult
+from agent_pr_responder.watch import watcher as watcher_module
 from tests.support.host_setup import (
     add_review,
     answer_threads,

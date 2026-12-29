@@ -3,7 +3,7 @@
 from dataclasses import replace
 from pathlib import Path
 
-from agent_review.round_record import RoundState, Verdict
+from agent_pr_responder.round_record import RoundState, Verdict
 from tests.support.git_repos import git
 from tests.support.hand_off_stage import (
     SECOND_READER,

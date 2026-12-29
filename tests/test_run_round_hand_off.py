@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_review.errors import (
+from agent_pr_responder.errors import (
     ChecksFailedError,
     CommandTimedOutError,
     FindingError,
@@ -18,13 +18,13 @@ from agent_review.errors import (
     WorkerError,
     WorkspaceError,
 )
-from agent_review.host.github_rules import read_rules_response
-from agent_review.process import CommandResult, CommandRunner, OsUser
-from agent_review.round import CRASHED_ROUND_REASON, RoundRun, WriteKind
-from agent_review.round_record import RoundState, Verdict
-from agent_review.workspace import CloneSnapshot, workspace
-from agent_review.workspace.end_run import end_run
-from agent_review.workspace.workspace_paths import WorkspacePaths
+from agent_pr_responder.host.github_rules import read_rules_response
+from agent_pr_responder.process import CommandResult, CommandRunner, OsUser
+from agent_pr_responder.round import CRASHED_ROUND_REASON, RoundRun, WriteKind
+from agent_pr_responder.round_record import RoundState, Verdict
+from agent_pr_responder.workspace import CloneSnapshot, workspace
+from agent_pr_responder.workspace.end_run import end_run
+from agent_pr_responder.workspace.workspace_paths import WorkspacePaths
 from tests.support.git_repos import commit_file, git
 from tests.support.hand_off_stage import (
     AFTER_AGE,

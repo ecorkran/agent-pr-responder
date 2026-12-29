@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 from pathlib import Path
 
-from agent_review.round_record import Round, RoundState
+from agent_pr_responder.round_record import Round, RoundState
 from tests.support.recording_host import HostMethod
 from tests.support.round_helpers import NOW
 from tests.support.run_stage import REVIEW_ID, RunStage, run_stage

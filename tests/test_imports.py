@@ -2,21 +2,21 @@ import subprocess
 import sys
 
 MODULES = [
-    "agent_review.review_state",
-    "agent_review.config",
-    "agent_review.target",
-    "agent_review.process",
-    "agent_review.host.port",
-    "agent_review.host.github",
-    "agent_review.findings",
-    "agent_review.round_record",
-    "agent_review.round",
-    "agent_review.end",
-    "agent_review.measure",
-    "agent_review.workspace",
-    "agent_review.worker",
-    "agent_review.worker_user",
-    "agent_review.watch",
+    "agent_pr_responder.review_state",
+    "agent_pr_responder.config",
+    "agent_pr_responder.target",
+    "agent_pr_responder.process",
+    "agent_pr_responder.host.port",
+    "agent_pr_responder.host.github",
+    "agent_pr_responder.findings",
+    "agent_pr_responder.round_record",
+    "agent_pr_responder.round",
+    "agent_pr_responder.end",
+    "agent_pr_responder.measure",
+    "agent_pr_responder.workspace",
+    "agent_pr_responder.worker",
+    "agent_pr_responder.worker_user",
+    "agent_pr_responder.watch",
 ]
 
 
@@ -25,7 +25,8 @@ def test_library_modules_do_not_import_cli_or_typer() -> None:
         "import importlib, sys\n"
         f"for name in {MODULES!r}:\n"
         "    importlib.import_module(name)\n"
-        "print(sorted(m for m in ('typer', 'agent_review.cli') if m in sys.modules))\n"
+        "unwanted = ('typer', 'agent_pr_responder.cli')\n"
+        "print(sorted(m for m in unwanted if m in sys.modules))\n"
     )
     completed = subprocess.run(
         [sys.executable, "-c", code], capture_output=True, text=True, check=True

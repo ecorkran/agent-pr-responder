@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from agent_review.process import OsUser
-from agent_review.workspace import Worktree
-from agent_review.workspace.clone_snapshot import compare_clone_snapshots
+from agent_pr_responder.process import OsUser
+from agent_pr_responder.workspace import Worktree
+from agent_pr_responder.workspace.clone_snapshot import compare_clone_snapshots
 from tests.container.support import container_workspace
 from tests.support.git_repos import git
 from tests.support.workspace_setup import LocalWorkspace, locked_worktree, pull_request

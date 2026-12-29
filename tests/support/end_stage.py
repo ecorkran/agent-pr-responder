@@ -5,9 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from agent_review.end import EndRun, end_pull_request
-from agent_review.host.port import ChecksState, MergeReadiness, MergeState
-from agent_review.round_record import OutcomeResult, Round, Verdict
+from agent_pr_responder.end import EndRun, end_pull_request
+from agent_pr_responder.host.port import ChecksState, MergeReadiness, MergeState
+from agent_pr_responder.round_record import OutcomeResult, Round, Verdict
 from tests.support.end_rounds import finished_round, resolved_thread
 from tests.support.recording_host import HostMethod, RecordingHost
 from tests.support.round_helpers import fixed_clock

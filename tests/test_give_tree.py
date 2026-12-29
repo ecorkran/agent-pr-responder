@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from agent_review.errors import WorkspaceError
-from agent_review.process import OsUser, find_os_user
-from agent_review.workspace.give_tree import give_tree
+from agent_pr_responder.errors import WorkspaceError
+from agent_pr_responder.process import OsUser, find_os_user
+from agent_pr_responder.workspace.give_tree import give_tree
 
 
 def current_user() -> OsUser:

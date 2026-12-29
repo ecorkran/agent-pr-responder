@@ -2,9 +2,9 @@ from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
-from agent_review.errors import RoundRecordError
-from agent_review.host.port import Operator, PullRequestComment
-from agent_review.round_record import (
+from agent_pr_responder.errors import RoundRecordError
+from agent_pr_responder.host.port import Operator, PullRequestComment
+from agent_pr_responder.round_record import (
     ROUND_RECORD_MARKER,
     Outcome,
     OutcomeResult,
@@ -16,7 +16,7 @@ from agent_review.round_record import (
     parse_round_record,
     render_round_record,
 )
-from agent_review.round_record.marker import DETAILS_TAG
+from agent_pr_responder.round_record.marker import DETAILS_TAG
 from tests.support.replaying_runner import load_fixture
 
 OPERATOR = Operator("github.com", "operator-login")
@@ -187,6 +187,16 @@ def test_find_ignores_other_author() -> None:
 def test_marker_below_first_line_is_not_a_record() -> None:
     lookup = find_round_record([comment(f"note\n{ROUND_RECORD_MARKER}")], OPERATOR)
     assert (lookup.record, lookup.error, lookup.ignored_count) == (None, None, 0)
+
+
+def test_a_record_with_the_earlier_marker_is_found() -> None:
+    body = load_fixture("round-record-slice-102.md")
+    assert body.startswith("<!-- agent-review:round-record -->")
+    lookup = find_round_record([comment(body)], OPERATOR)
+    assert lookup.error is None
+    assert lookup.record is not None
+    assert len(lookup.record.rounds) == 2
+    assert render_round_record(lookup.record).startswith(ROUND_RECORD_MARKER)
 
 
 def test_render_uses_the_parsers_details_tag() -> None:

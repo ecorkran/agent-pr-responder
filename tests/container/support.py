@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from agent_review.process import CommandResult, OsUser, SubprocessCommandRunner
+from agent_pr_responder.process import CommandResult, OsUser, SubprocessCommandRunner
 from tests.support.recording_runner import RecordingRunner
 from tests.support.replaying_runner import RecordedCall
 from tests.support.workspace_setup import LocalWorkspace, local_workspace

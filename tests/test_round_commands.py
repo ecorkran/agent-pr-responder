@@ -4,16 +4,16 @@ from pathlib import Path
 
 import pytest
 
-from agent_review.errors import ChecksFailedError, SetupFailedError
-from agent_review.round.command_outcome import CommandOutcome
-from agent_review.round.round_commands import (
+from agent_pr_responder.errors import ChecksFailedError, SetupFailedError
+from agent_pr_responder.round.command_outcome import CommandOutcome
+from agent_pr_responder.round.round_commands import (
     own_review_ran,
     run_checks,
     run_own_review,
     run_setup,
 )
-from agent_review.workspace import Worktree
-from agent_review.workspace.repository_env import (
+from agent_pr_responder.workspace import Worktree
+from agent_pr_responder.workspace.repository_env import (
     clone_repository_env,
     worktree_repository_env,
 )
@@ -139,7 +139,7 @@ def test_check_problems_are_recorded(worktree: Worktree) -> None:
     section = repository(
         checks=[
             python("import time; time.sleep(10)"),
-            ["no-such-program-agent-review"],
+            ["no-such-program-agent-pr-responder"],
             python("import sys; sys.stdout.buffer.write(b'\\xff')"),
         ],
         command_timeout_seconds=1,
@@ -154,7 +154,7 @@ def test_environment_cwd_and_progress_lines(
 ) -> None:
     runner = RecordingRunner()
     worktree, _ = real_worktree(tmp_path, runner)
-    with caplog.at_level(logging.INFO, logger="agent_review"):
+    with caplog.at_level(logging.INFO, logger="agent_pr_responder"):
         run_setup(worktree, repository(setup=["true"]))
         checks(worktree, ["true"], ["false"])
     commands = [call for call in runner.calls if call.argv[0] != "git"]

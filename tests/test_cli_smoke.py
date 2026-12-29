@@ -1,6 +1,6 @@
 from typer.testing import CliRunner
 
-from agent_review.cli import app
+from agent_pr_responder.cli import app
 
 
 def test_help_exits_zero() -> None:

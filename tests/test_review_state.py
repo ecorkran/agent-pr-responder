@@ -3,15 +3,15 @@ from pathlib import Path
 
 import pytest
 
-from agent_review.errors import (
-    AgentReviewError,
+from agent_pr_responder.errors import (
+    AgentPrResponderError,
     ConfigError,
     RepositoryNotConfiguredError,
     TargetError,
 )
-from agent_review.host.github import PAGE_SIZE, GitHubHost
-from agent_review.host.port import Operator
-from agent_review.review_state import (
+from agent_pr_responder.host.github import PAGE_SIZE, GitHubHost
+from agent_pr_responder.host.port import Operator
+from agent_pr_responder.review_state import (
     read_findings,
     read_review_state,
     read_round_context,
@@ -62,7 +62,7 @@ def test_refused_before_any_host_call(
     tmp_path: Path,
     url: str,
     make_path: Callable[[Path], Path],
-    error: type[AgentReviewError],
+    error: type[AgentPrResponderError],
 ) -> None:
     host = GitHubHost(failing_runner(), PAGE_SIZE)
     with pytest.raises(error):

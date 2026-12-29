@@ -7,7 +7,7 @@ import stat
 import sys
 from pathlib import Path
 
-from agent_review.process import OsUser
+from agent_pr_responder.process import OsUser
 from tests.container.support import (
     container_workspace,
     switching_runner,

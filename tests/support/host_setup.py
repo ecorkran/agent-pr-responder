@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from agent_review.host.port import PullRequestComment, SubmittedReview
-from agent_review.round_record import (
+from agent_pr_responder.host.port import PullRequestComment, SubmittedReview
+from agent_pr_responder.round_record import (
     SCHEMA_VERSION,
     Round,
     RoundRecord,

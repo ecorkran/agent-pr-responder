@@ -2,9 +2,9 @@ import json
 
 import pytest
 
-from agent_review.errors import HostError
-from agent_review.host.gh_calls import MAX_PAGES
-from agent_review.host.github import GitHubHost
+from agent_pr_responder.errors import HostError
+from agent_pr_responder.host.gh_calls import MAX_PAGES
+from agent_pr_responder.host.github import GitHubHost
 from tests.support.gh import REF, result, threads_argv
 from tests.support.pages import thread_node, threads_page
 from tests.support.replaying_runner import (

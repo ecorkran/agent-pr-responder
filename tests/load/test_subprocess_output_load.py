@@ -7,7 +7,7 @@ runner that reads one stream at a time; this asserts it finishes in time.
 import sys
 import time
 
-from agent_review.process import SubprocessCommandRunner
+from agent_pr_responder.process import SubprocessCommandRunner
 
 OUTPUT_BYTES = 8 * 1024 * 1024
 TIME_BOUND_SECONDS = 10.0

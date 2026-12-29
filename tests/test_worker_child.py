@@ -30,8 +30,8 @@ from squadron.providers.profiles import (
 from squadron.providers.registry import get_provider
 from squadron.tools import resolve_effective_tools
 
-from agent_review.errors import WorkerError
-from agent_review.worker import (
+from agent_pr_responder.errors import WorkerError
+from agent_pr_responder.worker import (
     WORKER_INSTRUCTIONS,
     WorkerRequest,
     WorkerResponse,
@@ -220,7 +220,7 @@ def test_child_ends_when_its_parent_is_killed() -> None:
 
 def test_importing_child_loads_no_squadron() -> None:
     code = (
-        "import sys, agent_review.worker.child\n"
+        "import sys, agent_pr_responder.worker.child\n"
         "print(sorted(m for m in sys.modules if m.split('.')[0] == 'squadron'))\n"
     )
     completed = subprocess.run(

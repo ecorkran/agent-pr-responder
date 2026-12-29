@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from agent_review.errors import IsolationError
-from agent_review.process import OsUser
-from agent_review.worker_user import WORKER_USER_VARIABLE, resolve_worker_user
+from agent_pr_responder.errors import IsolationError
+from agent_pr_responder.process import OsUser
+from agent_pr_responder.worker_user import WORKER_USER_VARIABLE, resolve_worker_user
 
 ROOT = 0
 NOT_ROOT = 1000

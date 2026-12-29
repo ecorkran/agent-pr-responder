@@ -8,19 +8,19 @@ from pathlib import Path
 
 import pytest
 
-from agent_review.errors import (
+from agent_pr_responder.errors import (
     CommandDirectoryError,
     CommandOutputError,
     CommandStartError,
     CommandTimedOutError,
 )
-from agent_review.process import SubprocessCommandRunner, subprocess_runner
+from agent_pr_responder.process import SubprocessCommandRunner, subprocess_runner
 
 RUNNER = SubprocessCommandRunner()
 TIMEOUT_SECONDS = 3
 GONE_BOUND_SECONDS = 5.0
 POLL_SECONDS = 0.1
-PARENT_ONLY_VARIABLE = "AGENT_REVIEW_TEST_PARENT_ONLY"
+PARENT_ONLY_VARIABLE = "AGENT_PR_RESPONDER_TEST_PARENT_ONLY"
 PROMPT_RETURN_BOUND_SECONDS = 5.0
 BACKGROUND_SLEEP_SECONDS = 30
 PATCHED_REAP_SECONDS = 0.3
@@ -33,8 +33,8 @@ def python(code: str) -> list[str]:
 
 
 def test_missing_program() -> None:
-    with pytest.raises(CommandStartError, match="no-such-program-agent-review"):
-        RUNNER.run(["no-such-program-agent-review"], timeout=5)
+    with pytest.raises(CommandStartError, match="no-such-program-agent-pr-responder"):
+        RUNNER.run(["no-such-program-agent-pr-responder"], timeout=5)
 
 
 def test_env_replaces_parent_environment(monkeypatch: pytest.MonkeyPatch) -> None:

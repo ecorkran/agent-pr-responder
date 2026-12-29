@@ -13,11 +13,11 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner, Result
 
-from agent_review import cli
-from agent_review.cli import app
-from agent_review.process import OsUser
-from agent_review.worker_user import WORKER_USER_VARIABLE
-from agent_review.workspace import Workspace
+from agent_pr_responder import cli
+from agent_pr_responder.cli import app
+from agent_pr_responder.process import OsUser
+from agent_pr_responder.worker_user import WORKER_USER_VARIABLE
+from agent_pr_responder.workspace import Workspace
 from tests import test_cli, test_cli_end, test_cli_report
 from tests.support.dry_round_setup import URL
 from tests.support.replaying_runner import (
@@ -119,7 +119,7 @@ def test_not_root_without_the_variable_gets_to_the_configuration(
 
 
 def config_path_under(home: Path) -> Path:
-    return home / ".config" / "agent-review" / "config.toml"
+    return home / ".config" / "agent-pr-responder" / "config.toml"
 
 
 def run_findings(home: Path) -> Result:

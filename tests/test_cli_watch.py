@@ -7,12 +7,12 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner, Result
 
-from agent_review import cli
-from agent_review.cli import app
-from agent_review.host.github import PAGE_SIZE
-from agent_review.respond_report import render_respond_report
-from agent_review.round import RoundRun
-from agent_review.watch import watcher as watcher_module
+from agent_pr_responder import cli
+from agent_pr_responder.cli import app
+from agent_pr_responder.host.github import PAGE_SIZE
+from agent_pr_responder.respond_report import render_respond_report
+from agent_pr_responder.round import RoundRun
+from agent_pr_responder.watch import watcher as watcher_module
 from tests.support.config_text import section, watch_table
 from tests.support.dry_round_setup import (
     REVIEWER,
@@ -49,7 +49,7 @@ HOST_LINE = f"watching github.com: {KEY}\n"
 
 
 def write_config(home: Path, text: str = WATCHED) -> None:
-    path = home / ".config" / "agent-review" / "config.toml"
+    path = home / ".config" / "agent-pr-responder" / "config.toml"
     path.parent.mkdir(parents=True)
     path.write_text(text, encoding="utf-8")
 
@@ -142,7 +142,9 @@ def test_once_with_a_failed_listing_exits_1(tmp_path: Path) -> None:
     )
     outcome = invoke(tmp_path, runner, "watch", "--once")
     assert outcome.exit_code == 1
-    logged = "agent_review.watch.watcher: cannot list pull requests on github.com:"
+    logged = (
+        "agent_pr_responder.watch.watcher: cannot list pull requests on github.com:"
+    )
     assert logged in outcome.stderr
     assert "something broke" in outcome.stderr
     runner.assert_all_called()

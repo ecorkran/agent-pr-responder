@@ -4,10 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from agent_review.errors import HostWriteError, PushFailedError
-from agent_review.host.port import HostPort, ReviewThread, ThreadComment
-from agent_review.target import PullRequestRef
-from agent_review.workspace import CommitIdentity
+from agent_pr_responder.errors import HostWriteError, PushFailedError
+from agent_pr_responder.host.port import HostPort, ReviewThread, ThreadComment
+from agent_pr_responder.target import PullRequestRef
+from agent_pr_responder.workspace import CommitIdentity
 from tests.support.findings import CREATED_AT
 from tests.support.recording_host import HostMethod
 from tests.support.round_helpers import (

@@ -7,9 +7,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from agent_review.process import CommandRunner
-from agent_review.round import RoundRun, run_round
-from agent_review.round_record import Round, RoundState
+from agent_pr_responder.process import CommandRunner
+from agent_pr_responder.round import RoundRun, run_round
+from agent_pr_responder.round_record import Round, RoundState
 from tests.support.config_text import section
 from tests.support.host_setup import (
     REVIEW_ID,

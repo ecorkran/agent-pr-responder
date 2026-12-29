@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from agent_review.config import MERGE_METHOD_KEY
-from agent_review.end import EndDecision, EndKind, EndRun
-from agent_review.end_report import render_end_report
-from agent_review.host.port import ChecksState, MergeMethod
+from agent_pr_responder.config import MERGE_METHOD_KEY
+from agent_pr_responder.end import EndDecision, EndKind, EndRun
+from agent_pr_responder.end_report import render_end_report
+from agent_pr_responder.host.port import ChecksState, MergeMethod
 from tests.support.end_stage import EndStage, end_stage
 from tests.support.run_stage import run_stage
 
