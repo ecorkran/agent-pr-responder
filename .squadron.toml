@@ -1,0 +1,7 @@
+"checks.commands" = [
+  "uv run ruff format --check",
+  "uv run ruff check",
+  "uv run pyright",
+  "uv run pytest",
+]
+"checks.timeout_s" = 1800
