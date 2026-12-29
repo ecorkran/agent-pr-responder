@@ -26,7 +26,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "pydantic", specifier = "==2.14.4" },
-    { name = "squadron-ai", specifier = "==0.26.9" },
+    { name = "squadron-ai", specifier = "==0.26.12" },
     { name = "typer", specifier = "==0.29.2" },
 ]
 
@@ -1228,7 +1228,7 @@ wheels = [
 
 [[package]]
 name = "squadron-ai"
-version = "0.26.9"
+version = "0.26.12"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "certifi" },
@@ -1249,9 +1249,9 @@ dependencies = [
     { name = "tree-sitter-typescript" },
     { name = "typer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f2/d4/b5146d77623102eb3dfdebf05423128f31a5d1e4bfd3624cafa6261f026a/squadron_ai-0.26.9.tar.gz", hash = "sha256:e563aed1c6d657de82b17b5a584a777acc624f0db89663032bec4c38983078a2", size = 35997822, upload-time = "2026-12-27T20:54:39.506Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/84/b5/89308bb9d0232a8d5d1d8e9d77523b56155950e69d33be44017fe9eff3f7/squadron_ai-0.26.12.tar.gz", hash = "sha256:629373c9603aff7db32e3f3389a964349777ea3b7e21a5bcac0d66dcd1567e73", size = 36261174, upload-time = "2026-12-29T12:28:45.038Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/61/ea/680032961a46525cc8a4712bad36c15fa74e41fbf40317224245d68587b0/squadron_ai-0.26.9-py3-none-any.whl", hash = "sha256:ae1a4415566d409a884250fd329a72f07d9ea08221787c4748f0188608612d22", size = 2004850, upload-time = "2026-12-27T20:54:36.694Z" },
+    { url = "https://files.pythonhosted.org/packages/79/5d/b711cf108ecf009a0b9293547336421107a6c7f7d977d7c9fb66a208aad7/squadron_ai-0.26.12-py3-none-any.whl", hash = "sha256:085f234e413a362f4da6fa02e291807661fc7e336db60ba41325a203b7552eec", size = 2047797, upload-time = "2026-12-29T12:28:42.537Z" },
 ]
 
 [[package]]
