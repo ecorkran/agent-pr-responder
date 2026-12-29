@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-import agent_review.workspace.end_run as end_run_module
-from agent_review.errors import WorkspaceError
-from agent_review.process import CommandResult, OsUser, SubprocessCommandRunner
-from agent_review.workspace import Worktree
-from agent_review.workspace.workspace_paths import lock_path
+import agent_pr_responder.workspace.end_run as end_run_module
+from agent_pr_responder.errors import WorkspaceError
+from agent_pr_responder.process import CommandResult, OsUser, SubprocessCommandRunner
+from agent_pr_responder.workspace import Worktree
+from agent_pr_responder.workspace.workspace_paths import lock_path
 from tests.support.git_repos import commit_file, git
 from tests.support.recording_runner import git_subcommand
 from tests.support.replaying_runner import RecordedCall

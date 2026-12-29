@@ -7,7 +7,7 @@ resolution-markers = [
 ]
 
 [[package]]
-name = "agent-review"
+name = "agent-pr-responder"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

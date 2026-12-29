@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from agent_review.config import RepositoryConfig
-from agent_review.findings import FindingSelection
-from agent_review.host.port import Operator
-from agent_review.review_state import ReviewState
-from agent_review.round import (
+from agent_pr_responder.config import RepositoryConfig
+from agent_pr_responder.findings import FindingSelection
+from agent_pr_responder.host.port import Operator
+from agent_pr_responder.review_state import ReviewState
+from agent_pr_responder.round import (
     CommandOutcome,
     CommandStep,
     PreparedRound,
@@ -14,10 +14,10 @@ from agent_review.round import (
     RoundRun,
     WorkerCallReason,
 )
-from agent_review.round_context import RoundContext
-from agent_review.round_record import RoundRecordLookup
-from agent_review.worker import WorkerAnswer
-from agent_review.workspace import Change
+from agent_pr_responder.round_context import RoundContext
+from agent_pr_responder.round_record import RoundRecordLookup
+from agent_pr_responder.worker import WorkerAnswer
+from agent_pr_responder.workspace import Change
 from tests.support.findings import finding
 from tests.support.workspace_setup import REF, pull_request
 

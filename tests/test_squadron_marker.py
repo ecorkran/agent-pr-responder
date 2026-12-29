@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 from squadron.review.pr_markers import thread_marker
 
-from agent_review.squadron_marker import is_squadron_comment, pull_request_key
-from agent_review.target import PullRequestRef
+from agent_pr_responder.squadron_marker import is_squadron_comment, pull_request_key
+from agent_pr_responder.target import PullRequestRef
 
 THREADS_FIXTURE = Path(__file__).parent / "fixtures/github/squadron-threads.json"
 REF = PullRequestRef("github.com", "acme", "widgets", 83)

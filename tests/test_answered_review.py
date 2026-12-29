@@ -6,19 +6,19 @@ from datetime import UTC, datetime
 
 import pytest
 
-from agent_review.errors import RoundRefusedError
-from agent_review.host.github import PAGE_SIZE, GitHubHost
-from agent_review.host.port import Operator, SubmittedReview
-from agent_review.round import check_unattended_round
-from agent_review.round.answered_review import answered_review
-from agent_review.round_record import (
+from agent_pr_responder.errors import RoundRefusedError
+from agent_pr_responder.host.github import PAGE_SIZE, GitHubHost
+from agent_pr_responder.host.port import Operator, SubmittedReview
+from agent_pr_responder.round import check_unattended_round
+from agent_pr_responder.round.answered_review import answered_review
+from agent_pr_responder.round_record import (
     SCHEMA_VERSION,
     RoundRecord,
     RoundRecordLookup,
     RoundState,
 )
-from agent_review.squadron_marker import pull_request_key
-from agent_review.target import PullRequestRef
+from agent_pr_responder.squadron_marker import pull_request_key
+from agent_pr_responder.target import PullRequestRef
 from tests.support.gh import REF, result, reviews_argv
 from tests.support.replaying_runner import (
     ExpectedCall,

@@ -7,7 +7,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from agent_review.workspace import build_isolated_env
+from agent_pr_responder.workspace import build_isolated_env
 
 IDENTITY = {
     "GIT_AUTHOR_NAME": "test",

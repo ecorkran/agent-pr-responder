@@ -5,14 +5,14 @@ from pathlib import Path
 
 import pytest
 
-from agent_review.errors import (
+from agent_pr_responder.errors import (
     CommandTimedOutError,
     PushFailedError,
     WorkspaceError,
 )
-from agent_review.process import CommandResult, OsUser
-from agent_review.workspace import CommitIdentity
-from agent_review.workspace.repository_env import (
+from agent_pr_responder.process import CommandResult, OsUser
+from agent_pr_responder.workspace import CommitIdentity
+from agent_pr_responder.workspace.repository_env import (
     GIT_COMMON_DIR_VARIABLE,
     GIT_DIR_VARIABLE,
 )
@@ -142,7 +142,7 @@ def test_snapshot_commit_is_on_the_head(tmp_path: Path) -> None:
         shown = git(
             local.paths.clone, "show", "-s", "--format=%P|%an", commit, env=local.env
         )
-        assert shown.strip() == f"{local.head}|agent-review"
+        assert shown.strip() == f"{local.head}|agent-pr-responder"
 
 
 def test_push_moves_the_origin_branch_and_adds_no_ref(tmp_path: Path) -> None:

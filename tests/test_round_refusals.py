@@ -3,22 +3,22 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from agent_review.errors import RoundRecordError, RoundRefusedError
-from agent_review.host.port import (
+from agent_pr_responder.errors import RoundRecordError, RoundRefusedError
+from agent_pr_responder.host.port import (
     Operator,
     PullRequest,
     PullRequestState,
     RepositoryPermission,
 )
-from agent_review.round import check_round_can_start
-from agent_review.round_record import (
+from agent_pr_responder.round import check_round_can_start
+from agent_pr_responder.round_record import (
     SCHEMA_VERSION,
     Round,
     RoundRecord,
     RoundRecordLookup,
     RoundState,
 )
-from agent_review.target import PullRequestRef
+from agent_pr_responder.target import PullRequestRef
 from tests.support.config_text import repository_config
 
 REF = PullRequestRef("github.com", "owner", "name", 7)

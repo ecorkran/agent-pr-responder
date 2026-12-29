@@ -2,14 +2,14 @@
 
 import pytest
 
-from agent_review.end import EndDecision, EndKind, answered_threads, decide_end
-from agent_review.end.decide_end import (
+from agent_pr_responder.end import EndDecision, EndKind, answered_threads, decide_end
+from agent_pr_responder.end.decide_end import (
     DRAFT_REASON,
     NO_CHECK_STATE_REASON,
     PASS_REASON,
 )
-from agent_review.host.port import ChecksState, MergeState, ReviewThread
-from agent_review.round_record import Round, Verdict
+from agent_pr_responder.host.port import ChecksState, MergeState, ReviewThread
+from agent_pr_responder.round_record import Round, Verdict
 from tests.support.end_rounds import (
     HEAD_AFTER,
     HEAD_BEFORE,

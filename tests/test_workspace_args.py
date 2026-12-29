@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_review.workspace import build_git_args, state_dir
+from agent_pr_responder.workspace import build_git_args, state_dir
 
 HOOKS = ["-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false"]
 CREDENTIALS = [
@@ -12,11 +12,13 @@ CREDENTIALS = [
     "-c",
     "credential.helper=!gh auth git-credential",
 ]
-DEFAULT = Path.home() / ".local" / "state" / "agent-review"
+DEFAULT = Path.home() / ".local" / "state" / "agent-pr-responder"
 
 
 def test_absolute_xdg_state_home(tmp_path: Path) -> None:
-    assert state_dir({"XDG_STATE_HOME": str(tmp_path)}) == tmp_path / "agent-review"
+    assert (
+        state_dir({"XDG_STATE_HOME": str(tmp_path)}) == tmp_path / "agent-pr-responder"
+    )
 
 
 @pytest.mark.parametrize(

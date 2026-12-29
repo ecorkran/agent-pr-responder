@@ -5,27 +5,27 @@ from pathlib import Path
 
 import pytest
 
-from agent_review.end import (
+from agent_pr_responder.end import (
     MERGE_ACCEPTED_REASON,
     EndKind,
     merge_not_confirmed_reason,
 )
-from agent_review.errors import (
+from agent_pr_responder.errors import (
     CommandTimedOutError,
     HostError,
     HostWriteError,
     RoundRefusedError,
     WorkspaceError,
 )
-from agent_review.host.port import (
+from agent_pr_responder.host.port import (
     ChecksState,
     MergeMethod,
     MergeReadiness,
     MergeState,
     PullRequestState,
 )
-from agent_review.round_record import OutcomeResult
-from agent_review.target import PullRequestRef
+from agent_pr_responder.round_record import OutcomeResult
+from agent_pr_responder.target import PullRequestRef
 from tests.support.end_rounds import HEAD_AFTER
 from tests.support.end_stage import EndStage, end_stage
 from tests.support.recording_host import HostMethod

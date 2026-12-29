@@ -5,10 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from agent_review.errors import RoundRefusedError
-from agent_review.round import CRASHED_ROUND_REASON
-from agent_review.round_record import OutcomeResult, Round, RoundState
-from agent_review.squadron_marker import pull_request_key
+from agent_pr_responder.errors import RoundRefusedError
+from agent_pr_responder.round import CRASHED_ROUND_REASON
+from agent_pr_responder.round_record import OutcomeResult, Round, RoundState
+from agent_pr_responder.squadron_marker import pull_request_key
 from tests.support.end_rounds import outcome
 from tests.support.host_setup import add_review
 from tests.support.recording_host import HostMethod

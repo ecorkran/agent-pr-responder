@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from agent_review.errors import CommandTimedOutError
-from agent_review.process import OsUser
+from agent_pr_responder.errors import CommandTimedOutError
+from agent_pr_responder.process import OsUser
 from tests.container.support import (
     LEAVE_A_PROCESS,
     LEAVE_A_PROCESS_AND_HANG,

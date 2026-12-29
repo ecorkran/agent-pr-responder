@@ -1,10 +1,10 @@
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from agent_review.errors import RoundRecordError
-from agent_review.findings import select_findings
-from agent_review.findings_report import render_findings_report
-from agent_review.host.port import (
+from agent_pr_responder.errors import RoundRecordError
+from agent_pr_responder.findings import select_findings
+from agent_pr_responder.findings_report import render_findings_report
+from agent_pr_responder.host.port import (
     Operator,
     PullRequest,
     PullRequestState,
@@ -12,17 +12,17 @@ from agent_review.host.port import (
     ReviewThread,
     ThreadComment,
 )
-from agent_review.review_state import ReviewState
-from agent_review.round_context import RoundContext
-from agent_review.round_record import (
+from agent_pr_responder.review_state import ReviewState
+from agent_pr_responder.round_context import RoundContext
+from agent_pr_responder.round_record import (
     Round,
     RoundRecord,
     RoundRecordLookup,
     RoundState,
     Verdict,
 )
-from agent_review.squadron_marker import pull_request_key
-from agent_review.target import PullRequestRef
+from agent_pr_responder.squadron_marker import pull_request_key
+from agent_pr_responder.target import PullRequestRef
 from tests.support.config_text import repository_config
 
 REF = PullRequestRef("github.com", "cli", "cli", 15081)

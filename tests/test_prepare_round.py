@@ -4,20 +4,20 @@ from pathlib import Path
 
 import pytest
 
-from agent_review.config import RepositoryConfig
-from agent_review.errors import (
+from agent_pr_responder.config import RepositoryConfig
+from agent_pr_responder.errors import (
     ChecksFailedError,
     OwnReviewError,
     WorkerError,
     WorkspaceError,
 )
-from agent_review.round import (
+from agent_pr_responder.round import (
     CommandStep,
     PreparedRound,
     WorkerCallReason,
     prepare_round,
 )
-from agent_review.workspace import Worktree
+from agent_pr_responder.workspace import Worktree
 from tests.support.findings import finding
 from tests.support.git_repos import commit_file, git
 from tests.support.round_setup import real_worktree, repository
@@ -191,7 +191,7 @@ def test_change_not_utf8_is_a_workspace_error(worktree: Worktree) -> None:
 
 
 def test_progress_lines(worktree: Worktree, caplog: pytest.LogCaptureFixture) -> None:
-    with caplog.at_level(logging.INFO, logger="agent_review"):
+    with caplog.at_level(logging.INFO, logger="agent_pr_responder"):
         prepare(worktree, [Step("no json"), Step(REJECTED)])
     assert "worker: call 1 (answer): started" in caplog.text
     assert "worker: call 2 (retry): finished" in caplog.text

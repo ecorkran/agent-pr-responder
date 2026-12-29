@@ -4,10 +4,10 @@ from pathlib import Path
 
 import pytest
 
-from agent_review.errors import WorkspaceError
-from agent_review.process import SubprocessCommandRunner
-from agent_review.workspace.admin_dir import read_admin_dir
-from agent_review.workspace.clone_snapshot import (
+from agent_pr_responder.errors import WorkspaceError
+from agent_pr_responder.process import SubprocessCommandRunner
+from agent_pr_responder.workspace.admin_dir import read_admin_dir
+from agent_pr_responder.workspace.clone_snapshot import (
     CloneSnapshot,
     capture_clone_snapshot,
     compare_clone_snapshots,

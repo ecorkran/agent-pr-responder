@@ -4,9 +4,9 @@ import json
 
 import pytest
 
-from agent_review.errors import HostError
-from agent_review.host.github import PAGE_SIZE, GitHubHost
-from agent_review.host.port import ListedPullRequest, PullRequestState
+from agent_pr_responder.errors import HostError
+from agent_pr_responder.host.github import PAGE_SIZE, GitHubHost
+from agent_pr_responder.host.port import ListedPullRequest, PullRequestState
 from tests.support.gh import authored_pull_requests_argv, result
 from tests.support.pages import authored_pull_requests_page
 from tests.support.replaying_runner import (

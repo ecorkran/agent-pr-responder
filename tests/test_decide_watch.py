@@ -5,16 +5,16 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from agent_review.errors import RoundRefusedError
-from agent_review.host.port import (
+from agent_pr_responder.errors import RoundRefusedError
+from agent_pr_responder.host.port import (
     Operator,
     PullRequest,
     PullRequestComment,
     SubmittedReview,
 )
-from agent_review.round import answered_review, check_round_can_start
-from agent_review.round_context import RoundContext
-from agent_review.round_record import (
+from agent_pr_responder.round import answered_review, check_round_can_start
+from agent_pr_responder.round_context import RoundContext
+from agent_pr_responder.round_record import (
     SCHEMA_VERSION,
     OutcomeResult,
     Round,
@@ -24,8 +24,8 @@ from agent_review.round_record import (
     find_round_record,
     render_round_record,
 )
-from agent_review.squadron_marker import pull_request_key
-from agent_review.watch import WatchDecision, decide_watch
+from agent_pr_responder.squadron_marker import pull_request_key
+from agent_pr_responder.watch import WatchDecision, decide_watch
 from tests.support.config_text import repository_config
 from tests.support.end_rounds import outcome
 from tests.support.findings import CREATED_AT

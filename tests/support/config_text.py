@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from agent_review.config import RepositoryConfig, WorkerConfig
+from agent_pr_responder.config import RepositoryConfig, WorkerConfig
 
 REQUIRED_KEYS = (
     "round_limit = 2\n"

@@ -2,8 +2,8 @@ import os
 import subprocess
 from pathlib import Path
 
-from agent_review.process import GH_ENV_OVERRIDES, OsUser
-from agent_review.workspace import build_isolated_env
+from agent_pr_responder.process import GH_ENV_OVERRIDES, OsUser
+from agent_pr_responder.workspace import build_isolated_env
 
 GIT_ENTRIES = {
     "GIT_CONFIG_NOSYSTEM",

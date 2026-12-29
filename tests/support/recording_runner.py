@@ -6,7 +6,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from agent_review.process import CommandResult, OsUser, SubprocessCommandRunner
+from agent_pr_responder.process import CommandResult, OsUser, SubprocessCommandRunner
 from tests.support.replaying_runner import RecordedCall
 
 

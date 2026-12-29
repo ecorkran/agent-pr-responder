@@ -4,9 +4,9 @@ from pathlib import Path
 
 from typer.testing import CliRunner, Result
 
-from agent_review.cli import app
-from agent_review.host.github import PAGE_SIZE
-from agent_review.round_record import (
+from agent_pr_responder.cli import app
+from agent_pr_responder.host.github import PAGE_SIZE
+from agent_pr_responder.round_record import (
     ROUND_RECORD_MARKER,
     Outcome,
     OutcomeResult,
@@ -29,7 +29,7 @@ REASON = "the host's checks failed (failure)"
 
 
 def write_config(home: Path) -> None:
-    path = home / ".config" / "agent-review" / "config.toml"
+    path = home / ".config" / "agent-pr-responder" / "config.toml"
     path.parent.mkdir(parents=True)
     path.write_text(CONFIG, encoding="utf-8")
 

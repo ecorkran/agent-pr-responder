@@ -7,8 +7,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from agent_review.config import WorkerConfig
-from agent_review.workspace import Worktree
+from agent_pr_responder.config import WorkerConfig
+from agent_pr_responder.workspace import Worktree
 from tests.support.config_text import REQUIRED_KEYS
 from tests.support.gh import (
     comments_argv,

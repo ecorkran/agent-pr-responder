@@ -5,18 +5,18 @@ from pathlib import Path
 
 import pytest
 
-from agent_review.config import MERGE_METHOD_KEY
-from agent_review.errors import HostError, RoundRecordError
-from agent_review.host.port import PullRequestComment, PullRequestState
-from agent_review.measure import (
+from agent_pr_responder.config import MERGE_METHOD_KEY
+from agent_pr_responder.errors import HostError, RoundRecordError
+from agent_pr_responder.host.port import PullRequestComment, PullRequestState
+from agent_pr_responder.measure import (
     Ending,
     Measure,
     classify_ending,
     collect_measure,
     latest_hand_off_reason,
 )
-from agent_review.round import CRASHED_ROUND_REASON
-from agent_review.round_record import (
+from agent_pr_responder.round import CRASHED_ROUND_REASON
+from agent_pr_responder.round_record import (
     ROUND_RECORD_MARKER,
     SCHEMA_VERSION,
     OutcomeResult,

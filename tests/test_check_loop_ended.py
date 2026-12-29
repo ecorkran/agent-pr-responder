@@ -4,11 +4,11 @@ from dataclasses import replace
 
 import pytest
 
-from agent_review.end import check_loop_ended
-from agent_review.errors import RoundRecordError, RoundRefusedError
-from agent_review.host.port import PullRequestState
-from agent_review.round_context import RoundContext
-from agent_review.round_record import (
+from agent_pr_responder.end import check_loop_ended
+from agent_pr_responder.errors import RoundRecordError, RoundRefusedError
+from agent_pr_responder.host.port import PullRequestState
+from agent_pr_responder.round_context import RoundContext
+from agent_pr_responder.round_record import (
     OutcomeResult,
     Round,
     RoundRecordLookup,

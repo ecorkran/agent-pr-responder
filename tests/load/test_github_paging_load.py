@@ -6,8 +6,8 @@ subprocess layer is covered by tests/test_process.py, not here.
 
 import time
 
-from agent_review.host.gh_calls import MAX_PAGES
-from agent_review.host.github import PAGE_SIZE, GitHubHost
+from agent_pr_responder.host.gh_calls import MAX_PAGES
+from agent_pr_responder.host.github import PAGE_SIZE, GitHubHost
 from tests.support.gh import REF, result, threads_argv
 from tests.support.pages import thread_node, threads_page
 from tests.support.replaying_runner import ExpectedCall, ReplayingCommandRunner

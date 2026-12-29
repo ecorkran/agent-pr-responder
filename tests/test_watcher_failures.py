@@ -8,13 +8,18 @@ from pathlib import Path
 
 import pytest
 
-from agent_review.errors import HostError, HostWriteError, WorkerError, WorkspaceError
-from agent_review.host.port import PullRequestComment
-from agent_review.round import CRASHED_ROUND_REASON, run_round
-from agent_review.round_record import RoundState, Verdict
-from agent_review.target import PullRequestRef
-from agent_review.watch import PollResult
-from agent_review.watch import watcher as watcher_module
+from agent_pr_responder.errors import (
+    HostError,
+    HostWriteError,
+    WorkerError,
+    WorkspaceError,
+)
+from agent_pr_responder.host.port import PullRequestComment
+from agent_pr_responder.round import CRASHED_ROUND_REASON, run_round
+from agent_pr_responder.round_record import RoundState, Verdict
+from agent_pr_responder.target import PullRequestRef
+from agent_pr_responder.watch import PollResult
+from agent_pr_responder.watch import watcher as watcher_module
 from tests.support.config_text import repository_config
 from tests.support.host_setup import (
     REVIEWER,

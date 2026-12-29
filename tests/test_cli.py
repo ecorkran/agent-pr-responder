@@ -8,11 +8,11 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner, Result
 
-from agent_review.cli import app
-from agent_review.errors import CommandStartError, CommandTimedOutError
-from agent_review.host.github import PAGE_SIZE
-from agent_review.process import CommandResult
-from agent_review.round_record import (
+from agent_pr_responder.cli import app
+from agent_pr_responder.errors import CommandStartError, CommandTimedOutError
+from agent_pr_responder.host.github import PAGE_SIZE
+from agent_pr_responder.process import CommandResult
+from agent_pr_responder.round_record import (
     ROUND_RECORD_MARKER,
     SCHEMA_VERSION,
     Round,
@@ -41,7 +41,7 @@ CONFIG = section("github.com/cli/cli", '["copilot-pull-request-reviewer"]')
 
 
 def write_config(home: Path) -> Path:
-    path = home / ".config" / "agent-review" / "config.toml"
+    path = home / ".config" / "agent-pr-responder" / "config.toml"
     path.parent.mkdir(parents=True)
     path.write_text(CONFIG, encoding="utf-8")
     return path
@@ -95,7 +95,7 @@ def test_no_configuration_file(tmp_path: Path) -> None:
     assert outcome.exit_code == 1
     line = last_stderr_line(outcome)
     assert line.startswith("error:")
-    assert str(tmp_path / ".config" / "agent-review" / "config.toml") in line
+    assert str(tmp_path / ".config" / "agent-pr-responder" / "config.toml") in line
 
 
 def host_failure_cases() -> Iterator[tuple[ExpectedCall, str]]:
@@ -193,7 +193,7 @@ def test_each_invocation_logs_once(tmp_path: Path) -> None:
     for _ in range(2):
         outcome = invoke(tmp_path, failing_runner(), URL)
         assert outcome.exit_code == 1
-        assert outcome.stderr.count("agent_review.config.load: cannot read") == 1
+        assert outcome.stderr.count("agent_pr_responder.config.load: cannot read") == 1
 
 
 def test_help_lists_findings() -> None:
@@ -206,7 +206,7 @@ def test_report_errors_on_broken_pipe() -> None:
     # In a child process: the handler repoints fd 1, which pytest owns here.
     code = (
         "import os, sys, typer\n"
-        "from agent_review.cli import report_errors\n"
+        "from agent_pr_responder.cli import report_errors\n"
         "try:\n"
         "    with report_errors():\n"
         "        raise BrokenPipeError\n"
