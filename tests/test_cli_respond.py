@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -273,4 +274,5 @@ def test_ctrl_c_prints_no_report(
 def test_help_shows_dry_run() -> None:
     outcome = CliRunner().invoke(app, ["respond", "--help"])
     assert outcome.exit_code == 0
-    assert "--dry-run" in outcome.stdout
+    # Typer colours the help in GitHub Actions, inside the option's name too.
+    assert "--dry-run" in re.sub(r"\x1b\[[0-9;]*m", "", outcome.stdout)
