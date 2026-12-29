@@ -33,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A review posted by `sq review pr --post --inline` under the operator's login is answered like an allowed reviewer's: its threads are findings (marked `[squadron]`) and it starts one round.
 
 ### Changed
-- Renamed from `agent-review` to `agent-pr-responder`: the package, the command, `~/.config/agent-pr-responder`, `~/.local/state/agent-pr-responder` and `AGENT_PR_RESPONDER_WORKER_USER`. An existing configuration must be moved by hand. Round records written under the old name are still read.
+- Renamed from `agent-review` to `agent-pr-responder`: the package, the command, `~/.config/agent-pr-responder`, `~/.local/state/agent-pr-responder` and `AGENT_PR_RESPONDER_WORKER_USER`. An existing configuration must be moved by hand, and a container or `watch` started under the old name must be stopped first, or two agents answer the same pull requests. Round records written under the old name are still read.
 - `squadron-ai` pinned to 0.26.12 (was 0.24.38). On macOS and on Linux 6.12 or later, the worker can stop only processes it started, and cannot use `sudo`; elsewhere it logs one warning.
 - Command runner: working directory, stdin text, and the child's process group killed however a command ends.
 - `respond` takes the run lock before any host call; a real round also needs `user.name` and `user.email` in git's global configuration. `HOME` must be set.
