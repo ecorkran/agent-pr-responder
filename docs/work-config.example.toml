@@ -1,0 +1,39 @@
+# Example configuration for a GitHub Enterprise host.
+# Copy to ~/.config/agent-pr-responder/config.toml and replace every <...> value.
+# The file does not load until each placeholder is replaced with a real value
+# that the first-day checklist (docs/first-day-ghe.md) tells you how to find.
+
+# Applies to every repository below that does not set its own.
+# One of "merge", "squash", "rebase". Remove the line and the agent never
+# merges: a pull request that passes is marked ready instead.
+merge_method = "<MERGE-METHOD>"
+
+[watch]
+poll_seconds = 60
+
+# One table per repository. The key is host/owner/name, as in the
+# pull request's URL.
+[repositories."<GHE-HOST>/<OWNER>/<REPOSITORY>"]
+# Logins whose reviews the agent answers. Checklist step 3 prints the login
+# Copilot's review carries on your host.
+reviewers = ["<COPILOT-REVIEWER-LOGIN>"]
+round_limit = 2
+# Run in the pull request's worktree before the checks. Optional.
+# setup = ["<SETUP-COMMAND>", "<ARGUMENT>"]
+# Each must exit 0 before the agent pushes. At least one.
+checks = [["<CHECK-COMMAND>", "<ARGUMENT>"]]
+# The agent's own review of its change before it pushes. Optional.
+# own_review = ["sq", "review", "code", "--cwd", "{worktree}", "--diff", "{head}..{change}", "--no-save", "--profile", "<SQUADRON-PROFILE>", "--model", "<MODEL>"]
+# Who to ask for a re-review after a push. Leave out where a ruleset already
+# has Copilot review every push; the agent reads the branch rules itself.
+# request_review_from = "@copilot"
+# A section may refuse merging whatever the top-level key says:
+# merge_method = "none"
+crashed_round_age_seconds = 14400
+command_timeout_seconds = 1800
+
+[repositories."<GHE-HOST>/<OWNER>/<REPOSITORY>".worker]
+# A Squadron profile and a model that profile can run.
+profile = "<SQUADRON-PROFILE>"
+model = "<MODEL>"
+timeout_seconds = 3600
