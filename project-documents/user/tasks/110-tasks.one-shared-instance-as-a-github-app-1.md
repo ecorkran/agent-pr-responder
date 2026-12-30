@@ -22,7 +22,7 @@ status: complete
 ## Context Summary
 
 - Working on slice 110, `one-shared-instance-as-a-github-app`. The design is `user/slices/110-slice.one-shared-instance-as-a-github-app.md` ("the design"). D1 to D13, "Component Structure", "Data Flow", "API Contracts", "Test Cases" and "Verification Walkthrough" refer to its sections. Read the named section before each task.
-- **This file is the base:** steps 1 to 3 of the design's Development Approach (Tasks 1 to 18). Nothing in it is visible to one person. Part 2 (`110-tasks.one-shared-instance-as-a-github-app-2.md`, Tasks 19 on) adds the shared instance on top of it.
+- **This file is the base:** steps 1 to 3 of the design's Development Approach (Tasks 1 to 18). Nothing in it is visible to one person. Part 2 (`110-tasks.one-shared-instance-as-a-github-app-2.md`, Tasks 19 to 43) adds the shared instance on top of it.
 - **What the base is for:** the four things a shared instance needs different for each pull request (who takes part, which sign-in, which directory, which settings) each get one owner now, with the answer for one person. Part 2 adds a second answer to each and does not change who asks.
 - Prerequisites: none missing. No new package in this file. Live `gh` reads on github.com are pre-authorized.
 - Work on the slice branch `110-slice.one-shared-instance-as-a-github-app` (Task 1). Commit only at the `**Commit**:` markers, from the repository root.
@@ -147,7 +147,7 @@ status: complete
 - [x] **`tests/test_workspace_paths.py`** (new): two pull requests of one repository, and the same number in two repositories, share no path under `jobs/`.
 - [x] **`tests/test_workspace_worktree.py`**: a file left in the job directory is gone when the next run opens its worktree. After a run, and after one that failed, the job directory does not exist.
 - [x] **`tests/test_check_worker_isolation.py`**: a `jobs/` the worker user can write is refused, naming it.
-- [x] **`tests/container/`**: as the worker user, writing the job's git configuration, its index and its `gh` directory is refused (the design's first line under "The container").
+- [x] **`tests/container/`**: as the worker user, writing the job's git configuration, its index and its `gh` directory is refused (the design's first line under "The container"), and an instance for one person still gives the worker its own home, with the sign-in there (its last line).
 - [x] **Success criteria**:
   - [x] The four checks pass.
 
@@ -244,7 +244,7 @@ status: complete
   3. Each round ran the checks of its own settings, and each commit has its own identity.
   4. No job directory is left.
 - [x] A second test gives both workspaces one token and checks that the first test's search finds it, so that the first is known to be able to fail.
-- [x] The `gh` calls of two hosts with different credentials are Task 7's. Part 2's Task 36 runs this test with real `GitHubHost`s over recorded answers.
+- [x] The `gh` calls of two hosts with different credentials are Task 7's. Part 2's Task 37 runs this test with real `GitHubHost`s over recorded answers.
 - [x] **Success criteria**:
   - [x] The four checks pass.
 
@@ -258,7 +258,7 @@ status: complete
 - [x] **Run one real round for one person** on a new pull request of the scratch repository, as slice 102's walkthrough makes one ("To run it again"): `respond` with this machine's configuration. It pushes, replies and writes the record. `end --dry-run` reads that record. Then close the pull request and delete its branch.
   Verified on pull request 24: one finding fixed, pushed and answered, and the record written. The round was handed to a person because GitHub recorded no review request for `@copilot` there, as on 20261229, and `end --dry-run` read that from the record and refused.
 - [x] **Build the image's `test` stage and run it**: the container tests pass.
-  Verified on a GitHub runner, as Docker does not answer on this machine: 23 passed, none skipped.
+  Verified on a GitHub runner, as Docker does not answer on this machine: 24 passed, none skipped.
 - [x] **`CHANGELOG.md`** (one line under Changed, that the state directory now has `jobs/`), and **`docs/container.md`** where it names `isolation/` or `index`, if it does.
 - [x] **`DEVLOG.md`**: one entry.
 - [x] **Success criteria**:

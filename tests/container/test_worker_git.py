@@ -143,3 +143,23 @@ def test_the_worker_cannot_write_its_jobs_directory(
         assert returncode != 0
         assert "Permission denied" in stderr
         assert (target.read_bytes() if target.exists() else None) == before
+
+
+def test_one_persons_worker_reads_its_own_sign_in_in_every_job(
+    worker_user: OsUser, state_parent: Path
+) -> None:
+    """The model's sign-in lies in the worker's home, on a volume that stays."""
+    sign_in = worker_user.home / "sign-in-of-a-test"
+    sign_in.write_text("signed in\n", encoding="utf-8")
+    local = container_workspace(state_parent, worker_user)
+    try:
+        for _ in range(2):
+            with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
+                result = worktree.run(
+                    ["sh", "-c", f'cat "$HOME/{sign_in.name}"'],
+                    timeout=WORKER_GIT_TIMEOUT_SECONDS,
+                    with_model_env=True,
+                )
+                assert (result.returncode, result.stdout) == (0, "signed in\n")
+    finally:
+        sign_in.unlink()
