@@ -2,13 +2,18 @@
 docType: devlog
 project: review-agent
 dateCreated: 20261123
-dateUpdated: 20261229
+dateUpdated: 20261230
 ---
 
 # Development Log
 A lightweight, append-only record of development activity. Newest entries first.
 Format: `## YYYYMMDD` followed by brief notes (1-3 lines per session). Update `dateUpdated` whenever you add an entry.
 ---
+
+## 20261230
+- Slice 110: tasks written (pipeline P5, run `run-20261230-p5-7b70a533`) in two files, and part 1, the base, built on the slice branch: participants, host credentials, one directory for each job, the workspace's credentials and commit identity, the settings source, the instance. One person's behavior is unchanged. Suite 1150 passed, 23 skipped; container tests 23 passed on a GitHub runner; code review PASS; one real round on scratch pull request 24. Part 2, the shared instance, not started.
+- Checked with the container, for the first time under the new name: the image builds and runs. Docker Desktop still does not answer on this machine, so the `test` stage was run by a throwaway workflow on the scratch repository.
+- Pinned `squadron-ai==0.26.15` (PR 2 of the public repository, review PASS), which lets `sq review pr --post` work with an app's token. Worker child run live on macOS: file fixed.
 
 ## 20261229
 - Published: the repository is public, with a README. The history of the planning documents and guides starts at the publication, so commit ids quoted in older documents and entries, and pull requests 2 and 3, are from before it and are not in this repository.
