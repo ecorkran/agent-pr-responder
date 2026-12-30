@@ -226,8 +226,10 @@ def test_the_owners_pull_request_is_allowed_when_another_account_writes() -> Non
     )
 
 
-def test_a_pull_request_that_is_not_the_owners_names_the_writer() -> None:
+def test_a_pull_request_that_is_not_the_owners_names_the_owner() -> None:
     shared = Participants("github.com", "the-agent", "the-owner")
 
-    with pytest.raises(RoundRefusedError, match="not by the operator the-agent"):
+    with pytest.raises(
+        RoundRefusedError, match="by operator-login, not by the operator the-owner"
+    ):
         check_round_can_start(REPOSITORY, shared, ALLOWED, NO_RECORD, WITHIN_AGE)

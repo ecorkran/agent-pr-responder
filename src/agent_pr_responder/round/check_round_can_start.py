@@ -84,8 +84,9 @@ def check_pull_request(participants: Participants, pull_request: PullRequest) ->
         )
     if not participants.is_owner(pull_request):
         author = pull_request.author_login or DELETED_ACCOUNT
+        owner = participants.owner or DELETED_ACCOUNT
         raise RoundRefusedError(
-            f"{url} was opened by {author}, not by the operator {participants.writer}"
+            f"{url} was opened by {author}, not by the operator {owner}"
         )
     if pull_request.is_cross_repository:
         raise RoundRefusedError(f"{url} comes from a fork; forks are not supported")
