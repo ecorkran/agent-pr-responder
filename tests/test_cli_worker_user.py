@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner, Result
 
-from agent_pr_responder import cli
+from agent_pr_responder import cli, instance
 from agent_pr_responder.cli import app
 from agent_pr_responder.process import OsUser
 from agent_pr_responder.worker_user import WORKER_USER_VARIABLE
@@ -191,7 +191,7 @@ def test_respond_checks_the_home_the_configuration_and_the_gh_directories_set(
     named: list[Path],
 ) -> None:
     as_user(monkeypatch, ROOT_UID)
-    monkeypatch.setattr(cli, "find_os_user", find_worker)
+    monkeypatch.setattr(instance, "find_os_user", find_worker)
     asked: list[list[Path]] = []
 
     def stop(self: Workspace, hidden: Sequence[Path]) -> None:

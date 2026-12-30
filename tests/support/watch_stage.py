@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from agent_pr_responder.host.port import Operator
+from agent_pr_responder.settings_source import ConfigSettingsSource
 from agent_pr_responder.utc_time import format_utc
 from agent_pr_responder.watch import Watcher
 from tests.support.config_text import section, watch_table
@@ -62,6 +63,7 @@ class WatchStage:
         """A watcher over this stage; one watcher remembers what it printed."""
         return Watcher(
             self.config,
+            ConfigSettingsSource(self.config),
             self.hosts,
             self.local.workspace,
             self.worker,

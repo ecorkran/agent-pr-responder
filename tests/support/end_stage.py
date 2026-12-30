@@ -55,7 +55,7 @@ class EndStage:
     def end(self, *, dry_run: bool = False) -> EndRun:
         return end_pull_request(
             RUN_URL,
-            self.stage.config,
+            self.stage.settings,
             self.host,
             self.stage.local.workspace,
             fixed_clock,

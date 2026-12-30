@@ -3,14 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 
-from agent_pr_responder.config import load_config, lookup_repository
 from agent_pr_responder.findings import FindingSelection, select_findings
 from agent_pr_responder.host.port import HostPort
-from agent_pr_responder.participants import Participants
 from agent_pr_responder.round_context import RoundContext
 from agent_pr_responder.round_record import find_round_record
+from agent_pr_responder.settings_source import SettingsSource
 from agent_pr_responder.target import parse_pull_request_url
 
 
@@ -22,7 +20,9 @@ class ReviewState:
     selection: FindingSelection
 
 
-def read_round_context(url: str, config_path: Path, host: HostPort) -> RoundContext:
+def read_round_context(
+    url: str, settings: SettingsSource, host: HostPort
+) -> RoundContext:
     """Read up to the round record, refusing a bad target before any host call.
 
     Raises:
@@ -31,15 +31,15 @@ def read_round_context(url: str, config_path: Path, host: HostPort) -> RoundCont
         HostError and the command errors: from the host reads.
     """
     ref = parse_pull_request_url(url)
-    config = load_config(config_path)
-    repository = lookup_repository(config, ref, config_path)
-    participants = Participants.for_one_person(host.identify_operator(ref.host))
+    repository = settings.for_repository(ref)
+    writer = repository.read_writer(host)
     pull_request = host.read_pull_request(ref)
-    round_record = find_round_record(host.read_comments(ref), participants)
+    found = repository.for_pull_request(writer, pull_request)
+    round_record = find_round_record(host.read_comments(ref), found.participants)
     return RoundContext(
         ref=ref,
-        repository=repository,
-        participants=participants,
+        repository=found.settings.repository,
+        participants=found.participants,
         pull_request=pull_request,
         round_record=round_record,
     )
@@ -59,11 +59,13 @@ def read_findings(context: RoundContext, host: HostPort) -> FindingSelection:
     )
 
 
-def read_review_state(url: str, config_path: Path, host: HostPort) -> ReviewState:
+def read_review_state(
+    url: str, settings: SettingsSource, host: HostPort
+) -> ReviewState:
     """Read everything about the pull request at `url`.
 
     Raises:
         The errors of `read_round_context` and `read_findings`.
     """
-    context = read_round_context(url, config_path, host)
+    context = read_round_context(url, settings, host)
     return ReviewState(context=context, selection=read_findings(context, host))

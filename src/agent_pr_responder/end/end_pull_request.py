@@ -6,7 +6,6 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
-from pathlib import Path
 
 from agent_pr_responder.end.check_loop_ended import check_loop_ended
 from agent_pr_responder.end.decide_end import (
@@ -32,6 +31,7 @@ from agent_pr_responder.round_record import (
     Round,
     RoundRecordWriter,
 )
+from agent_pr_responder.settings_source import SettingsSource
 from agent_pr_responder.workspace import Workspace
 
 logger = logging.getLogger(__name__)
@@ -61,7 +61,7 @@ class EndRun:
 
 def end_pull_request(
     url: str,
-    config_path: Path,
+    settings: SettingsSource,
     host: HostPort,
     workspace: Workspace,
     now: Callable[[], datetime],
@@ -80,7 +80,7 @@ def end_pull_request(
         request: the record then holds `merging`.
     """
     with workspace.run_lock():
-        context = read_round_context(url, config_path, host)
+        context = read_round_context(url, settings, host)
         last = check_loop_ended(
             context.repository,
             context.participants,

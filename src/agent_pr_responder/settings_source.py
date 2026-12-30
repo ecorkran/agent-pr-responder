@@ -1,0 +1,101 @@
+"""Where a pull request's settings come from (slice 110 design, D3)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Protocol
+
+from agent_pr_responder.config import (
+    RepositoryConfig,
+    load_config,
+    lookup_repository,
+)
+from agent_pr_responder.host.port import HostPort, Operator, PullRequest
+from agent_pr_responder.participants import Participants
+from agent_pr_responder.target import PullRequestRef
+
+
+@dataclass(frozen=True)
+class FixSettings:
+    """What a round and the end rule need to know."""
+
+    repository: RepositoryConfig
+
+
+@dataclass(frozen=True)
+class PullRequestSettings:
+    """Who takes part in one pull request, and what is done with it."""
+
+    participants: Participants
+    settings: FixSettings
+
+
+class RepositorySettings(Protocol):
+    """One repository's settings, from which each pull request gets its own."""
+
+    def read_writer(self, host: HostPort) -> Operator:
+        """The account the agent writes as in this repository.
+
+        Raises:
+            HostError and the command errors, where the host must be asked.
+        """
+        ...
+
+    def for_pull_request(
+        self, writer: Operator, pull_request: PullRequest
+    ) -> PullRequestSettings:
+        """The settings of `pull_request`, which can depend on who opened it."""
+        ...
+
+
+class SettingsSource(Protocol):
+    """The only way to get the settings of a pull request."""
+
+    def for_repository(self, ref: PullRequestRef) -> RepositorySettings:
+        """The settings of the repository of `ref`, read now.
+
+        Raises, before any host call:
+            ConfigError: the configuration cannot be read.
+            RepositoryNotConfiguredError: it does not name the repository.
+        """
+        ...
+
+
+class ConfigSettingsSource:
+    """One person's settings: the sections of the configuration file."""
+
+    def __init__(self, config_path: Path) -> None:
+        """Read `config_path` at each question, so a change applies at once."""
+        self._config_path = config_path
+
+    def for_repository(self, ref: PullRequestRef) -> RepositorySettings:
+        """The repository's section.
+
+        Raises:
+            ConfigError, RepositoryNotConfiguredError: as the protocol says.
+        """
+        config = load_config(self._config_path)
+        return _SectionSettings(
+            ref.host, lookup_repository(config, ref, self._config_path)
+        )
+
+
+@dataclass(frozen=True)
+class _SectionSettings:
+    """One section: the same settings for every pull request, all of one person."""
+
+    host: str
+    section: RepositoryConfig
+
+    def read_writer(self, host: HostPort) -> Operator:
+        """The login signed in to the repository's host."""
+        return host.identify_operator(self.host)
+
+    def for_pull_request(
+        self, writer: Operator, pull_request: PullRequest
+    ) -> PullRequestSettings:
+        """The section, with the signed-in person in both roles."""
+        return PullRequestSettings(
+            Participants.for_one_person(writer), FixSettings(self.section)
+        )

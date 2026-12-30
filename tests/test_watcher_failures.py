@@ -17,6 +17,7 @@ from agent_pr_responder.errors import (
 from agent_pr_responder.host.port import PullRequestComment
 from agent_pr_responder.round import CRASHED_ROUND_REASON, run_round
 from agent_pr_responder.round_record import RoundState, Verdict
+from agent_pr_responder.settings_source import ConfigSettingsSource
 from agent_pr_responder.target import PullRequestRef
 from agent_pr_responder.watch import PollResult
 from agent_pr_responder.watch import watcher as watcher_module
@@ -242,7 +243,7 @@ def test_a_run_by_hand_during_a_round_fails_on_the_run_lock(tmp_path: Path) -> N
         with pytest.raises(WorkspaceError) as raised:
             run_round(
                 host.pull_request.url,
-                stage.config,
+                ConfigSettingsSource(stage.config),
                 stage.hosts,
                 stage.local.workspace,
                 ScriptedWorker([]),

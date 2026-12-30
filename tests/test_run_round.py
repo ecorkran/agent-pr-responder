@@ -15,6 +15,7 @@ from agent_pr_responder.errors import (
 from agent_pr_responder.host.github import PAGE_SIZE, GitHubHost
 from agent_pr_responder.round import CRASHED_ROUND_REASON, RoundRun, run_round
 from agent_pr_responder.round_record import RoundState, Verdict
+from agent_pr_responder.settings_source import ConfigSettingsSource
 from agent_pr_responder.worker import Worker
 from agent_pr_responder.workspace import Workspace
 from agent_pr_responder.workspace.workspace_paths import WorkspacePaths, lock_path
@@ -55,7 +56,7 @@ def dry_run(
     clock = partial(datetime.now, UTC)
     return run_round(
         URL,
-        config,
+        ConfigSettingsSource(config),
         host,
         workspace,
         worker,

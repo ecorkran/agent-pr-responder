@@ -10,6 +10,7 @@ from pathlib import Path
 from agent_pr_responder.process import CommandRunner
 from agent_pr_responder.round import RoundRun, run_round
 from agent_pr_responder.round_record import Round, RoundState
+from agent_pr_responder.settings_source import ConfigSettingsSource, SettingsSource
 from tests.support.config_text import section
 from tests.support.host_setup import (
     REVIEW_ID,
@@ -34,6 +35,7 @@ class RunStage:
     local: LocalWorkspace
     host: RecordingHost
     config: Path
+    settings: SettingsSource
     worker: ScriptedWorker = field(default_factory=lambda: ScriptedWorker([]))
 
     def run(
@@ -45,7 +47,7 @@ class RunStage:
     ) -> RoundRun:
         return run_round(
             RUN_URL,
-            self.config,
+            self.settings,
             self.host,
             self.local.workspace,
             self.worker,
@@ -95,4 +97,4 @@ def run_stage(
     config = tmp_path / "config.toml"
     key = f"{REF.host}/{REF.owner}/{REF.repository}"
     config.write_text(section(key, f'["{REVIEWER}"]') + keys, encoding="utf-8")
-    return RunStage(local, host_for(local), config)
+    return RunStage(local, host_for(local), config, ConfigSettingsSource(config))

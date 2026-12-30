@@ -5,9 +5,7 @@ from collections.abc import Generator
 
 import pytest
 
-import agent_pr_responder.cli as cli
-from agent_pr_responder.process import CommandRunner
-from agent_pr_responder.workspace import Workspace
+from agent_pr_responder.instance import Instance
 
 REAL_WORKER_USER_MARKER = "real_worker_user"
 
@@ -29,10 +27,7 @@ def plain_round_workspace(
     if request.node.get_closest_marker(REAL_WORKER_USER_MARKER) is not None:
         return
 
-    def plain(runner: CommandRunner) -> Workspace:
-        return cli._workspace(runner)  # pyright: ignore[reportPrivateUsage]
-
-    monkeypatch.setattr(cli, "_round_workspace", plain)
+    monkeypatch.setattr(Instance, "round_workspace", Instance.plain_workspace)
 
 
 @pytest.fixture
