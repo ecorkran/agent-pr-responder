@@ -40,7 +40,8 @@ from tests.support.workspace_setup import (
 
 AGENT = "the-agent"
 FIRST, SECOND = "mark-first", "mark-second"
-TOKEN, MODEL_SIGN_IN = "GH_TOKEN", "MODEL_SIGN_IN"
+# Not names a person can have exported: their real values would be in the calls.
+TOKEN, MODEL_SIGN_IN = "TEST_HOST_TOKEN", "TEST_MODEL_SIGN_IN"
 NETWORK = {"clone", "fetch", "push"}
 TIMEOUT_SECONDS = 10
 

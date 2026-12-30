@@ -8,7 +8,7 @@ import pytest
 from agent_pr_responder.errors import WorkspaceError
 from agent_pr_responder.process import CommandResult, SubprocessCommandRunner
 from agent_pr_responder.workspace import RunLock, Workspace, build_git_args
-from agent_pr_responder.workspace.workspace_paths import lock_path
+from agent_pr_responder.workspace.workspace_paths import jobs_dir, lock_path
 from tests.support.replaying_runner import ExpectedCall, ReplayingCommandRunner
 from tests.support.root_marker import skip_as_root
 from tests.support.workspace_setup import (
@@ -157,6 +157,7 @@ def test_old_or_unreadable_git_version(
     ):
         pytest.fail("the block must not run")
     runner.assert_all_called()
+    assert not jobs_dir(tmp_path / "state").exists()
 
 
 @skip_as_root

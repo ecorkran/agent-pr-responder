@@ -175,14 +175,14 @@ class Workspace:
             # First, before anything is made or removed: a process a killed run
             # left must not write while the next run sets up (design D6).
             end_worker_processes(self._runner, self._worker_user, env)
-        # What a killed run of this pull request left goes first.
-        remove_tree(paths.job.directory)
-        make_directory(paths.job.gh_config_dir)
         check_git_version(self._runner, self._state_dir, env)
         self._start_marker(paths, env)
         worktree: Worktree | None = None
         snapshot: CloneSnapshot | None = None
         try:
+            # What a killed run of this pull request left goes first.
+            remove_tree(paths.job.directory)
+            make_directory(paths.job.gh_config_dir)
             worktree = self._prepare(paths, env, pull_request)
             snapshot = worktree.clone_snapshot()
             yield worktree

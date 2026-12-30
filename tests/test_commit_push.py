@@ -221,7 +221,8 @@ def test_every_git_call_names_its_repository(tmp_path: Path) -> None:
         assert has_parent == (subcommand in PARENT_ENV_SUBCOMMANDS), call.argv
 
 
-TOKEN = "GH_TOKEN"
+# Not a name a person can have exported: their real token would be in the calls.
+TOKEN = "TEST_HOST_TOKEN"
 
 
 class NumberedCredentials:
