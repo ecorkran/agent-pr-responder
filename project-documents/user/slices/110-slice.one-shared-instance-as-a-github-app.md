@@ -6,7 +6,7 @@ parent: user/architecture/100-slices.review-loop.md
 dependencies: [103, 104, 105, 108]
 interfaces: [109, 111]
 dateCreated: 20261229
-dateUpdated: 20261229
+dateUpdated: 20261230
 status: not_started
 ---
 
@@ -58,7 +58,7 @@ Strategic context: `user/architecture/100-arch.review-loop.md` and `user/referen
 ### Prerequisites
 
 - Slices 103, 104, 105 and 108, all complete.
-- `pyjwt` and `cryptography`, to sign the app's key. Both are already in `uv.lock` through Squadron. They become direct dependencies.
+- `pyjwt` and `cryptography`, to sign the app's key. Both are already in `uv.lock` through Squadron. They become direct dependencies, pinned to the versions the lock file has.
 - For use by a team, supplied by whoever installs it: a GitHub App installed on the repository, and a model account for a service (D12). The code and its tests need neither.
 
 ### Interfaces Required
@@ -76,14 +76,15 @@ Strategic context: `user/architecture/100-arch.review-loop.md` and `user/referen
 | `team_settings/` (new package) | `team_file.py` (the settings file's models), `parse_team_file.py`, `resolve_settings.py` (no I/O) (D2, D3). |
 | `settings_source.py` (new) | The one question "what are the settings of this pull request?", with an answer for one person and one for a shared instance (D3). |
 | `instance.py` (new), `cli.py` | Builds, from the configuration, what every command needs: hosts, credentials, settings source, workspace. `cli.py` stops building them in five places. The refusal of a shared instance without a worker user, and the key file among the paths the isolation check must find hidden (D10). `check-settings`. |
-| `participants.py` (new), `round_context.py`, `review_state.py` | `Participants` replaces the operator (D4). |
+| `participants.py` (new), `round_context.py`, `review_state.py` | `Participants` replaces the operator (D4). What is read of a pull request for each mode (D3). |
 | `findings/select.py`, `round/answered_review.py`, `round/check_round_can_start.py`, `round/run_round.py`, `round/record_writer.py`, `round_record/find.py`, `round_record/writer.py`, `end/check_loop_ended.py`, `end/end_pull_request.py`, `watch/decide_watch.py`, `findings_report.py`, `respond_report.py` | Ask `Participants` instead of comparing with the operator (D4). |
-| `host/app_token.py`, `host/credentials.py` (both new), `host/gh_calls.py`, `host/github.py` and every module in `host/` that calls `gh` | `GitHubHost` is given its credentials and passes them on. The parameter defaults to the process's environment (D5). |
-| `host/github_queries.py`, `host/github_mapping.py`, the response models, `host/port/` | Two reads: `read_open_pull_requests`, a repository's open pull requests with its settings file, and `list_recent_pull_requests`, by any author, for `report`. Whether an author is a bot, on pull requests, comments, reviews and thread comments. |
+| `host/app_token.py`, `host/credentials.py`, `host/gh_runner.py` (all new), `host/gh_calls.py`, `host/github.py` and every module in `host/` that calls `gh` | `GitHubHost` is given its credentials. `GhRunner` holds them with the command runner, and every `gh` call goes through it. The parameter defaults to the process's environment (D5). |
+| `process/redacting_runner.py` (new) | Replaces the values of secrets in what a command printed (D5). |
+| `host/github_queries.py`, `host/github_mapping.py`, the response models, `host/port/` | A new read, `read_repository_pull_requests`: a repository's open pull requests with its settings file. `list_pull_requests`, which `report` uses, can leave out the author and take a first day. Whether an author is a bot, on pull requests, comments, reviews and thread comments. |
 | `work_limit.py` (new) | The starts of the last 24 hours per repository, and a worker that counts itself on its first call (D9). |
 | `errors.py` | `SettingsError` for a team's file and `WorkLimitError` for the starts file, both `AgentPrResponderError`. |
 | `listing/` (new package) | The `list` mode: `list_prompt.py`, `list_answer.py`, `list_comment.py` (render, find, parse), `decide_list.py`, `run_list.py` (D7). |
-| `worker/worker_request.py`, `worker/child.py`, `worker/process_worker.py`, `worker/prompt.py` | A read-only call with its own instructions, and the person's instructions (D7, D8). |
+| `worker/worker.py`, `worker/worker_request.py`, `worker/child.py`, `worker/process_worker.py`, `worker/prompt.py` | `Worker.call` and the request to the child get a kind, `fix` or `list`, which chooses the instructions and the tools (D7). The person's instructions (D8). |
 | `workspace/workspace_paths.py`, `workspace/workspace.py`, `workspace/worktree.py`, `workspace/build_isolated_env.py`, `workspace/refresh_clone.py`, `workspace/read_commit_identity.py` | One directory per job (D10), credentials for the network calls, the commit identity from outside, and the model credential only where it is needed (D5, D10, D13). |
 | `watch/attend_shared.py` (new), `watch/watcher.py`, `watch/watch_loop.py`, `watch/line_labels.py` | The shared pass. `attend_shared.py` holds the one function that does all the work for one pull request. |
 | `measure.py`, `measure_report.py` | The measure over every author (D11). |
@@ -100,6 +101,7 @@ One poll of a shared instance, for each repository in `[shared.repositories]`, i
 4. Read the pull request, its comments and its reviews, and decide:
    - `fix`: a crashed round to close, a round that is due, the end rule, or nothing.
    - `list`: a crashed round to close, a list that is due, or nothing (D7). Never the end rule.
+   Slice 109 puts its start of a review here, before the rounds.
 5. Do it under the run lock, reading again first, as a round does today. A job gets its token, makes its worktree, and is counted at its first call of the model (D9). One job at a time.
 
 A failed read or write fails that pull request for this poll, or the repository when it was the listing. It is logged, the rest goes on, and the next poll tries again. Whatever `urllib`, `pydantic`, `tomllib` or `cryptography` raises becomes one of the package's errors where it happens: `HostError` for the app's calls, `ConfigError` for the key and the service's file, and the two new ones. So nothing one repository does ends the watcher.
@@ -128,7 +130,7 @@ Status: decided
 - `[shared]` holds what protects the service and what costs money: the repositories, the models on offer and the default one, each repository's daily limit, the timeouts, and the own-review command. A team cannot change these.
 - A repository's key has three parts, as today, and its host must be the app's.
 - A repository that is not listed there is never touched, even where the app is installed.
-- `[app]`, `[shared.models]` and `model_env` are read at startup. When one changes while the watcher runs, the poll fails and says to restart. Everything else in the file is read again on every poll, as today.
+- `[app]` and `model_env` are read at startup, because the key and the environment are too. The instance keeps what it started with, and a poll that reads something else fails and says to restart. Everything else in the file is read again on every poll, as today.
 - Rejected: mixing both kinds in one instance. Every check would then depend on which kind a repository is, and the person's sign-in would sit beside other people's code.
 
 ### D2 — The repository's settings file
@@ -157,6 +159,8 @@ Status: decided
 
 - The round, the checks and the end rule take the `RepositoryConfig` of `FixSettings`, as today. Its `merge_method` is the team's when `merge` is true for the author, and off otherwise.
 - **`SettingsSource` is the only way to get settings.** For one person it looks the repository up in the configuration, as `lookup_repository` does now, and always answers `FixSettings`. For a shared instance it reads the team's file and resolves it. `read_round_context` takes a source instead of the configuration's path.
+- **It answers in two steps.** `for_repository(ref)` refuses a repository that is not configured, before any host call. What it returns names the writer, and gives `for_pull_request(...)`, the participants (D4) and the settings, once the author is known.
+- **What each mode carries.** `RoundContext` keeps a `RepositoryConfig` and exists for `fix` only: `read_round_context` refuses a pull request whose settings are another kind, so `run_round` and `end_pull_request` can never act on one, also when the file changed since the poll decided. `list` has its own `ListContext`: the pull request, the participants, `ListSettings` and the list comment. `off` is decided before anything is read.
 - `model` is a name from `[shared.models]`, not a provider's model id. The service maps it to a profile, a model and a timeout. So the service can move to another provider without any team changing its file, and nobody can pick a model that is not offered.
 - A name that is not offered fails that author's pull requests only. The log names the offered ones.
 - A bot's pull request is `off` unless `[people]` names the bot. Dependency updates can arrive in bulk. One by a deleted account is `off`.
@@ -175,6 +179,7 @@ Status: decided
 | Whose Squadron marks count? | The operator's | The writer's or the owner's |
 | May it push? | `viewerPermission` | One person: the same. Shared: GitHub grants the token or refuses it (D5), and `check_pull_request` does not look at `viewerPermission` |
 
+- `Participants` is asked about a thing with an author (a pull request, a comment, a review), not about a login. An app is then matched as below without a caller knowing.
 - An owner's own reply counts as an answer, as the operator's does today: the person has dealt with that thread.
 - A comment by a third person reaches the worker only when the team lists that login in `reviewers`.
 - **An app is matched by its slug and by being a bot,** so a person with the same name is not it. GraphQL calls an app `github-actions` with type `Bot` as an author, and `github-actions[bot]` as `viewer` (checked on 20261229 with a workflow's token, which is an installation token). All authors are read through GraphQL, so `Participants` holds the slug. The form with `[bot]` is used only for the check at startup and for commits.
@@ -193,28 +198,29 @@ Status: decided
 
 - Checked on 20261229 on a scratch pull request with a workflow's token of each kind. With `contents: read` it can comment and reply, and cannot push or resolve a thread. With `contents: write` it can also push, resolve and merge. So a repository where everybody uses `list` never gives out a token that can change code.
 - GitHub refuses a token with permissions the app was not given, and that is the answer to "may it push?". `viewerPermission` is always null for an app (checked the same day).
-- **`HostCredentials` stands for one repository and one of the two rows.** It gives the environment for a call, and makes a new token when the one it holds is about to end, since a round can last longer than a token's hour. There is one `GitHubHost` for each, so no call has to say which token it needs. For one person it returns the process's environment.
+- **`HostCredentials` stands for one repository and one of the two rows.** It gives the environment for a call, and makes a new token when the one it holds is about to end, since a round can last longer than a token's hour. There is one `GitHubHost` and one `Workspace` for each, so no call has to say which token it needs. For one person it returns the process's environment. For an app it returns that without the names in `model_env`, since root's `gh` and git have no use for the model's sign-in.
 - **Where a token goes:** the `gh` calls, `refresh_clone` and `Worktree.push`, as `GH_TOKEN` in the environment of that one process. Git's network calls already use `gh` as their only credential helper (`build_git_args`). In a shared instance their environment also turns the global and system configuration off. The worker, the setup command, the checks and the own review never get it: their environment is built from nothing, as today.
 - A token or key is never on a command line, in a log or in an error.
-- The two calls that use the key, the installation lookup and the token request, go through Python's `urllib`. GitHub accepts the signed key only as `Authorization: Bearer`. `gh` sends `GH_TOKEN` in another form, and takes headers only as arguments, which other users of the machine can read. The calls are `GET /repos/{owner}/{name}/installation` and `POST /app/installations/{id}/access_tokens`, signed for the `client_id`, each with the 60-second limit of the `gh` calls. The address is `https://api.github.com`, or `https://api.{host}` for a `ghe.com` host. Any other host is refused. A failure names the call and the status, or the network error, and is left to the next poll.
+- **What a command prints is cleaned at one place.** In a shared instance the command runner replaces the value of every token it was given, of the variables in `model_env` and of the key, in stdout and stderr, before anything reads them. The worker's last message comes through the same place. So a secret that code printed cannot reach a log, an error or a comment. A secret that was changed first (encoded, or cut in two) is not recognized.
+- The two calls that use the key, the installation lookup and the token request, go through Python's `urllib`. GitHub accepts the signed key only as `Authorization: Bearer`. `gh` sends `GH_TOKEN` in another form, and takes headers only as arguments, which other users of the machine can read. The calls are `GET /repos/{owner}/{name}/installation` and `POST /app/installations/{id}/access_tokens`, signed for the `client_id`, each with the 60-second limit of the `gh` calls. The address is `https://api.github.com`, or `https://api.{host}` for a `ghe.com` host. Any other host is refused. A failure names the call and the status, or the network error, or that the answer held no token or end time, and is left to the next poll.
 - At startup `viewer` must answer `{slug}[bot]`. With a wrong slug the instance would not recognize its own records.
 - **Commits are the app's:** `{slug}[bot]`, with `{id}+{slug}[bot]@users.noreply.{host}` as the address, the id read once at startup with `gh api users/{slug}[bot]`. When that fails the instance does not start. `Workspace` is given the commit identity. For one person it is still read from git's configuration.
-- This takes over slice 109's D8. Slice 109 adds a row to the table for its reviews.
+- This takes over slice 109's D8. Slice 109 adds a row to the table for its reviews, and a column for `issues`.
 
 ### D6 — Finding the work
 Status: decided
 - `object(expression: "HEAD:.github/agent-pr-responder.toml")` reads the file from the default branch, where `HEAD` is that branch. Checked on 20261229, also with an installation token.
-- A pull request that is not skipped takes three reads, and each read costs one point of GitHub's hourly 5,000 (measured on 20261229). Ten open pull requests at 60 seconds cost about 1,900 an hour, for all repositories of one organization together. A longer `poll_seconds` is the answer in this slice, and slice 111 reads less.
+- A pull request that is not skipped takes three reads of one point each (measured on 20261229), of GitHub's 5,000 an hour for all repositories of one organization together. A longer `poll_seconds` is the answer in this slice, and slice 111 reads less.
 - **Changing `list` to `fix` makes a round due on open pull requests whose latest review no round has answered.** That is what turning it on means, and the daily limit bounds it. Rejected: only reviews from after the change. The instance does not know when a setting changed, and a person who asks for fixes would see nothing happen.
 
 ### D7 — The `list` mode
 Status: decided
-- **What it does.** The worker gets the same findings as a round, with its own instructions and the tools `read_file`, `list_files` and `grep`, and no shell. It returns for each finding `real`, `not_real` or `needs_person`, with an explanation and, for a real one, what to change. The answer has its own schema, is read as a round's answer is, and gets the same one retry. Setup, own review and checks do not run.
+- **What it does.** The worker gets the same findings as a round, with its own instructions and the tools `read_file`, `list_files` and `grep`, and no shell. It returns for each finding `real`, `not_real` or `needs_person`, with an explanation and, for a real one, what to change. The answer has its own schema, is read as a round's answer is, and gets the same one retry. Setup, own review and checks do not run. The check that the worker made no commit and changed nothing in the clone does.
 - **Where it goes.** One comment on the pull request by the writer, found as the round record is: by the writer's login and the marker on its first line. A new review edits that comment. No thread is answered or resolved, because the person's agent has still to do the work.
 - **What it looks like.** The marker `<!-- agent-pr-responder:list -->`; the real findings as a checklist with file, line, explanation and a link to the thread; those that need a person; the rest, folded, with the reason each was dropped; and a folded JSON block for programs.
 - **A person's own agent reads it** with `gh pr view <number> --comments`, so nothing is copied by hand. `docs/list-with-your-agent.md` has a prompt to save as a command in their agent.
 - **When it is due.** The latest review to answer, found as for a round, is not the one the comment names. With no unanswered finding no model is called: an existing comment is updated to say nothing is left, and otherwise nothing is posted.
-- **The comment is written before the model runs,** in the state `started` and naming the review, and again with the result. So a failure is written in place of the result, and a run that was killed, or whose last write failed, leaves a `started` comment that counts as failed after the age of a crashed run. Either way the same review is not judged twice.
+- **The comment is written before the model runs,** in the state `started` and naming the review, and again with the result. So a failure is written in place of the result, and a run that was killed, or whose last write failed, leaves a `started` comment that counts as failed after the age of a crashed run. Either way the same review is not judged twice. One case is undone: when the start cannot be counted (D9) the model was not called, so the comment gets back what it said before, or says that nothing was judged and names no review, and the review stays due.
 - The comment is kept under GitHub's 65,536 characters by leaving out explanations, of dropped findings first, in the text and the JSON alike. If links alone are too many, it says how many it left out.
 - Nothing is merged and the end rule does not run, by the watcher or by `end`, whatever `merge` says.
 - When the setting changes to `fix`, the comment stays as it is. It names the review and the head it is about.
@@ -229,7 +235,7 @@ Status: decided
 
 ### D9 — The daily limit
 Status: decided
-- `daily_jobs` is required for each repository in `[shared.repositories]`. A job is a round or a list that calls the model. Closing a crashed round and the end rule are not jobs.
+- `daily_jobs` is required for each repository in `[shared.repositories]`. A job is a round or a list that calls the model. Closing a crashed round and the end rule are not jobs. The file is a counter only: the pull request stays the record of what was done.
 - **A job is counted at its first call of the model,** by the worker it is given. A failed token, fetch or first comment therefore uses nothing of the day. If the start cannot be written down, the model is not called.
 - Each start is written to `work-starts.json` under the run lock: repository, pull request, kind and time. Entries older than 24 hours are dropped at the next write. The file is replaced by renaming a temporary one.
 - At the limit a due job is not started, and the pull request's line says so. A `respond` typed on the server, a dry run included, is counted and not refused, since a person asked.
@@ -238,11 +244,11 @@ Status: decided
 
 ### D10 — In the container
 Status: decided
-- **A shared instance refuses to start without a worker user.** Other people's code runs there, and the architecture requires the boundary for a shared service. The order at startup stays: first the worker user is resolved, with today's refusals. Then the configuration is read, only to learn which kind it is and where the key lies. A file that cannot be read counts as one person's, and is reported where it is today.
+- **A shared instance refuses to start without a worker user.** Other people's code runs there, and the architecture requires the boundary for a shared service. The order at startup stays: first the worker user is resolved, with today's refusals. Then the configuration is read, only to learn which kind it is and where the key lies. A file that cannot be read counts as one person's, and is reported where it is today. Last, the isolation is checked, now with the key file among what must be hidden, before any host call. For one person what is checked does not change, `jobs` below apart.
 - The app's key and the configuration are root's. The startup check that proves the worker cannot reach root's sign-ins also covers the key file.
-- **A job's directory belongs to root, and the worker cannot write to it.** Root's own git reads the index and the git configuration in it, and a worker that could edit them could make root run a command. The isolation check covers the `jobs` directory. Only the home inside it is the worker's.
-- **In a shared instance each job gets an empty home,** made for the worker user, with the temporary directory inside it. So one pull request's code cannot leave a file that changes how the next job behaves. A home that cannot be removed stops the job before it starts. The price is that download caches do not last between jobs, and that only Squadron's built-in profiles can be used. An instance for one person keeps the worker's home as it is, with its sign-in and profiles.
-- `[shared] model_env` names the environment variables that carry the model's sign-in. `Worktree.run` takes extra variables for one call, and only the worker's call and the own review pass them. In a shared instance `CLAUDE_CODE_OAUTH_TOKEN` is therefore not copied into the environment every command gets. For one person that stays as it is.
+- **A job's directory belongs to root, and the worker cannot write to it.** Root's own git reads the index and the git configuration in it, and a worker that could edit them could make root run a command. The isolation check makes the `jobs` directory first and then covers it, as it does the state directory. Only the home inside it is the worker's.
+- **In a shared instance each job gets an empty home,** made for the worker user, and `TMPDIR` names a directory inside it instead of the one the instance was started with. So one pull request's code cannot leave a file that changes how the next job behaves. A home that cannot be removed stops the job before it starts. The price is that download caches do not last between jobs, and that only Squadron's built-in profiles can be used. An instance for one person keeps the worker's home as it is, with its sign-in and profiles.
+- `[shared] model_env` names the environment variables that carry the model's sign-in. `Workspace` is given them and `Worktree.run` adds them to one command when it is asked to, and only the worker's call and the own review ask. In a shared instance `CLAUDE_CODE_OAUTH_TOKEN` is therefore not copied into the environment every command gets. For one person that stays as it is.
 - The own review is the service's command, and a team turns it on with `own_review = true`. If a team could write that command, it could read the model credential.
 - **What remains open:** in `fix` the worker has a shell, and the worker and the own review have the model credential in their environment. A pull request's code run by either could read it. Only people who can push to the repository can put code there. That is acceptable for one team that trusts its members, with a spending limit on the credential. It is not for several teams, and slice 111 closes it. The architecture states this exception and its condition.
 - The key lies in the mounted configuration directory, and the model's variables come with `docker run --env-file`, as the model token does today. `docs/shared-instance.md` has the commands.
@@ -259,12 +265,12 @@ Status: decided
   ```
 - A repository without a settings file, or with an invalid one, has one line under its own key, printed when it changes.
 - `findings`, `respond`, `end` and `report` work on the server as the app. `respond` follows the author's mode: a round for `fix`, a list for `list`. `end` works for `fix` only. Both refuse `off`.
-- `report` on a shared instance covers the pull requests by any author opened in the last 90 days, and says so, since a repository's whole history can be more than a search returns. For one person it stays complete. The share is still counted over rounds. Listed pull requests are counted on a line of their own, because there a person was meant to do the work.
+- `report` on a shared instance covers the pull requests by any author opened in the last 90 days, and says so, since a repository's whole history can be more than a search returns. When even 90 days are more, it fails as today, because a part is never counted as the whole. For one person it stays complete. The share is still counted over rounds. Listed pull requests are counted on a line of their own, because there a person was meant to do the work.
 - A team learns about a broken settings file from `check-settings` or from the administrator. Slice 111 reports it on GitHub.
 
 ### D12 — The model's account, and Copilot
 Status: decided
-- A shared instance uses an account for a service, not a person's sign-in. The recommended start is a service account key in its own Claude Console workspace, with that workspace's spending limit. The reasons and the other ways are in `user/reference/010-reference.agent-system.md`, "Model sign-in". Only the key is tested here.
+- A shared instance uses an account for a service, not a person's sign-in. Which one, and why, is in `user/reference/010-reference.agent-system.md`, "Model sign-in". Only an API key is tested here.
 - A second round needs Copilot to review what the first one pushed. The documentation says to turn on the repository rule that has Copilot review every push, or to set `round_limit = 1`. Asking for the review as an app is not dependable: on 20261229 the command reported success and GitHub recorded no request. `request_review` already treats that as a failure.
 
 ### D13 — What many teams will need, and what is laid now
@@ -364,7 +370,7 @@ The JSON in the list comment. `state` is `started`, `done` or `failed`:
 
 - An existing configuration, round record and state directory need no change. The old `index` and `isolation/` in the state directory are left unused and can be deleted.
 - `Operator` goes away where D4's table lists it. `HostPort.identify_operator` stays, for one person.
-- **What the existing tests prove.** One person's behavior does not change, so no expected output, decision or host call changes. Two things in the tests do: the set-up, where they build an `Operator` or pass the configuration's path (`run_round`, `read_round_context`, `Watcher`, `check_round_can_start`, `RoundRecordWriter`), and the expected paths of the index and the isolated configuration. `GitHubHost`'s new parameter has a default, so its constructions stay.
+- **What the existing tests prove.** One person's behavior does not change, so no expected output, decision or host call changes. The set-up does, in every test that calls a function whose signature changes or builds what it takes. What is asserted changes in three places only: the paths of the index and the isolated configuration, which are gone after a run; `jobs` among what the isolation check asks about; and the recorded host responses, recorded again with the new fields. `GitHubHost`'s new parameter has a default, so its constructions stay.
 - To move a repository to a shared instance, see D4's last point.
 
 ## Integration Points
@@ -402,7 +408,7 @@ The JSON in the list comment. `state` is `started`, `done` or `failed`:
 - [ ] No key, token or model credential appears in a command line, a log line, an error or a comment. A test checks each.
 - [ ] In a shared instance the setup and check commands see neither the names in `model_env` nor `GH_TOKEN`, and the worker does not see `GH_TOKEN`. A container test checks it.
 - [ ] Only the worker module imports Squadron in `src/`.
-- [ ] `docs/shared-instance.md` covers the app and its permissions, the model account, the server, and moving a repository. `docs/team-settings.md` is one page a teammate can read, with `docs/team-settings.example.toml` beside it. `docs/list-with-your-agent.md` has the saved prompt.
+- [ ] `docs/shared-instance.md` covers the app and its permissions, the model account, the server, and moving a repository, and says that the instance is for one team whose members trust each other until slice 111 (D10). `docs/team-settings.md` is one page a teammate can read, with `docs/team-settings.example.toml` beside it. `docs/list-with-your-agent.md` has the saved prompt.
 
 ### Integration Requirements
 
@@ -456,7 +462,7 @@ Configuration:
 - `[shared]` with no worker user → refuses to start.
 - A name in `model_env` that is not set → error at startup.
 - A key file readable by others → error.
-- `[app]`, `[shared.models]` or `model_env` changes while the watcher runs → the poll fails and says to restart.
+- `[app]` or `model_env` changes while the watcher runs → the poll fails and says to restart.
 
 The settings file:
 - Only `reviewers` → valid. Everyone gets `list`, no merging, the service's default model.
@@ -488,6 +494,8 @@ List:
 - No unanswered finding and an earlier comment → it says nothing is left.
 - A second review → the same comment is edited, and there is still one.
 - The first write of the comment fails → no model call, nothing counted, tried again on the next poll.
+- The start cannot be counted after the first write → the comment is put back, no model call, and the review is due again.
+- The settings change from `fix` to `list` between the poll's decision and the round → the round is refused.
 - The run is killed after the first write → not judged again. After the crashed age the comment says it failed.
 - The answer is not valid twice → the comment says so.
 - An explanation holding a marker or a closing code fence → rendered as text, and the comment still parses.
@@ -504,10 +512,13 @@ The app:
 - GitHub answers 502 to a token request, the connection drops, or no answer comes in 60 seconds → logged, no start counted, the watcher goes on.
 - A new token is refused in the middle of a round → the round is handed to a person once GitHub can be written to, and otherwise closed later as crashed.
 - A failure in each call that holds a key, a token or a model credential → none of them in the error, the log or the comment.
+- A check, the worker's last message or `gh`'s stderr prints a token or a model credential → it is replaced in the report, the log and the comment.
+- A token answer that is not JSON, or has no token or end time → the repository fails for this poll.
+- `gh` and git calls of root in a shared instance → no name of `model_env` in their environment.
 
 The container:
 - The worker tries to write its job's git configuration, index or `gh` directory → refused.
-- A file the last job left in its home → not there in the next.
+- A file the last job left in its home, or in `TMPDIR` → not there in the next.
 - An instance for one person with its model sign-in in the worker's volume → works as before.
 
 The limit:

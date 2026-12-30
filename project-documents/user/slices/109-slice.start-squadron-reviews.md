@@ -238,7 +238,7 @@ Status: decided
 - It finds its own login with `GET /user`, which an app's token cannot call. `viewer { login }` works with both.
 - It compares that login with authors read through both REST and GraphQL, which name an app differently (D7). Both forms must match.
 - It serves a `ghe.com` host only when `gh`'s hosts file lists it. A host whose token comes from `GH_TOKEN` must count too.
-- Filed as https://github.com/ecorkran/squadron/issues/459. When the release is out, the pin moves to it in this slice.
+- Filed as https://github.com/ecorkran/squadron/issues/459 and released in 0.26.15, which is pinned (20261230). Squadron's session reports it checked on github.com with a workflow's token; not `--judge` with an app's token, and no `ghe.com` host. Squadron now prints an app's login as `name[bot]` everywhere, `author_login` of `sq pr show --json` included, while GraphQL still gives `name`.
 
 ### D10 — In the container
 Status: decided
@@ -248,7 +248,7 @@ Status: decided
 - The empty home means nothing an earlier round's worker left can change how Squadron or Claude Code behaves. Two things follow, and `docs/container.md` says both: the model sign-in has to be `CLAUDE_CODE_OAUTH_TOKEN`, and a `providers.toml` or template in the worker's home is not used for reviews.
 - The worker user's processes are ended before and after, as for a round.
 - **With a worker user set, `post_as = "me"` is refused.** It would hand the person's full GitHub sign-in to the user that runs model output. On a plain machine it is allowed: everything runs as the person there already.
-- The startup check runs before the configuration is loaded, so it cannot know the key file. The same check is made for that file in the review pass, before a key is first used and again when its path changes.
+- A shared instance's startup check covers the key file (slice 110, D10). An instance for one person is checked before its configuration is loaded, so for its key file the same check is made in the review pass, before a key is first used and again when its path changes.
 - All these refusals are raised in the review pass, so rounds go on.
 - This settles the choice left open in the slice plan. It needs neither root running the reviewer nor Squadron splitting a review from its post.
 
