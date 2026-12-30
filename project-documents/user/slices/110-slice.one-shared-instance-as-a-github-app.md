@@ -446,7 +446,7 @@ Draft, refined in implementation. The agent runs every step. Steps 4 to 8 need a
 
 8. **The limit.** Set `daily_jobs = 1` in the service's file and open another pull request. `watch --once` prints the limit as the reason and starts nothing.
 
-9. **On the work host,** when the instance reaches it: the token calls against `https://api.<HOST>`, the commit's link to the app, and whether Copilot reviews a push by the app.
+9. **On a GitHub Enterprise host,** when the instance reaches one: the token calls against `https://api.<HOST>`, the commit's link to the app, and whether Copilot reviews a push by the app.
 
 ### Test Cases
 
@@ -523,7 +523,7 @@ The limit:
 
 - **Other people's code runs on the server.** During its own job it can read that repository's checkout and, in `fix`, the model credential. It cannot read a GitHub token.
 - **Replacing the operator touches most of the loop.** A role mixed up could let the wrong person's comment reach the worker.
-- **Copilot may not review what the app pushes** on the work host. Then the second round never comes.
+- **Copilot may not review what the app pushes.** Then the second round never comes.
 - **One instance is one point of failure.** While it is down, pull requests wait for a person, as they would without it.
 
 ### Mitigation Strategies
