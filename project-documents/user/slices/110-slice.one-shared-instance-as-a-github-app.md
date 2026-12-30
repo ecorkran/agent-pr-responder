@@ -127,7 +127,7 @@ The clone stays one per repository and the worktree one per pull request, where 
 Status: decided
 - The configuration file has either `[repositories]`, which is an instance for one person as today, or `[shared]`. With both, or neither, it is an error.
 - `[shared]` needs `[app]`: `host`, `slug`, `client_id`, `private_key_file`. An instance serves one host.
-- `[shared]` holds what protects the service and what costs money: the repositories, the models on offer and the default one, each repository's daily limit, the timeouts, and the own-review command. A team cannot change these.
+- `[shared]` holds what protects the service and what costs money: the repositories, the models on offer and the default one, each repository's daily limit, the timeouts, and the own-review command. A team cannot change these. `merge_method` at the top of the file belongs to one person's instance, and is an error here.
 - A repository's key has three parts, as today, and its host must be the app's.
 - A repository that is not listed there is never touched, even where the app is installed.
 - `[app]` and `model_env` are read at startup, because the key and the environment are too. The instance keeps what it started with, and a poll that reads something else fails and says to restart. Everything else in the file is read again on every poll, as today.
@@ -264,7 +264,7 @@ Status: decided
   skipped (for {login}): {reason}
   ```
 - A repository without a settings file, or with an invalid one, has one line under its own key, printed when it changes.
-- `findings`, `respond`, `end` and `report` work on the server as the app. `respond` follows the author's mode: a round for `fix`, a list for `list`. `end` works for `fix` only. Both refuse `off`.
+- `findings`, `respond`, `end` and `report` work on the server as the app. `respond` follows the author's mode: a round for `fix`, a list for `list`. `end` works for `fix` only. Both refuse `off`. `findings` works for `fix` and `list`, and for `off` says that nothing is read.
 - `report` on a shared instance covers the pull requests by any author opened in the last 90 days, and says so, since a repository's whole history can be more than a search returns. When even 90 days are more, it fails as today, because a part is never counted as the whole. For one person it stays complete. The share is still counted over rounds. Listed pull requests are counted on a line of their own, because there a person was meant to do the work.
 - A team learns about a broken settings file from `check-settings` or from the administrator. Slice 111 reports it on GitHub.
 
