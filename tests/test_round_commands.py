@@ -177,3 +177,37 @@ def test_environment_cwd_and_progress_lines(
     assert "setup: true: started" in caplog.text
     assert "setup: true: passed" in caplog.text
     assert "check: false: failed (exit 1)" in caplog.text
+
+
+MODEL_ENV = {"MODEL_SIGN_IN": "a-secret-value"}
+
+
+def test_only_the_own_review_gets_the_models_sign_in(tmp_path: Path) -> None:
+    runner = RecordingRunner()
+    worktree, _ = real_worktree(tmp_path, runner, MODEL_ENV)
+    section = repository(setup=["true", "setup"], checks=[["true", "check"]])
+
+    run_setup(worktree, section)
+    run_own_review(worktree, ["true", "review"], 10)
+    run_checks(worktree, section, 1, [])
+
+    having = [
+        call.argv
+        for call in runner.calls
+        if call.env is not None and MODEL_ENV.keys() & call.env.keys()
+    ]
+    assert having == [["true", "review"]]
+
+
+def test_a_review_that_fails_does_not_name_the_models_sign_in(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    worktree, _ = real_worktree(tmp_path, None, MODEL_ENV)
+
+    with caplog.at_level(logging.INFO):
+        missing = run_own_review(worktree, ["no-such-command"], 10)
+        too_slow = run_own_review(worktree, ["sleep", "5"], 0.05)
+
+    assert missing.failed and too_slow.failed
+    for text in (missing.problem, too_slow.problem, caplog.text):
+        assert text and MODEL_ENV["MODEL_SIGN_IN"] not in text

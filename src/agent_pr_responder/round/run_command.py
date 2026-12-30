@@ -24,8 +24,11 @@ def run_round_command(
     attempt: int,
     timeout: float,
     clone_change_error: type[AgentPrResponderError],
+    with_model_env: bool = False,
 ) -> CommandOutcome:
     """Run `command`; a clone change raises, a tree change is a recorded problem.
+
+    `with_model_env` is for a command that calls the model itself.
 
     Raises:
         clone_change_error: the clone's snapshot changed; nothing later runs.
@@ -39,7 +42,7 @@ def run_round_command(
     problem: str | None = None
     output = ""
     try:
-        result = worktree.run(command, timeout=timeout)
+        result = worktree.run(command, timeout=timeout, with_model_env=with_model_env)
         exit_code = result.returncode
         output = cut_output(result.stdout + result.stderr)
     except RUNNER_ERRORS as error:

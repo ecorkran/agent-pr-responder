@@ -1,5 +1,6 @@
 """The commit identity, the commit and the push (design D5)."""
 
+import os
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -23,6 +24,7 @@ from tests.support.workspace_setup import (
     OPERATOR_EMAIL,
     OPERATOR_NAME,
     PULL_BRANCH,
+    LocalWorkspace,
     local_workspace,
     locked_worktree,
     pull_request,
@@ -217,3 +219,65 @@ def test_every_git_call_names_its_repository(tmp_path: Path) -> None:
         # Only the parent's environment names the test's global configuration.
         has_parent = call.env["GIT_CONFIG_GLOBAL"] == str(local.global_config)
         assert has_parent == (subcommand in PARENT_ENV_SUBCOMMANDS), call.argv
+
+
+TOKEN = "GH_TOKEN"
+
+
+class NumberedCredentials:
+    """Credentials whose token is another one for each call."""
+
+    def __init__(self) -> None:
+        self.asked = 0
+
+    def environment(self) -> dict[str, str]:
+        self.asked += 1
+        return {**os.environ, TOKEN: f"token-{self.asked}"}
+
+
+def push_a_change(local: LocalWorkspace) -> str:
+    """Commit one change with the workspace's identity and push it."""
+    with local.workspace.run_lock() as lock:
+        identity = local.workspace.read_commit_identity()
+        request = pull_request(local.head)
+        with local.workspace.open_worktree(request, lock) as worktree:
+            worktree.run(["true"], timeout=10)
+            (worktree.path / "file.txt").write_text("two\n", encoding="utf-8")
+            commit = worktree.commit_change(worktree.tree_id(), "Change", identity)
+            worktree.push(commit, PULL_BRANCH)
+    return commit
+
+
+def test_only_the_network_calls_get_the_credentials(tmp_path: Path) -> None:
+    runner = RecordingRunner()
+    local = local_workspace(tmp_path, runner, credentials=NumberedCredentials())
+    git(local.origin, "branch", PULL_BRANCH, local.head, env=local.env)
+
+    push_a_change(local)
+
+    tokens = {
+        git_subcommand(call): call.env[TOKEN]
+        for call in runner.git_calls()
+        if call.env is not None and TOKEN in call.env
+    }
+    # Each call asked for its own, so a token replaced in between would be used.
+    assert tokens == {"clone": "token-1", "fetch": "token-2", "push": "token-3"}
+    others = [call for call in runner.calls if call not in runner.git_calls()]
+    assert [call.argv for call in others] == [["true"]]
+    assert all(call.env is not None and TOKEN not in call.env for call in others)
+
+
+def test_a_given_identity_is_used_and_git_is_not_asked(tmp_path: Path) -> None:
+    runner = RecordingRunner()
+    local = local_workspace(
+        tmp_path, runner, identity_set=False, commit_identity=IDENTITY
+    )
+    git(local.origin, "branch", PULL_BRANCH, local.head, env=local.env)
+
+    commit = push_a_change(local)
+
+    shown = git(
+        local.origin, "show", "-s", "--format=%an|%ae|%cn|%ce", commit, env=local.env
+    )
+    assert shown.strip().split("|") == [IDENTITY.name, IDENTITY.email] * 2
+    assert not any("--global" in call.argv for call in runner.git_calls())

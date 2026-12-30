@@ -41,6 +41,7 @@ class ProcessWorker:
                 child_argv(),
                 timeout=config.timeout_seconds,
                 stdin_text=request.model_dump_json(),
+                with_model_env=True,
             )
         except RUNNER_ERRORS as error:
             logger.exception("the worker child could not run")

@@ -5,8 +5,10 @@ from __future__ import annotations
 import logging
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from types import MappingProxyType
 
 from agent_pr_responder.errors import PushFailedError, WorkspaceError
+from agent_pr_responder.host.credentials import HostCredentials
 from agent_pr_responder.process import CommandResult, CommandRunner, OsUser
 from agent_pr_responder.workspace.change import Change
 from agent_pr_responder.workspace.clone_snapshot import (
@@ -27,6 +29,8 @@ from agent_pr_responder.workspace.repository_env import (
 )
 from agent_pr_responder.workspace.run_git import run_git, run_git_result
 
+# One person's model sign-in is in the worker's home or the isolated environment.
+NO_MODEL_ENV: Mapping[str, str] = MappingProxyType({})
 SNAPSHOT_COMMIT_MESSAGE = "agent-pr-responder snapshot for the own review"
 
 logger = logging.getLogger(__name__)
@@ -35,7 +39,7 @@ logger = logging.getLogger(__name__)
 class Worktree:
     """A detached worktree at `head_sha`; everything runs isolated, in `path`.
 
-    Only `push` gets the parent's environment. `push` raises `PushFailedError`;
+    Only `push` gets the host's credentials. `push` raises `PushFailedError`;
     the other git methods raise `WorkspaceError` only.
     """
 
@@ -49,12 +53,15 @@ class Worktree:
         runner: CommandRunner,
         env: Mapping[str, str],
         *,
-        parent_env: Mapping[str, str],
+        credentials: HostCredentials,
         run_as: OsUser | None,
+        model_env: Mapping[str, str] = NO_MODEL_ENV,
     ) -> None:
         """Hold the paths, the runner and the isolated environment.
 
-        `parent_env` is for `push` only and is never merged into `env`.
+        `credentials` are for `push` only. `model_env`, the variables that carry
+        the model's sign-in, is for the commands `run` is asked to give it to.
+        Neither is ever merged into `env`.
         """
         self.path = path
         self.head_sha = head_sha
@@ -62,14 +69,23 @@ class Worktree:
         self.admin_dir = admin_dir
         self._index_path = index_path
         self.env = dict(env)
-        self._parent_env = dict(parent_env)
+        self._credentials = credentials
+        self._model_env = dict(model_env)
         self._runner = runner
         self._run_as = run_as
 
     def run(
-        self, argv: Sequence[str], *, timeout: float, stdin_text: str | None = None
+        self,
+        argv: Sequence[str],
+        *,
+        timeout: float,
+        stdin_text: str | None = None,
+        with_model_env: bool = False,
     ) -> CommandResult:
         """Run a command in the worktree with the isolated environment.
+
+        `with_model_env` adds the model's sign-in, for a command that calls the
+        model itself.
 
         With a worker user the command runs as that user; agent-pr-responder's own git
         calls (`_git`) never do.
@@ -80,7 +96,7 @@ class Worktree:
         return self._runner.run(
             argv,
             timeout=timeout,
-            env=self.env,
+            env={**self.env, **self._model_env} if with_model_env else self.env,
             cwd=self.path,
             stdin_text=stdin_text,
             run_as=self._run_as,
@@ -141,7 +157,7 @@ class Worktree:
                 self._runner,
                 ["push", "origin", refspec],
                 cwd=self.clone_path,
-                env=self._parent_env,
+                env=self._credentials.environment(),
                 repository_env=clone_repository_env(self.clone_path),
                 timeout=GIT_NETWORK_TIMEOUT_SECONDS,
             )

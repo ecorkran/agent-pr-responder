@@ -8,6 +8,7 @@ from collections.abc import Callable, Generator, Mapping, Sequence
 from pathlib import Path
 
 from agent_pr_responder.errors import WorkspaceError
+from agent_pr_responder.host.credentials import EnvironmentCredentials, HostCredentials
 from agent_pr_responder.host.port import PullRequest
 from agent_pr_responder.process import CommandRunner, OsUser
 from agent_pr_responder.target import PullRequestRef
@@ -40,7 +41,7 @@ from agent_pr_responder.workspace.workspace_paths import (
     WorkspacePaths,
     jobs_dir,
 )
-from agent_pr_responder.workspace.worktree import Worktree
+from agent_pr_responder.workspace.worktree import NO_MODEL_ENV, Worktree
 
 logger = logging.getLogger(__name__)
 
@@ -57,10 +58,20 @@ class Workspace:
         clone_url_for: Callable[[PullRequestRef], str],
         parent_env: Mapping[str, str],
         worker_user: OsUser | None,
+        *,
+        credentials: HostCredentials | None = None,
+        commit_identity: CommitIdentity | None = None,
+        model_env: Mapping[str, str] = NO_MODEL_ENV,
     ) -> None:
         """Hold what every run needs; nothing is touched until a run opens.
 
         `worker_user`, when given, runs what the worktree holds (design D1).
+
+        The rest is what a shared instance has instead of a person's sign-ins
+        (slice 110 design, D5 and D10). Without `credentials`, git reaches the
+        host with the parent's environment. Without `commit_identity`, it is
+        read from git's global configuration. `model_env` is given only to the
+        commands that call the model.
 
         Raises:
             WorkspaceError: `HOME` is not set in the parent's environment.
@@ -74,6 +85,11 @@ class Workspace:
         self._clone_url_for = clone_url_for
         self._parent_env = dict(parent_env)
         self._worker_user = worker_user
+        if credentials is None:
+            credentials = EnvironmentCredentials(self._parent_env)
+        self._credentials = credentials
+        self._commit_identity = commit_identity
+        self._model_env = dict(model_env)
         self._held_lock: RunLock | None = None
 
     @property
@@ -125,11 +141,15 @@ class Workspace:
                 self._held_lock = None
 
     def read_commit_identity(self) -> CommitIdentity:
-        """The operator's identity, read in the state directory (`run_lock`).
+        """The identity of the agent's commits: the given one, or the operator's.
+
+        The operator's is read in the state directory (`run_lock`).
 
         Raises:
             WorkspaceError: a value is not set, or git cannot read it.
         """
+        if self._commit_identity is not None:
+            return self._commit_identity
         return read_commit_identity(self._runner, self._state_dir, self._parent_env)
 
     @contextlib.contextmanager
@@ -213,7 +233,7 @@ class Workspace:
             self._runner,
             paths,
             self._clone_url_for(pull_request.ref),
-            self._parent_env,
+            self._credentials,
             env,
             pull_request.head_sha,
         )
@@ -247,8 +267,9 @@ class Workspace:
             paths.job.index,
             self._runner,
             env,
-            parent_env=self._parent_env,
+            credentials=self._credentials,
             run_as=self._worker_user,
+            model_env=self._model_env,
         )
 
     def _hand_over(

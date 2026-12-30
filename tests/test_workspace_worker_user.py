@@ -14,6 +14,7 @@ import pytest
 
 import agent_pr_responder.workspace.workspace as workspace_module
 from agent_pr_responder.errors import WorkspaceError
+from agent_pr_responder.host.credentials import EnvironmentCredentials
 from agent_pr_responder.process import CommandResult, OsUser, find_os_user
 from agent_pr_responder.workspace import Worktree
 from tests.support.git_repos import git
@@ -153,7 +154,7 @@ def worktree_with(runner: ReplayingCommandRunner, user: OsUser | None) -> Worktr
         Path("/index"),
         runner,
         {"PATH": "/bin"},
-        parent_env={},
+        credentials=EnvironmentCredentials({}),
         run_as=user,
     )
 

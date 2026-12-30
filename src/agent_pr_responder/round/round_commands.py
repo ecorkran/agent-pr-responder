@@ -68,6 +68,7 @@ def run_own_review(
         attempt=FIRST_ATTEMPT,
         timeout=timeout,
         clone_change_error=OwnReviewError,
+        with_model_env=True,
     )
 
 

@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import contextlib
 import os
-from collections.abc import Generator
+from collections.abc import Generator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from agent_pr_responder.host.credentials import HostCredentials
 from agent_pr_responder.host.port import (
     PullRequest,
     PullRequestState,
@@ -15,8 +16,9 @@ from agent_pr_responder.host.port import (
 )
 from agent_pr_responder.process import CommandRunner, OsUser, SubprocessCommandRunner
 from agent_pr_responder.target import PullRequestRef
-from agent_pr_responder.workspace import Workspace, Worktree
+from agent_pr_responder.workspace import CommitIdentity, Workspace, Worktree
 from agent_pr_responder.workspace.workspace_paths import WorkspacePaths
+from agent_pr_responder.workspace.worktree import NO_MODEL_ENV
 from tests.support.git_repos import git_env, make_origin
 
 REF = PullRequestRef("github.com", "owner", "name", 1)
@@ -64,6 +66,9 @@ def local_workspace(
     *,
     identity_set: bool = True,
     worker_user: OsUser | None = None,
+    credentials: HostCredentials | None = None,
+    commit_identity: CommitIdentity | None = None,
+    model_env: Mapping[str, str] = NO_MODEL_ENV,
 ) -> LocalWorkspace:
     """Build an origin with `refs/pull/1/head` and a workspace cloning it."""
     env = git_env(tmp_path)
@@ -77,6 +82,9 @@ def local_workspace(
         lambda ref: str(origin),
         parent_env,
         worker_user,
+        credentials=credentials,
+        commit_identity=commit_identity,
+        model_env=model_env,
     )
     paths = WorkspacePaths(state, REF)
     return LocalWorkspace(
