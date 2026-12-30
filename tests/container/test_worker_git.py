@@ -123,3 +123,23 @@ def test_roots_git_reads_nothing_from_the_workers_home(
         local.paths.clone, "cat-file", "blob", f"{tree}:{EXPANDED_FILE}", env=local.env
     )
     assert blob == EXPANDED_BYTES
+
+
+@pytest.mark.parametrize("name", ["gitconfig", "index", "gh/hosts.yml", "new.txt"])
+def test_the_worker_cannot_write_its_jobs_directory(
+    worker_user: OsUser, state_parent: Path, name: str
+) -> None:
+    """Root's git reads what lies there, so a worker's edit could run a command."""
+    local = container_workspace(state_parent, worker_user)
+    with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
+        worktree.tree_id()
+        target = local.paths.job.directory / name
+        before = target.read_bytes() if target.exists() else None
+
+        returncode, _, stderr = worker_run(
+            worktree, "sh", "-c", 'echo x >> "$1"', "sh", str(target)
+        )
+
+        assert returncode != 0
+        assert "Permission denied" in stderr
+        assert (target.read_bytes() if target.exists() else None) == before

@@ -114,14 +114,15 @@ def _check_shared(user: OsUser, access: PathAccess) -> None:
         )
     if access.writable:
         raise IsolationError(
-            f"{user.name} can write {access.path}, which holds the clones: "
-            "mount it from a volume that keeps its owner"
+            f"{user.name} can write {access.path}, which only "
+            "agent-pr-responder may change: mount the state directory from a volume "
+            "that keeps its owner"
         )
     if access.replaceable:
         raise IsolationError(
-            f"{user.name} can replace {access.path}, which holds the clones, "
-            "because it can write a directory above it: keep it under "
-            "directories only root can write"
+            f"{user.name} can replace {access.path}, which only "
+            "agent-pr-responder may change, because it can write a directory above "
+            "it: keep the state directory under directories only root can write"
         )
 
 

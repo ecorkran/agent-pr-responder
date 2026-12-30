@@ -99,7 +99,7 @@ def assert_lock_refused(local: LocalWorkspace, lock: RunLock) -> None:
         local.workspace.open_worktree(pull_request(local.head), lock),
     ):
         pytest.fail("the block must not run")
-    assert not local.paths.gh_config_dir.exists()
+    assert not local.paths.job.gh_config_dir.exists()
 
 
 def test_open_worktree_refuses_another_workspaces_lock(tmp_path: Path) -> None:
@@ -130,12 +130,12 @@ def test_open_worktree_refuses_a_hand_built_lock(tmp_path: Path) -> None:
 
 def test_isolation_gh_is_emptied(tmp_path: Path) -> None:
     local = local_workspace(tmp_path)
-    leftover = local.paths.gh_config_dir / "hosts.yml"
+    leftover = local.paths.job.gh_config_dir / "hosts.yml"
     leftover.parent.mkdir(parents=True)
     leftover.write_text("oauth_token: secret\n")
     with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
         assert not leftover.exists()
-        assert worktree.env["GH_CONFIG_DIR"] == str(local.paths.gh_config_dir)
+        assert worktree.env["GH_CONFIG_DIR"] == str(local.paths.job.gh_config_dir)
 
 
 @pytest.mark.parametrize(

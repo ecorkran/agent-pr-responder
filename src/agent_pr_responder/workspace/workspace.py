@@ -36,9 +36,9 @@ from agent_pr_responder.workspace.run_lock import run_lock
 from agent_pr_responder.workspace.run_lock_token import RunLock
 from agent_pr_responder.workspace.safe_directory import write_safe_directory
 from agent_pr_responder.workspace.workspace_paths import (
+    JobPaths,
     WorkspacePaths,
-    isolated_gh_dir,
-    isolated_git_config,
+    jobs_dir,
 )
 from agent_pr_responder.workspace.worktree import Worktree
 
@@ -89,8 +89,9 @@ class Workspace:
     def check_isolation(self, hidden: Sequence[Path]) -> None:
         """Prove the worker user cannot reach `hidden` and can use the state dir.
 
-        Without a worker user there is nothing to check. The state directory is
-        made first, because the probe must find it.
+        Without a worker user there is nothing to check. The state directory and
+        the jobs directory in it are made first, because the probe must find
+        them.
 
         Raises:
             IsolationError: a path is reached wrongly, or the probe did not answer.
@@ -98,13 +99,15 @@ class Workspace:
         """
         if self._worker_user is None:
             return
-        make_directory(self._state_dir)
+        jobs = jobs_dir(self._state_dir)
+        make_directory(jobs)
         check_worker_isolation(
             self._runner,
             self._worker_user,
-            self._isolated_env(),
+            # No job runs yet: the probe is given names it does not use.
+            self._isolated_env(JobPaths(jobs)),
             hidden,
-            [self._state_dir],
+            [self._state_dir, jobs],
         )
 
     @contextlib.contextmanager
@@ -147,13 +150,14 @@ class Workspace:
                 "open the worktree inside Workspace.run_lock()"
             )
         paths = WorkspacePaths(self._state_dir, pull_request.ref)
-        env = self._isolated_env()
+        env = self._isolated_env(paths.job)
         if self._worker_user is not None:
             # First, before anything is made or removed: a process a killed run
             # left must not write while the next run sets up (design D6).
             end_worker_processes(self._runner, self._worker_user, env)
-        remove_tree(paths.gh_config_dir)
-        make_directory(paths.gh_config_dir)
+        # What a killed run of this pull request left goes first.
+        remove_tree(paths.job.directory)
+        make_directory(paths.job.gh_config_dir)
         check_git_version(self._runner, self._state_dir, env)
         self._start_marker(paths, env)
         worktree: Worktree | None = None
@@ -170,12 +174,12 @@ class Workspace:
         if failures:
             raise failures[0]
 
-    def _isolated_env(self) -> dict[str, str]:
+    def _isolated_env(self, job: JobPaths) -> dict[str, str]:
         """The environment of everything run in a worktree, for the worker user."""
         return build_isolated_env(
             self._parent_env,
-            isolated_gh_dir(self._state_dir),
-            isolated_git_config(self._state_dir),
+            job.gh_config_dir,
+            job.git_config,
             self._worker_user,
         )
 
@@ -240,7 +244,7 @@ class Workspace:
             pull_request.head_sha,
             paths.clone,
             admin_dir,
-            paths.index,
+            paths.job.index,
             self._runner,
             env,
             parent_env=self._parent_env,
@@ -253,7 +257,7 @@ class Workspace:
         """Let the worker user's git accept the worktree, then give it the tree."""
         write_safe_directory(
             self._runner,
-            isolated_git_config(self._state_dir),
+            paths.job.git_config,
             paths.worktree,
             env,
             paths.clone,

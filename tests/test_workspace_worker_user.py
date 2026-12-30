@@ -16,7 +16,6 @@ import agent_pr_responder.workspace.workspace as workspace_module
 from agent_pr_responder.errors import WorkspaceError
 from agent_pr_responder.process import CommandResult, OsUser, find_os_user
 from agent_pr_responder.workspace import Worktree
-from agent_pr_responder.workspace.workspace_paths import isolated_git_config
 from tests.support.git_repos import git
 from tests.support.recording_runner import RecordingRunner
 from tests.support.replaying_runner import (
@@ -75,7 +74,7 @@ def test_the_git_file_holds_the_worktree_and_the_environment_names_it(
     local = local_workspace(
         tmp_path, RecordingRunner(as_user=killed), worker_user=current_user()
     )
-    config_file = isolated_git_config(local.paths.state_dir)
+    config_file = local.paths.job.git_config
     with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
         assert worktree.env["GIT_CONFIG_GLOBAL"] == str(config_file)
         assert safe_directories(config_file, local.env) == [str(worktree.path)]
@@ -85,7 +84,7 @@ def test_a_file_left_by_an_earlier_run_is_replaced(tmp_path: Path) -> None:
     local = local_workspace(
         tmp_path, RecordingRunner(as_user=killed), worker_user=current_user()
     )
-    config_file = isolated_git_config(local.paths.state_dir)
+    config_file = local.paths.job.git_config
     config_file.parent.mkdir(parents=True)
     git(
         config_file.parent,
@@ -106,7 +105,7 @@ def test_a_path_that_needs_quoting_is_read_back_exactly(tmp_path: Path) -> None:
     local = local_workspace(
         awkward, RecordingRunner(as_user=killed), worker_user=current_user()
     )
-    config_file = isolated_git_config(local.paths.state_dir)
+    config_file = local.paths.job.git_config
     with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
         assert safe_directories(config_file, local.env) == [str(worktree.path)]
         assert "#e" in str(worktree.path)
@@ -129,12 +128,12 @@ def test_a_failing_hand_over_removes_what_the_run_made(
     ):
         pytest.fail("the block must not run")
     assert not local.paths.worktree.exists()
-    assert not local.paths.index.exists()
+    assert not local.paths.job.index.exists()
     assert not local.paths.marker.exists()
 
 
 def test_without_a_worker_user_nothing_is_written(local_plain: LocalWorkspace) -> None:
-    config_file = isolated_git_config(local_plain.paths.state_dir)
+    config_file = local_plain.paths.job.git_config
     with locked_worktree(local_plain.workspace, pull_request(local_plain.head)) as tree:
         assert tree.env["GIT_CONFIG_GLOBAL"] == os.devnull
     assert not config_file.exists()

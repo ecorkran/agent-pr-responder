@@ -29,7 +29,7 @@ def end_run(
     admin_dir: Path | None,
     worker_user: OsUser | None,
 ) -> list[WorkspaceError]:
-    """End the worker's processes, compare, delete the worktree, index and marker.
+    """End the worker's processes, compare, then delete what the run made.
 
     Each step is attempted even when an earlier one failed, and what failed is
     returned. The marker stays when deleting a changed clone failed, and when
@@ -54,7 +54,7 @@ def end_run(
         removed = _attempt(partial(remove_tree, paths.clone), failures)
         keep_marker = keep_marker or not removed
     _attempt(partial(remove_tree, paths.worktree), failures)
-    _attempt(partial(remove_file, paths.index), failures)
+    _attempt(partial(remove_tree, paths.job.directory), failures)
     if not keep_marker:
         _attempt(partial(remove_file, paths.marker), failures)
     return failures
@@ -82,7 +82,7 @@ def _clone_changed(
     """Whether the clone differs from the run's snapshot, leaving out HEAD."""
     try:
         after = capture_clone_snapshot(
-            runner, paths.clone, admin_dir, paths.worktree, paths.index, env
+            runner, paths.clone, admin_dir, paths.worktree, paths.job.index, env
         )
     except WorkspaceError:
         # An unreadable clone is treated as changed: it is deleted, not raised.
