@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections import Counter
 
 from agent_pr_responder.findings import Finding, FindingComment
-from agent_pr_responder.logins import login_in
 from agent_pr_responder.review_state import ReviewState
 from agent_pr_responder.round_record import Round, RoundRecordLookup, Verdict
 from agent_pr_responder.terminal_escape import escape_control_characters as escape
@@ -39,9 +38,9 @@ def render_findings_report(state: ReviewState) -> str:
 def _header(state: ReviewState) -> str:
     """The pull request, operator and round-record lines."""
     context = state.context
-    pull_request, operator = context.pull_request, context.operator
+    pull_request, participants = context.pull_request, context.participants
     author = _login(pull_request.author_login)
-    if not login_in(pull_request.author_login, [operator.login]):
+    if not participants.is_owner(pull_request):
         author += "  (not the operator)"
     lines = [
         _labelled(
@@ -56,7 +55,7 @@ def _header(state: ReviewState) -> str:
         ),
         _labelled(
             "Operator",
-            f"{escape(operator.login)} on {escape(operator.host)}",
+            f"{escape(participants.writer)} on {escape(participants.host)}",
         ),
         *_round_record_lines(context.round_record),
     ]
@@ -101,7 +100,7 @@ def _summary(state: ReviewState) -> str:
     allowed = state.context.repository.reviewers
     reviewers = ", ".join(escape(login) for login in allowed) or NO_REVIEWERS
     count = len(state.selection.findings)
-    operator = escape(state.context.operator.login)
+    operator = escape(state.context.participants.writer)
     lines = [
         f"Findings: {count}   (unresolved threads started by: {reviewers}; "
         f"Squadron threads by {operator})"

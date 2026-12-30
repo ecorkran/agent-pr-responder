@@ -83,7 +83,7 @@ def end_pull_request(
         context = read_round_context(url, config_path, host)
         last = check_loop_ended(
             context.repository,
-            context.operator,
+            context.participants,
             context.pull_request,
             context.round_record,
         )

@@ -150,7 +150,7 @@ class Watcher:
         try:
             check_loop_ended(
                 context.repository,
-                context.operator,
+                context.participants,
                 context.pull_request,
                 context.round_record,
             )
@@ -175,7 +175,7 @@ class Watcher:
         context = read_round_context(url, self._config_path, self._host)
         reviews = self._host.read_reviews(context.ref)
         review = answered_review(
-            reviews, context.repository.reviewers, context.operator, context.ref
+            reviews, context.repository.reviewers, context.participants, context.ref
         )
         return context, decide_watch(context, review, self._now())
 

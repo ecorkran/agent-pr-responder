@@ -86,7 +86,7 @@ def rounds_written(host: RecordingHost) -> list[Round]:
             continue
         body = str(call.arguments[1])
         comment = PullRequestComment("IC", host.operator.login, body, CREATED_AT, "")
-        record = find_round_record([comment], host.operator).record
+        record = find_round_record([comment], host.participants).record
         assert record is not None
         written.append(record.rounds[-1])
     return written

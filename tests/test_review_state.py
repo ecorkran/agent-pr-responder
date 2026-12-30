@@ -10,7 +10,7 @@ from agent_pr_responder.errors import (
     TargetError,
 )
 from agent_pr_responder.host.github import PAGE_SIZE, GitHubHost
-from agent_pr_responder.host.port import Operator
+from agent_pr_responder.participants import Participants
 from agent_pr_responder.review_state import (
     read_findings,
     read_review_state,
@@ -34,7 +34,9 @@ def test_recorded_state(tmp_path: Path) -> None:
     runner = ReplayingCommandRunner(recorded_calls())
     state = read_review_state(URL, config_file(tmp_path), GitHubHost(runner, PAGE_SIZE))
     context = state.context
-    assert context.operator == Operator("github.com", "operator-login")
+    assert context.participants == Participants(
+        "github.com", "operator-login", "operator-login"
+    )
     assert context.pull_request.url == URL
     assert context.round_record.record is None and context.round_record.error is None
     assert len(state.selection.findings) == 2
@@ -77,7 +79,9 @@ def test_context_makes_the_viewer_pull_request_and_comment_reads(
         URL, config_file(tmp_path), GitHubHost(runner, PAGE_SIZE)
     )
     assert context.ref == REF
-    assert context.operator == Operator("github.com", "operator-login")
+    assert context.participants == Participants(
+        "github.com", "operator-login", "operator-login"
+    )
     assert context.pull_request.url == URL
     assert context.round_record.record is None
     assert context.repository.reviewers == ["copilot-pull-request-reviewer"]

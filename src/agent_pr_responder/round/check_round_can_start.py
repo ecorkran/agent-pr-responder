@@ -7,12 +7,12 @@ from datetime import datetime, timedelta
 from agent_pr_responder.config import RepositoryConfig
 from agent_pr_responder.errors import RoundRefusedError
 from agent_pr_responder.host.port import (
-    Operator,
     PullRequest,
     PullRequestState,
     RepositoryPermission,
 )
-from agent_pr_responder.logins import DELETED_ACCOUNT, login_in
+from agent_pr_responder.logins import DELETED_ACCOUNT
+from agent_pr_responder.participants import Participants
 from agent_pr_responder.round_record import Round, RoundRecordLookup, RoundState
 
 CRASHED_ROUND_REASON = (
@@ -30,7 +30,7 @@ PUSH_PERMISSIONS = frozenset(
 
 def check_round_can_start(
     repository: RepositoryConfig,
-    operator: Operator,
+    participants: Participants,
     pull_request: PullRequest,
     round_record: RoundRecordLookup,
     now: datetime,
@@ -53,7 +53,7 @@ def check_round_can_start(
     age_limit = timedelta(seconds=repository.crashed_round_age_seconds)
     if started is not None and now - started.started_at > age_limit:
         return started
-    check_pull_request(operator, pull_request)
+    check_pull_request(participants, pull_request)
     if started is not None:
         raise RoundRefusedError(
             f"round {started.number} of {url} is still recorded as started; it counts "
@@ -75,17 +75,17 @@ def check_record_readable(url: str, round_record: RoundRecordLookup) -> None:
         )
 
 
-def check_pull_request(operator: Operator, pull_request: PullRequest) -> None:
-    """Refuse a pull request that is not open, not the operator's, or not pushable."""
+def check_pull_request(participants: Participants, pull_request: PullRequest) -> None:
+    """Refuse a pull request that is not open, not the owner's, or not pushable."""
     url = pull_request.url
     if pull_request.state is not PullRequestState.OPEN:
         raise RoundRefusedError(
             f"{url} is {pull_request.state.value.lower()}, not open"
         )
-    if not login_in(pull_request.author_login, [operator.login]):
+    if not participants.is_owner(pull_request):
         author = pull_request.author_login or DELETED_ACCOUNT
         raise RoundRefusedError(
-            f"{url} was opened by {author}, not by the operator {operator.login}"
+            f"{url} was opened by {author}, not by the operator {participants.writer}"
         )
     if pull_request.is_cross_repository:
         raise RoundRefusedError(f"{url} comes from a fork; forks are not supported")
@@ -95,6 +95,6 @@ def check_pull_request(operator: Operator, pull_request: PullRequest) -> None:
             "no permission" if permission is None else f"{permission.value} permission"
         )
         raise RoundRefusedError(
-            f"{operator.login} has {held} on the repository of {url}; "
+            f"{participants.writer} has {held} on the repository of {url}; "
             "ADMIN, MAINTAIN or WRITE is needed to push"
         )

@@ -78,7 +78,7 @@ def run_round(
         # The refusal comes before the review threads are read.
         crashed = check_round_can_start(
             context.repository,
-            context.operator,
+            context.participants,
             context.pull_request,
             context.round_record,
             now(),
@@ -95,7 +95,7 @@ def run_round(
             return run
         reviews = host.read_reviews(context.ref)
         review = answered_review(
-            reviews, context.repository.reviewers, context.operator, context.ref
+            reviews, context.repository.reviewers, context.participants, context.ref
         )
         if unattended:
             check_unattended_round(context.round_record, review)

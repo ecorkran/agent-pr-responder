@@ -7,11 +7,11 @@ import pytest
 
 from agent_pr_responder.errors import RoundRefusedError
 from agent_pr_responder.host.port import (
-    Operator,
     PullRequest,
     PullRequestComment,
     SubmittedReview,
 )
+from agent_pr_responder.participants import Participants
 from agent_pr_responder.round import answered_review, check_round_can_start
 from agent_pr_responder.round_context import RoundContext
 from agent_pr_responder.round_record import (
@@ -32,7 +32,7 @@ from tests.support.findings import CREATED_AT
 from tests.support.round_helpers import NOW
 from tests.support.workspace_setup import REF, pull_request
 
-OPERATOR = Operator("github.com", "operator")
+PARTICIPANTS = Participants("github.com", "operator", "operator")
 EARLIER = NOW - timedelta(hours=6)
 LATER = NOW + timedelta(hours=1)
 NO_RECORD = RoundRecordLookup(None, None, 0, None)
@@ -79,7 +79,7 @@ def decide(
     context = RoundContext(
         ref=REF,
         repository=section.model_copy(update={"round_limit": round_limit}),
-        operator=OPERATOR,
+        participants=PARTICIPANTS,
         pull_request=request or pull_request("abc123"),
         round_record=round_record,
     )
@@ -95,7 +95,7 @@ def test_due_review_runs_and_is_named() -> None:
 
 def test_due_squadron_review_is_named_as_one() -> None:
     marker = f"<!-- squadron-finding: {pull_request_key(REF)} sha=abc id=1 -->"
-    squadron = replace(review(author=OPERATOR.login), first_comment_body=marker)
+    squadron = replace(review(author=PARTICIPANTS.writer), first_comment_body=marker)
 
     assert decide(NO_RECORD, squadron) == WatchDecision(
         True, "Squadron review PRR_2 by operator, submitted 2026-11-30T13:00:00Z"
@@ -162,7 +162,7 @@ def test_no_answered_review_gives_no_round() -> None:
 def test_older_review_left_by_a_removed_reviewer_gives_no_round() -> None:
     older = review("PRR_1", EARLIER, "kept")
     newer = review("PRR_2", NOW, "removed")
-    answered = answered_review([older, newer], ["kept"], OPERATOR, REF)
+    answered = answered_review([older, newer], ["kept"], PARTICIPANTS, REF)
     assert answered == older
     record = lookup(recorded(1, review_id="PRR_2", submitted_at=NOW))
     assert not decide(record, answered).run
@@ -171,10 +171,10 @@ def test_older_review_left_by_a_removed_reviewer_gives_no_round() -> None:
 def test_two_record_comments_give_the_records_error() -> None:
     body = render_round_record(RoundRecord(schema_version=SCHEMA_VERSION, rounds=[]))
     comments = [
-        PullRequestComment(f"IC_{n}", OPERATOR.login, body, CREATED_AT, f"url-{n}")
+        PullRequestComment(f"IC_{n}", PARTICIPANTS.writer, body, CREATED_AT, f"url-{n}")
         for n in (1, 2)
     ]
-    record = find_round_record(comments, OPERATOR)
+    record = find_round_record(comments, PARTICIPANTS)
     decision = decide(record, review())
     assert not decision.run
     assert str(record.error) in decision.explanation
@@ -193,7 +193,7 @@ def test_refusal_message_is_the_one_a_round_would_give() -> None:
     record = lookup(recorded(1), recorded(2))
     section = repository_config(["reviewer"])
     with pytest.raises(RoundRefusedError) as raised:
-        check_round_can_start(section, OPERATOR, request, record, NOW)
+        check_round_can_start(section, PARTICIPANTS, request, record, NOW)
     assert decide(record, review(), request).explanation == str(raised.value)
 
 

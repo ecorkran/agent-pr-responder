@@ -70,13 +70,13 @@ class Stage:
         edit = write("file.txt", "two\n") if "fixed" in self.verdicts.values() else None
         worker = ScriptedWorker([Step(answer_message(**entries), edit)])
         request = self.host.pull_request
-        operator = self.host.operator
+        participants = self.host.participants
         writer = RoundRecordWriter(
             self.host,
             request.ref,
-            operator,
+            participants,
             request.id,
-            find_round_record([], operator),
+            find_round_record([], participants),
         )
         started = Round(
             number=1,
@@ -107,7 +107,7 @@ class Stage:
 
     def record(self) -> Round:
         """The round as the host's record comment holds it."""
-        lookup = find_round_record(self.host.comments, self.host.operator)
+        lookup = find_round_record(self.host.comments, self.host.participants)
         assert lookup.record is not None
         (only,) = lookup.record.rounds
         return only

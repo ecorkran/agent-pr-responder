@@ -9,7 +9,8 @@ from pathlib import Path
 
 from agent_pr_responder.config import load_config
 from agent_pr_responder.errors import RoundRecordError
-from agent_pr_responder.host.port import HostPort, Operator, PullRequestState
+from agent_pr_responder.host.port import HostPort, PullRequestState
+from agent_pr_responder.participants import Participants
 from agent_pr_responder.round import CRASHED_ROUND_REASON
 from agent_pr_responder.round_record import (
     OutcomeResult,
@@ -121,18 +122,22 @@ def collect_measure(config_path: Path, host: HostPort) -> Measure:
         comments that fails stops the measure (D8).
     """
     config = load_config(config_path)
-    operators: dict[str, Operator] = {}
+    by_host: dict[str, Participants] = {}
     counts = dict.fromkeys(Ending, 0)
     handed: list[tuple[str, str]] = []
     unreadable: list[tuple[str, RoundRecordError]] = []
     for key in sorted(config.repositories):
         host_name, owner, name = key.split("/")
-        if host_name not in operators:
-            operators[host_name] = host.identify_operator(host_name)
-        operator = operators[host_name]
-        for listed in host.list_pull_requests(host_name, owner, name, operator.login):
+        if host_name not in by_host:
+            by_host[host_name] = Participants.for_one_person(
+                host.identify_operator(host_name)
+            )
+        participants = by_host[host_name]
+        for listed in host.list_pull_requests(
+            host_name, owner, name, participants.writer
+        ):
             ref = parse_pull_request_url(listed.url)
-            lookup = find_round_record(host.read_comments(ref), operator)
+            lookup = find_round_record(host.read_comments(ref), participants)
             if lookup.error is not None:
                 unreadable.append((listed.url, lookup.error))
                 continue

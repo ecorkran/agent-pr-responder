@@ -9,7 +9,7 @@ from agent_pr_responder.host.port import ThreadComment
 
 @dataclass(frozen=True)
 class FindingComment:
-    """A comment; `trusted` when its author is an allowed reviewer or the operator."""
+    """A comment; `trusted` when its author is an allowed reviewer or takes part."""
 
     comment: ThreadComment
     trusted: bool

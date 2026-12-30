@@ -57,6 +57,6 @@ def seed_record(host: RecordingHost, *rounds: Round) -> None:
 
 def recorded_rounds(host: RecordingHost) -> list[Round]:
     """The rounds the host's record comment holds."""
-    lookup = find_round_record(host.comments, host.operator)
+    lookup = find_round_record(host.comments, host.participants)
     assert lookup.error is None
     return [] if lookup.record is None else lookup.record.rounds

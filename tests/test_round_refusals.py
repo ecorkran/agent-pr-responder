@@ -5,11 +5,11 @@ import pytest
 
 from agent_pr_responder.errors import RoundRecordError, RoundRefusedError
 from agent_pr_responder.host.port import (
-    Operator,
     PullRequest,
     PullRequestState,
     RepositoryPermission,
 )
+from agent_pr_responder.participants import Participants
 from agent_pr_responder.round import check_round_can_start
 from agent_pr_responder.round_record import (
     SCHEMA_VERSION,
@@ -22,7 +22,7 @@ from agent_pr_responder.target import PullRequestRef
 from tests.support.config_text import repository_config
 
 REF = PullRequestRef("github.com", "owner", "name", 7)
-OPERATOR = Operator("github.com", "Operator-Login")
+PARTICIPANTS = Participants("github.com", "Operator-Login", "Operator-Login")
 REPOSITORY = repository_config(["reviewer"])
 ROUND_LIMIT = REPOSITORY.round_limit
 STARTED_AT = datetime(2026, 11, 27, tzinfo=UTC)
@@ -58,7 +58,7 @@ def rounds(*states: RoundState) -> RoundRecordLookup:
 def check(
     pull_request: PullRequest = ALLOWED, lookup: RoundRecordLookup = NO_RECORD
 ) -> None:
-    check_round_can_start(REPOSITORY, OPERATOR, pull_request, lookup, WITHIN_AGE)
+    check_round_can_start(REPOSITORY, PARTICIPANTS, pull_request, lookup, WITHIN_AGE)
 
 
 REFUSALS: list[tuple[str, PullRequest, RoundRecordLookup, str]] = [
@@ -162,7 +162,7 @@ def start_check(
     pull_request: PullRequest = ALLOWED,
     lookup: RoundRecordLookup = NO_RECORD,
 ) -> Round | None:
-    return check_round_can_start(REPOSITORY, OPERATOR, pull_request, lookup, now)
+    return check_round_can_start(REPOSITORY, PARTICIPANTS, pull_request, lookup, now)
 
 
 def last_round(lookup: RoundRecordLookup) -> Round:
@@ -215,3 +215,19 @@ def test_round_exactly_at_the_age_is_not_crashed() -> None:
 
 def test_old_round_that_is_not_started_is_not_returned() -> None:
     assert start_check(PAST_AGE, lookup=rounds(RoundState.FINISHED)) is None
+
+
+def test_the_owners_pull_request_is_allowed_when_another_account_writes() -> None:
+    shared = Participants("github.com", "the-agent", "operator-login")
+
+    assert (
+        check_round_can_start(REPOSITORY, shared, ALLOWED, NO_RECORD, WITHIN_AGE)
+        is None
+    )
+
+
+def test_a_pull_request_that_is_not_the_owners_names_the_writer() -> None:
+    shared = Participants("github.com", "the-agent", "the-owner")
+
+    with pytest.raises(RoundRefusedError, match="not by the operator the-agent"):
+        check_round_can_start(REPOSITORY, shared, ALLOWED, NO_RECORD, WITHIN_AGE)

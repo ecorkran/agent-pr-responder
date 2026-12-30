@@ -8,6 +8,7 @@ from pathlib import Path
 from agent_pr_responder.config import load_config, lookup_repository
 from agent_pr_responder.findings import FindingSelection, select_findings
 from agent_pr_responder.host.port import HostPort
+from agent_pr_responder.participants import Participants
 from agent_pr_responder.round_context import RoundContext
 from agent_pr_responder.round_record import find_round_record
 from agent_pr_responder.target import parse_pull_request_url
@@ -32,13 +33,13 @@ def read_round_context(url: str, config_path: Path, host: HostPort) -> RoundCont
     ref = parse_pull_request_url(url)
     config = load_config(config_path)
     repository = lookup_repository(config, ref, config_path)
-    operator = host.identify_operator(ref.host)
+    participants = Participants.for_one_person(host.identify_operator(ref.host))
     pull_request = host.read_pull_request(ref)
-    round_record = find_round_record(host.read_comments(ref), operator)
+    round_record = find_round_record(host.read_comments(ref), participants)
     return RoundContext(
         ref=ref,
         repository=repository,
-        operator=operator,
+        participants=participants,
         pull_request=pull_request,
         round_record=round_record,
     )
@@ -53,7 +54,7 @@ def read_findings(context: RoundContext, host: HostPort) -> FindingSelection:
     return select_findings(
         host.read_review_threads(context.ref),
         context.repository.reviewers,
-        context.operator,
+        context.participants,
         context.ref,
     )
 

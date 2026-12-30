@@ -8,7 +8,8 @@ import pytest
 
 from agent_pr_responder.errors import RoundRefusedError
 from agent_pr_responder.host.github import PAGE_SIZE, GitHubHost
-from agent_pr_responder.host.port import Operator, SubmittedReview
+from agent_pr_responder.host.port import SubmittedReview
+from agent_pr_responder.participants import Participants
 from agent_pr_responder.round import check_unattended_round
 from agent_pr_responder.round.answered_review import answered_review
 from agent_pr_responder.round_record import (
@@ -28,7 +29,7 @@ from tests.support.replaying_runner import (
 from tests.support.run_stage import recorded_round
 
 ALLOWED = ["reviewer"]
-OPERATOR = Operator("github.com", "operator-login")
+PARTICIPANTS = Participants("github.com", "operator-login", "operator-login")
 
 
 def submitted(review_id: str, login: str | None, hour: int) -> SubmittedReview:
@@ -41,24 +42,25 @@ def test_latest_review_by_an_allowed_reviewer() -> None:
         submitted("early", "reviewer", 9),
         submitted("stranger", "someone-else", 15),
     ]
-    assert answered_review(reviews, ALLOWED, OPERATOR, REF) == reviews[0]
+    assert answered_review(reviews, ALLOWED, PARTICIPANTS, REF) == reviews[0]
 
 
 def test_login_case_is_ignored() -> None:
     reviews = [submitted("one", "ReViewer", 9)]
-    assert answered_review(reviews, ALLOWED, OPERATOR, REF) == reviews[0]
+    assert answered_review(reviews, ALLOWED, PARTICIPANTS, REF) == reviews[0]
 
 
 def test_review_with_no_author_is_never_answered() -> None:
     reviews = [submitted("old", "reviewer", 9), submitted("ghost", None, 15)]
-    assert answered_review(reviews, ALLOWED, OPERATOR, REF) == reviews[0]
+    assert answered_review(reviews, ALLOWED, PARTICIPANTS, REF) == reviews[0]
 
 
 def test_none_when_no_allowed_reviewer_reviewed() -> None:
     assert (
-        answered_review([submitted("one", "other", 9)], ALLOWED, OPERATOR, REF) is None
+        answered_review([submitted("one", "other", 9)], ALLOWED, PARTICIPANTS, REF)
+        is None
     )
-    assert answered_review([], ALLOWED, OPERATOR, REF) is None
+    assert answered_review([], ALLOWED, PARTICIPANTS, REF) is None
 
 
 def test_pending_review_read_from_the_host_is_not_answered() -> None:
@@ -74,7 +76,7 @@ def test_pending_review_read_from_the_host_is_not_answered() -> None:
     stdout = json.dumps({"data": {"repository": {"pullRequest": pull_request}}})
     call = ExpectedCall(reviews_argv(PAGE_SIZE), result(stdout))
     host = GitHubHost(ReplayingCommandRunner([call]), PAGE_SIZE)
-    answered = answered_review(host.read_reviews(REF), ALLOWED, OPERATOR, REF)
+    answered = answered_review(host.read_reviews(REF), ALLOWED, PARTICIPANTS, REF)
     assert answered is not None and answered.id == "done"
 
 
@@ -82,14 +84,14 @@ MARKED = f"<!-- squadron-finding: {pull_request_key(REF)} sha=abc id=1 -->\nText
 
 
 def own(review_id: str, hour: int, body: str | None = MARKED) -> SubmittedReview:
-    review = submitted(review_id, OPERATOR.login, hour)
+    review = submitted(review_id, PARTICIPANTS.writer, hour)
     return replace(review, first_comment_body=body)
 
 
 def pick(
     *reviews: SubmittedReview, reviewers: list[str] = ALLOWED
 ) -> SubmittedReview | None:
-    return answered_review(reviews, reviewers, OPERATOR, REF)
+    return answered_review(reviews, reviewers, PARTICIPANTS, REF)
 
 
 def test_the_later_of_a_squadron_and_a_reviewer_review_is_answered() -> None:
@@ -103,7 +105,7 @@ def test_the_later_of_a_squadron_and_a_reviewer_review_is_answered() -> None:
 @pytest.mark.parametrize("body", ["Done, thanks.", None])
 def test_unmarked_review_by_the_operator_is_not_a_candidate(body: str | None) -> None:
     assert pick(own("mine", 9, body)) is None
-    assert pick(own("mine", 9, body), reviewers=[OPERATOR.login]) is None
+    assert pick(own("mine", 9, body), reviewers=[PARTICIPANTS.writer]) is None
 
 
 def test_squadron_review_counts_with_no_reviewers() -> None:
@@ -144,7 +146,22 @@ def test_recorded_reviews_answer_the_squadron_one() -> None:
     ref = PullRequestRef("github.com", "example-owner", "example-repo-1", 20)
 
     answered = answered_review(
-        reviews, [], Operator("github.com", "example-owner"), ref
+        reviews, [], Participants("github.com", "example-owner", "example-owner"), ref
     )
 
     assert answered == reviews[1]
+
+
+@pytest.mark.parametrize(
+    ("author", "is_candidate"),
+    [("the-agent", True), ("the-owner", True), ("a-third-person", False)],
+)
+def test_whose_squadron_review_counts_on_another_persons_pull_request(
+    author: str, is_candidate: bool
+) -> None:
+    shared = Participants("github.com", "the-agent", "the-owner")
+    review = replace(submitted("sq", author, 9), first_comment_body=MARKED)
+
+    picked = answered_review([review], ALLOWED, shared, REF)
+
+    assert picked == (review if is_candidate else None)
