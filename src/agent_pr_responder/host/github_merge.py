@@ -7,13 +7,12 @@ import logging
 from agent_pr_responder.errors import HostError
 from agent_pr_responder.host.call_kind import WRITE_CALL
 from agent_pr_responder.host.gh_calls import (
-    GH_TIMEOUT_SECONDS,
     build_argv,
     exit_error,
-    gh_env,
     pull_request_of,
     read_call,
 )
+from agent_pr_responder.host.gh_runner import GhRunner
 from agent_pr_responder.host.github_queries import MERGE_READINESS_QUERY
 from agent_pr_responder.host.github_responses import MergeReadinessResponse
 from agent_pr_responder.host.port import (
@@ -22,7 +21,6 @@ from agent_pr_responder.host.port import (
     MergeReadiness,
     MergeState,
 )
-from agent_pr_responder.process import CommandRunner
 from agent_pr_responder.target import PullRequestRef
 
 logger = logging.getLogger(__name__)
@@ -31,7 +29,7 @@ MERGE_READINESS_READ = "merge readiness"
 MERGE_WRITE = "the merge of"
 
 
-def read_merge_readiness(runner: CommandRunner, ref: PullRequestRef) -> MergeReadiness:
+def read_merge_readiness(gh: GhRunner, ref: PullRequestRef) -> MergeReadiness:
     """Return the merge state and check state of the pull request's head commit.
 
     Raises:
@@ -44,7 +42,7 @@ def read_merge_readiness(runner: CommandRunner, ref: PullRequestRef) -> MergeRea
         {"owner": ref.owner, "name": ref.repository},
         {"number": ref.number},
     )
-    response = read_call(runner, argv, MERGE_READINESS_READ, MergeReadinessResponse)
+    response = read_call(gh, argv, MERGE_READINESS_READ, MergeReadinessResponse)
     pull = pull_request_of(response.data, MERGE_READINESS_READ, ref)
     if not pull.commits.nodes:
         raise HostError(f"{MERGE_READINESS_READ}: the pull request has no commit")
@@ -60,7 +58,7 @@ def read_merge_readiness(runner: CommandRunner, ref: PullRequestRef) -> MergeRea
 
 
 def merge(
-    runner: CommandRunner, ref: PullRequestRef, method: MergeMethod, head_sha: str
+    gh: GhRunner, ref: PullRequestRef, method: MergeMethod, head_sha: str
 ) -> None:
     """Merge the pull request with `method`, only if its head is `head_sha`.
 
@@ -74,7 +72,7 @@ def merge(
     argv = ["gh", "pr", "merge", str(ref.number), "--repo", repository]
     argv += [f"--{method}", "--match-head-commit", head_sha]
     name = f"{MERGE_WRITE} {repository}#{ref.number}"
-    result = runner.run(argv, timeout=GH_TIMEOUT_SECONDS, env=gh_env())
+    result = gh.run(argv)
     if result.returncode != 0:
         raise exit_error(result, name, WRITE_CALL)
     logger.info("wrote %s", name)

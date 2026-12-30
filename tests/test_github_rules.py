@@ -7,10 +7,10 @@ from typing import Any
 import pytest
 
 from agent_pr_responder.errors import HostError
-from agent_pr_responder.host.gh_calls import GH_TIMEOUT_SECONDS, gh_env
+from agent_pr_responder.host.gh_runner import GH_TIMEOUT_SECONDS
 from agent_pr_responder.host.github import PAGE_SIZE, GitHubHost
 from agent_pr_responder.host.port import PullRequest
-from tests.support.gh import REF, result, rules_argv
+from tests.support.gh import REF, gh_env, result, rules_argv
 from tests.support.replaying_runner import (
     ExpectedCall,
     ReplayingCommandRunner,

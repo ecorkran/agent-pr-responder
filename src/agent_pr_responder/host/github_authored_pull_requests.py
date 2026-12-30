@@ -9,6 +9,7 @@ from agent_pr_responder.host.gh_calls import (
     read_call,
     read_pages,
 )
+from agent_pr_responder.host.gh_runner import GhRunner
 from agent_pr_responder.host.github_queries import AUTHORED_PULL_REQUESTS_QUERY
 from agent_pr_responder.host.github_responses import (
     AuthoredPullRequestNode,
@@ -16,13 +17,12 @@ from agent_pr_responder.host.github_responses import (
     SearchConnection,
 )
 from agent_pr_responder.host.port import ListedPullRequest
-from agent_pr_responder.process import CommandRunner
 
 AUTHORED_PULL_REQUESTS_READ = "authored pull requests"
 
 
 def read_authored_pull_requests(
-    runner: CommandRunner,
+    gh: GhRunner,
     page_size: int,
     host: str,
     owner: str,
@@ -47,7 +47,7 @@ def read_authored_pull_requests(
             host, AUTHORED_PULL_REQUESTS_QUERY, fields, {"pageSize": page_size}
         )
         response = read_call(
-            runner, argv, AUTHORED_PULL_REQUESTS_READ, AuthoredPullRequestsResponse
+            gh, argv, AUTHORED_PULL_REQUESTS_READ, AuthoredPullRequestsResponse
         )
         if response.data is None:
             raise HostError(f"{AUTHORED_PULL_REQUESTS_READ}: response has no data")

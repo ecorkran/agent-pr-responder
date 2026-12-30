@@ -16,16 +16,16 @@ from agent_pr_responder.host import (
     github_rules,
 )
 from agent_pr_responder.host.call_kind import WRITE_CALL
+from agent_pr_responder.host.credentials import PROCESS_CREDENTIALS, HostCredentials
 from agent_pr_responder.host.gh_calls import (
-    GH_TIMEOUT_SECONDS,
     build_argv,
     exit_error,
-    gh_env,
     pull_request_of,
     read_call,
     read_pages,
     read_response,
 )
+from agent_pr_responder.host.gh_runner import GhRunner
 from agent_pr_responder.host.github_authored_pull_requests import (
     read_authored_pull_requests,
 )
@@ -83,9 +83,17 @@ REVIEW_REQUEST_WRITE = "the review request"
 class GitHubHost:
     """The one `HostPort` implementation, reading and writing GitHub through `gh`."""
 
-    def __init__(self, runner: CommandRunner, page_size: int) -> None:
-        """Run `gh` through `runner`, reading lists `page_size` nodes at a time."""
-        self._runner = runner
+    def __init__(
+        self,
+        runner: CommandRunner,
+        page_size: int,
+        credentials: HostCredentials = PROCESS_CREDENTIALS,
+    ) -> None:
+        """Run `gh` through `runner`, reading lists `page_size` nodes at a time.
+
+        Every call is signed in by `credentials`, by default the process's own.
+        """
+        self._gh = GhRunner(runner, credentials)
         self._page_size = page_size
 
     def identify_operator(self, host: str) -> Operator:
@@ -98,14 +106,14 @@ class GitHubHost:
 
     def list_open_pull_requests(self, host: str) -> list[str]:
         """Return the URLs of the operator's open pull requests on `host`."""
-        return read_open_pull_requests(self._runner, self._page_size, host)
+        return read_open_pull_requests(self._gh, self._page_size, host)
 
     def list_pull_requests(
         self, host: str, owner: str, name: str, author_login: str
     ) -> list[ListedPullRequest]:
         """Return every pull request `author_login` opened in `owner/name`."""
         return read_authored_pull_requests(
-            self._runner, self._page_size, host, owner, name, author_login
+            self._gh, self._page_size, host, owner, name, author_login
         )
 
     def read_pull_request(self, ref: PullRequestRef) -> PullRequest:
@@ -234,7 +242,7 @@ class GitHubHost:
         argv += ["--add-reviewer", reviewer]
         name = f"{REVIEW_REQUEST_WRITE} to {reviewer} on {repository}#{ref.number}"
         before = self._latest_review_request(ref)
-        result = self._runner.run(argv, timeout=GH_TIMEOUT_SECONDS, env=gh_env())
+        result = self._gh.run(argv)
         if result.returncode != 0:
             raise exit_error(result, name, WRITE_CALL)
         after = self._latest_review_request(ref)
@@ -268,25 +276,25 @@ class GitHubHost:
     ) -> ResponseT:
         """Run one mutation, check its response, and log it."""
         argv = build_argv(ref.host, mutation, fields, {})
-        result = self._runner.run(argv, timeout=GH_TIMEOUT_SECONDS, env=gh_env())
+        result = self._gh.run(argv)
         response = read_response(result, name, model, WRITE_CALL)
         logger.info("wrote %s", name)
         return response
 
     def read_merge_readiness(self, ref: PullRequestRef) -> MergeReadiness:
         """Return the merge state and check state of the pull request's head."""
-        return github_merge.read_merge_readiness(self._runner, ref)
+        return github_merge.read_merge_readiness(self._gh, ref)
 
     def merge(self, ref: PullRequestRef, method: MergeMethod, head_sha: str) -> None:
         """Merge the pull request with `method`, only if its head is `head_sha`."""
-        github_merge.merge(self._runner, ref, method, head_sha)
+        github_merge.merge(self._gh, ref, method, head_sha)
 
     def pushes_bring_review(self, pull_request: PullRequest) -> bool:
         """Whether a rule of the base branch has each push reviewed."""
         ref = pull_request.ref
         path = github_rules.rules_path(ref, pull_request.base_ref)
         argv = github_rules.build_rest_argv(ref.host, path)
-        result = self._runner.run(argv, timeout=GH_TIMEOUT_SECONDS, env=gh_env())
+        result = self._gh.run(argv)
         rules = github_rules.read_rules_response(result)
         return github_rules.copilot_reviews_pushes(rules, pull_request.is_draft)
 
@@ -304,4 +312,4 @@ class GitHubHost:
         self, argv: list[str], read_name: str, model: type[ResponseT]
     ) -> ResponseT:
         """Run one `gh` call and read its response."""
-        return read_call(self._runner, argv, read_name, model)
+        return read_call(self._gh, argv, read_name, model)
