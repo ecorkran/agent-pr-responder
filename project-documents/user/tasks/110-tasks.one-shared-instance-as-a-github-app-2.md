@@ -100,10 +100,10 @@ status: in_progress
 **Effort**: 1/5
 **Objective**: D5's startup check and commits.
 
-- [ ] **`host/app_identity.py`** (new): with an installation token, `viewer` must answer `{slug}[bot]`, or a `ConfigError` names both. The id is read with `gh api users/{slug}[bot]`, and gives the `CommitIdentity` `{slug}[bot]` with `{id}+{slug}[bot]@users.noreply.{host}`.
-- [ ] **Tests**: the right name, a wrong one, a failed id read, both hosts' addresses.
-- [ ] **Success criteria**:
-  - [ ] The four checks pass.
+- [x] **`host/app_identity.py`** (new): with an installation token, `viewer` must answer `{slug}[bot]`, or a `ConfigError` names both. The id is read with `gh api users/{slug}[bot]`, and gives the `CommitIdentity` `{slug}[bot]` with `{id}+{slug}[bot]@users.noreply.{host}`.
+- [x] **Tests**: the right name, a wrong one, a failed id read, both hosts' addresses.
+- [x] **Success criteria**:
+  - [x] The four checks pass.
 
 **Commit**: `feat: check the app's name and read its commit identity`
 
