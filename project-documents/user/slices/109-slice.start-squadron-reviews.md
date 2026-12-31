@@ -83,7 +83,7 @@ Strategic context: `user/architecture/100-arch.review-loop.md` and `user/referen
 
 New fields on `RoundContext`, `SubmittedReview`, `PullRequestComment` and `ThreadComment` have defaults (the operator as poster, no summary, a user as author), so existing constructions stay valid. The response models require theirs. `Watcher` keeps its one host for rounds and is given a function that returns the host for a repository's reviews.
 
-The review pass uses slice 110's `read_open_pull_requests`, because `list_pull_requests` searches by one author and returns no head, draft state or author.
+The review pass uses slice 110's `read_repository_pull_requests`, because `list_pull_requests` searches by one author and returns no head, draft state or author.
 
 ### Data Flow
 

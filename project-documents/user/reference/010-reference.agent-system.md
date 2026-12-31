@@ -50,7 +50,7 @@ agent-pr-responder does not review pull requests. It answers reviews that someth
 ## Rules that keep it understandable
 
 1. **One job each.** The reviewer never fixes. Triage never fixes. agent-pr-responder never writes the first review itself.
-2. **Reviewing and fixing are separate choices for each repository** (planned, slices 109 and 110). In a shared instance each person also chooses for their own pull requests: `off`, `list` or `fix`, and whether to merge.
+2. **Reviewing and fixing are separate choices for each repository** (slice 110; reviewing is planned, slice 109). In a shared instance each person also chooses for their own pull requests: `off`, `list` or `fix`, and whether to merge.
 3. **A person can stop any step,** and anything an agent is unsure of goes to a person.
 4. **An agent's approval never counts as a person's.** Agents comment. People approve.
 5. **Whose pull requests, and which identity posts, are separate questions.** Today both answers are "the person running it".
@@ -89,9 +89,9 @@ There are three ways to act. All were checked against GitHub's documentation on 
 | **Posts appear as** | You | You, with the app's badge | The app |
 | **Can reach** | Everything you can | Only what the app, its installed repositories and you all allow | Only the app's permissions and repositories |
 | **Token lasts** | Until revoked | 8 hours, renewable for 6 months | 1 hour, renewable |
-| **Works with our tools today** | Yes | Should; the renewal helper is missing and it is untested | No |
+| **Works with our tools today** | Yes | Should; the renewal helper is missing and it is untested | Built, and not yet tried with a real app |
 
-- **Why the app as itself does not work yet.** squadron and agent-pr-responder both begin by asking GitHub which user they are. squadron's call (`GET /user`) is not open to an app's own token. agent-pr-responder also requires the pull request's author to be that same user. Slice 110 changes agent-pr-responder, and squadron#459 is squadron's part.
+- **The app as itself.** squadron can post as an app since 0.26.15 (squadron#459). agent-pr-responder can answer as one with slice 110, on everyone's pull requests. Neither has been tried with a real app.
 - **Why it is still the goal.** When the app posts, a colleague can tell its comments from yours. If it pushes a fix to a colleague's branch, you can still approve. Where a repository requires approval from someone other than the last person to push, a fix pushed as you would rule you out.
 
 **Starting permissions for the app,** on selected repositories only. Checked on 20261229 on github.com with a workflow's token, which is the same kind as an app's. A real app has not been tried:

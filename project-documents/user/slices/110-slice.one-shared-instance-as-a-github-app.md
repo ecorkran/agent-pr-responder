@@ -6,8 +6,8 @@ parent: user/architecture/100-slices.review-loop.md
 dependencies: [103, 104, 105, 108]
 interfaces: [109, 111]
 dateCreated: 20261229
-dateUpdated: 20261230
-status: not_started
+dateUpdated: 20261231
+status: in_progress
 ---
 
 # Slice Design: one-shared-instance-as-a-github-app
@@ -75,19 +75,19 @@ Strategic context: `user/architecture/100-arch.review-loop.md` and `user/referen
 | `config/app_config.py`, `config/shared_config.py` (both new), `config/config.py`, `config/load.py`, `pyproject.toml` | The `[app]` and `[shared]` tables. A file has `repositories` or `shared`, never both (D1). |
 | `team_settings/` (new package) | `team_file.py` (the settings file's models), `parse_team_file.py`, `resolve_settings.py` (no I/O) (D2, D3). |
 | `settings_source.py` (new) | The one question "what are the settings of this pull request?", with an answer for one person and one for a shared instance (D3). |
-| `instance.py` (new), `cli.py` | Builds, from the configuration, what every command needs: hosts, credentials, settings source, workspace. `cli.py` stops building them in five places. The refusal of a shared instance without a worker user, and the key file among the paths the isolation check must find hidden (D10). `check-settings`. |
+| `instance.py`, `shared_instance.py`, `repository_access.py` (all new), `cli.py` | Builds, from the configuration, what every command needs: hosts, credentials, settings source, workspace. `cli.py` stops building them in five places. The refusal of a shared instance without a worker user, and the key file among the paths the isolation check must find hidden (D10). `check-settings`. |
 | `participants.py` (new), `round_context.py`, `review_state.py` | `Participants` replaces the operator (D4). What is read of a pull request for each mode (D3). |
 | `findings/select.py`, `round/answered_review.py`, `round/check_round_can_start.py`, `round/run_round.py`, `round/record_writer.py`, `round_record/find.py`, `round_record/writer.py`, `end/check_loop_ended.py`, `end/end_pull_request.py`, `watch/decide_watch.py`, `findings_report.py`, `respond_report.py` | Ask `Participants` instead of comparing with the operator (D4). |
-| `host/app_token.py`, `host/credentials.py`, `host/gh_runner.py` (all new), `host/gh_calls.py`, `host/github.py` and every module in `host/` that calls `gh` | `GitHubHost` is given its credentials. `GhRunner` holds them with the command runner, and every `gh` call goes through it. The parameter defaults to the process's environment (D5). |
+| `host/app_key.py`, `host/app_token.py`, `host/app_credentials.py`, `host/app_identity.py`, `host/credentials.py`, `host/gh_runner.py` (all new), `host/gh_calls.py`, `host/github.py` and every module in `host/` that calls `gh` | `GitHubHost` is given its credentials. `GhRunner` holds them with the command runner, and every `gh` call goes through it. The parameter defaults to the process's environment (D5). |
 | `process/redacting_runner.py` (new) | Replaces the values of secrets in what a command printed (D5). |
-| `host/github_queries.py`, `host/github_mapping.py`, the response models, `host/port/` | A new read, `read_repository_pull_requests`: a repository's open pull requests with its settings file. `list_pull_requests`, which `report` uses, can leave out the author and take a first day. Whether an author is a bot, on pull requests, comments, reviews and thread comments. |
+| `host/github_queries.py`, `host/github_mapping.py`, the response models, `host/port/` | Two new reads: `read_repository_pull_requests`, a repository's open pull requests with its settings file, and `read_settings_file`, the file alone. `list_pull_requests`, which `report` uses, can leave out the author and take a first day. Whether an author is a bot, on pull requests, comments, reviews and thread comments. |
 | `work_limit.py` (new) | The starts of the last 24 hours per repository, and a worker that counts itself on its first call (D9). |
 | `errors.py` | `SettingsError` for a team's file and `WorkLimitError` for the starts file, both `AgentPrResponderError`. |
-| `listing/` (new package) | The `list` mode: `list_prompt.py`, `list_answer.py`, `list_comment.py` (render, find, parse), `decide_list.py`, `run_list.py` (D7). |
+| `listing/` (new package), `list_report.py`, `comment_marker.py` (both new) | The `list` mode: `list_prompt.py`, `list_answer.py`, `list_record.py` (the JSON), `render_list.py`, `list_comment.py` (find and parse), `list_writer.py`, `list_context.py` (the reads), `decide_list.py`, `run_list.py` (D7). |
 | `worker/worker.py`, `worker/worker_request.py`, `worker/child.py`, `worker/process_worker.py`, `worker/prompt.py` | `Worker.call` and the request to the child get a kind, `fix` or `list`, which chooses the instructions and the tools (D7). The person's instructions (D8). |
 | `workspace/workspace_paths.py`, `workspace/workspace.py`, `workspace/worktree.py`, `workspace/build_isolated_env.py`, `workspace/refresh_clone.py`, `workspace/read_commit_identity.py` | One directory per job (D10), credentials for the network calls, the commit identity from outside, and the model credential only where it is needed (D5, D10, D13). |
-| `watch/attend_shared.py` (new), `watch/watcher.py`, `watch/watch_loop.py`, `watch/line_labels.py` | The shared pass. `attend_shared.py` holds the one function that does all the work for one pull request. |
-| `measure.py`, `measure_report.py` | The measure over every author (D11). |
+| `watch/attend_shared.py`, `watch/attend_fix.py`, `watch/attended.py`, `watch/shared_watcher.py`, `watch/printed_lines.py` (all new), `watch/watcher.py`, `watch/watch_loop.py`, `watch/line_labels.py` | The shared pass. `attend_shared.py` holds the one function that does all the work for one pull request. |
+| `shared_measure.py` (new), `measure.py`, `measure_report.py` | The measure over every author (D11). |
 
 New fields on the host port's values have defaults, so existing constructions stay valid. The response models require theirs. The host doubles in `tests/support/recording_host.py` and `tests/support/pull_request_hosts.py` gain the new reads.
 
@@ -102,7 +102,7 @@ One poll of a shared instance, for each repository in `[shared.repositories]`, i
    - `fix`: a crashed round to close, a round that is due, the end rule, or nothing.
    - `list`: a crashed round to close, a list that is due, or nothing (D7). Never the end rule.
    Slice 109 puts its start of a review here, before the rounds.
-5. Do it under the run lock, reading again first, as a round does today. A job gets its token, makes its worktree, and is counted at its first call of the model (D9). One job at a time.
+5. Do it under the run lock, reading again first, as a round does today, the settings file included. So a change made while the poll was busy is seen before anything is done. A job gets its token, makes its worktree, and is counted at its first call of the model (D9). One job at a time.
 
 A failed read or write fails that pull request for this poll, or the repository when it was the listing. It is logged, the rest goes on, and the next poll tries again. Whatever `urllib`, `pydantic`, `tomllib` or `cryptography` raises becomes one of the package's errors where it happens: `HostError` for the app's calls, `ConfigError` for the key and the service's file, and the two new ones. So nothing one repository does ends the watcher.
 
@@ -219,7 +219,7 @@ Status: decided
 - **Where it goes.** One comment on the pull request by the writer, found as the round record is: by the writer's login and the marker on its first line. A new review edits that comment. No thread is answered or resolved, because the person's agent has still to do the work.
 - **What it looks like.** The marker `<!-- agent-pr-responder:list -->`; the real findings as a checklist with file, line, explanation and a link to the thread; those that need a person; the rest, folded, with the reason each was dropped; and a folded JSON block for programs.
 - **A person's own agent reads it** with `gh pr view <number> --comments`, so nothing is copied by hand. `docs/list-with-your-agent.md` has a prompt to save as a command in their agent.
-- **When it is due.** The latest review to answer, found as for a round, is not the one the comment names. With no unanswered finding no model is called: an existing comment is updated to say nothing is left, and otherwise nothing is posted.
+- **When it is due.** The threads are read only then, a fourth read. The latest review to answer, found as for a round, is not the one the comment names. With no unanswered finding no model is called: an existing comment is updated to say nothing is left, and otherwise nothing is posted.
 - **The comment is written before the model runs,** in the state `started` and naming the review, and again with the result. So a failure is written in place of the result, and a run that was killed, or whose last write failed, leaves a `started` comment that counts as failed after the age of a crashed run. Either way the same review is not judged twice. One case is undone: when the start cannot be counted (D9) the model was not called, so the comment gets back what it said before, or says that nothing was judged and names no review, and the review stays due.
 - The comment is kept under GitHub's 65,536 characters by leaving out explanations, of dropped findings first, in the text and the JSON alike. If links alone are too many, it says how many it left out.
 - Nothing is merged and the end rule does not run, by the watcher or by `end`, whatever `merge` says.
@@ -390,43 +390,47 @@ The JSON in the list comment. `state` is `started`, `done` or `failed`:
 
 ### Functional Requirements
 
-- [ ] A configuration for one person loads and behaves as before.
-- [ ] A shared instance handles pull requests of several authors in one repository, each by the author's own settings.
-- [ ] Two repositories in one instance never share a token, a setting, a path or a comment (D13).
-- [ ] `off` does nothing, by the watcher, `respond` or `end`. `list` posts one comment and changes nothing else. `fix` runs rounds.
-- [ ] A new review edits the list comment. A failed or killed list is not repeated for the same review.
-- [ ] A passing pull request is merged to the default branch when the team's `merge_method` is set and `merge` is true for its author, and otherwise recorded as ready.
-- [ ] A change of the settings file on the default branch applies from the next poll. One in a pull request does not.
-- [ ] A person's instructions and model are used for their pull requests only.
-- [ ] Replies, records, commits, pushes and merges carry the app's name.
-- [ ] No job starts beyond `daily_jobs` in 24 hours, also after a restart.
-- [ ] `check-settings` accepts `docs/team-settings.example.toml`, a file with real values, and names the key in a wrong one.
+- [x] A configuration for one person loads and behaves as before.
+- [x] A shared instance handles pull requests of several authors in one repository, each by the author's own settings.
+- [x] Two repositories in one instance never share a token, a setting, a path or a comment (D13).
+- [x] `off` does nothing, by the watcher, `respond` or `end`. `list` posts one comment and changes nothing else. `fix` runs rounds.
+- [x] A new review edits the list comment. A failed or killed list is not repeated for the same review.
+- [x] A passing pull request is merged to the default branch when the team's `merge_method` is set and `merge` is true for its author, and otherwise recorded as ready.
+- [x] A change of the settings file on the default branch applies from the next poll. One in a pull request does not.
+- [x] A person's instructions and model are used for their pull requests only.
+- [ ] Replies, records, commits, pushes and merges carry the app's name. (Tests show it for replies, records and commits; pushes and merges need a real app, step 6.)
+- [x] No job starts beyond `daily_jobs` in 24 hours, also after a restart.
+- [x] `check-settings` accepts `docs/team-settings.example.toml`, a file with real values, and names the key in a wrong one.
 
 ### Technical Requirements
 
-- [ ] `ruff format --check`, `ruff check`, strict `pyright` and `pytest` pass.
-- [ ] No key, token or model credential appears in a command line, a log line, an error or a comment. A test checks each.
-- [ ] In a shared instance the setup and check commands see neither the names in `model_env` nor `GH_TOKEN`, and the worker does not see `GH_TOKEN`. A container test checks it.
-- [ ] Only the worker module imports Squadron in `src/`.
-- [ ] `docs/shared-instance.md` covers the app and its permissions, the model account, the server, and moving a repository, and says that the instance is for one team whose members trust each other until slice 111 (D10). `docs/team-settings.md` is one page a teammate can read, with `docs/team-settings.example.toml` beside it. `docs/list-with-your-agent.md` has the saved prompt.
+- [x] `ruff format --check`, `ruff check`, strict `pyright` and `pytest` pass.
+- [x] No key, token or model credential appears in a command line, a log line, an error or a comment. A test checks each.
+- [x] In a shared instance the setup and check commands see neither the names in `model_env` nor `GH_TOKEN`, and the worker does not see `GH_TOKEN`. A container test checks it.
+- [x] Only the worker module imports Squadron in `src/`.
+- [x] `docs/shared-instance.md` covers the app and its permissions, the model account, the server, and moving a repository, and says that the instance is for one team whose members trust each other until slice 111 (D10). `docs/team-settings.md` is one page a teammate can read, with `docs/team-settings.example.toml` beside it. `docs/list-with-your-agent.md` has the saved prompt.
 
 ### Integration Requirements
 
-- [ ] The architecture and slice 109's design say what this slice changes (edited with this design).
-- [ ] `docs/container.md` says where a shared instance differs from it.
-- [ ] The recorded host responses are recorded again with the new fields.
-- [ ] `report` on a shared instance counts the app's round records on every author's pull requests.
-- [ ] The container tests cover the job's home, the key file and the refusal without a worker user.
+- [x] The architecture and slice 109's design say what this slice changes (edited with this design).
+- [x] `docs/container.md` says where a shared instance differs from it.
+- [x] The recorded host responses are recorded again with the new fields.
+- [x] `report` on a shared instance counts the app's round records on every author's pull requests.
+- [x] The container tests cover the job's home, the key file and the refusal without a worker user.
 
 ### Verification Walkthrough
 
-Draft, refined in implementation. The agent runs every step. Steps 4 to 8 need a real app's key and a model credential for it, which is `BLOCKED` on credentials only the Project Manager can supply. Until then the tests cover them with a generated key and recorded answers, and their criteria stay open. `{name}` is `{login}/review-agent-scratch`, where `{login}` is the output of `gh api user --jq .login` (stop if it is empty), and `{scratch}` is a new temporary directory. Before the first change, save the output of `agent-pr-responder findings` for a scratch pull request there.
+**Run on 20261231: steps 1 to 3.** Steps 4 to 9 wait for a real app.
+
+The agent runs every step. Steps 4 to 8 need a real app's key and a model credential for it, which is `BLOCKED` on credentials only the Project Manager can supply. Until then the tests cover them with a generated key and recorded answers, and their criteria stay open. `{name}` is `{login}/review-agent-scratch`, where `{login}` is the output of `gh api user --jq .login` (stop if it is empty), and `{scratch}` is a new temporary directory. Before the first change, save the output of `agent-pr-responder findings` for a scratch pull request there.
 
 1. **Build and checks.**
    ```bash
    uv run ruff format --check . && uv run ruff check . && uv run pyright && uv run pytest
    ```
    Every command exits 0. With the configuration of one person, `agent-pr-responder findings` on that pull request prints the saved output.
+
+   Result: every command exits 0, 1504 tests pass and 33 container tests are skipped here. `findings` on three pull requests, `watch --once --dry-run` and `report` print the same on `main` and on the branch.
 
 2. **The settings file.**
    ```bash
@@ -436,11 +440,15 @@ Draft, refined in implementation. The agent runs every step. Steps 4 to 8 need a
    ```
    The first exits 0. The second names `defaults.respond` and its allowed values and exits 1.
 
+   Result: as written. The second prints `defaults.respond: Input should be 'off', 'list' or 'fix'`.
+
 3. **The container.**
    ```bash
    docker build --target test -t agent-pr-responder-test . && docker run --rm agent-pr-responder-test
    ```
    The container tests pass, including the ones D10 adds. Outside a container, `HOME={scratch}/home uv run agent-pr-responder watch --once`, with a shared configuration in that home, is refused for having no worker user.
+
+   Result: 33 container tests pass, none skipped, on a GitHub runner, because Docker does not answer on the development machine. The refusal is as written and exits 1.
 
 4. **Set up the instance** with `docs/shared-instance.md`: the key, the model's variables, and `{name}` with `daily_jobs = 20`. Add the settings file to `{name}` through a pull request there and merge it: `reviewers = ["github-actions"]`, whose reviews the scratch repository's `review.yml` workflow posts (used since slice 102), `respond = "list"` under `[defaults]`, `round_limit = 2`, and the checks of its `checks.yml`.
 

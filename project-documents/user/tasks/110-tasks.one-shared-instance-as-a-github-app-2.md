@@ -12,7 +12,7 @@ projectState: 'Part 2 starts from part 1 (participants, credentials, one directo
   each job, the settings source and the instance, each with the answer for one person),
   which is built and tested on the slice branch.'
 dateCreated: 20261230
-dateUpdated: 20261230
+dateUpdated: 20261231
 status: in_progress
 ---
 
@@ -345,11 +345,12 @@ If Docker does not answer on this machine, run the stage as part 1's Task 18 say
 ### Task 43: Walkthrough
 **Effort**: 2/5
 
-- [ ] **Steps 1 to 3** of the design's walkthrough, with the output written there where it differs.
+- [x] **Steps 1 to 3** of the design's walkthrough, with the output written there where it differs.
 - [ ] **Steps 4 to 8**, with a real app on `{name}`. Step 4's pull request changes the settings file Task 30 left there. Each pull request a step opened is merged or closed, and its branch deleted, before the next step.
-- [ ] **Architecture, slice 109's design and the agent system reference** still say what was built. **`DEVLOG.md`**: one entry.
+  BLOCKED: credentials for a GitHub App and its model account.
+- [x] **Architecture, slice 109's design and the agent system reference** still say what was built. **`DEVLOG.md`**: one entry.
 - [ ] **Success criteria**:
-  - [ ] The four checks pass, each of the design's success criteria that steps 1 to 3 or a test proves is checked off there, and the scratch repository has no open pull request or branch left from this slice.
+  - [x] The four checks pass, each of the design's success criteria that steps 1 to 3 or a test proves is checked off there, and the scratch repository has no open pull request or branch left from this slice.
 
 If no app's key and model credential have been supplied when this task is reached, write `BLOCKED: credentials for a GitHub App and its model account` under steps 4 to 8, leave that item open with the criteria that depend on it, and finish the rest. Step 9 is done when an instance first reaches a GitHub Enterprise host and is not part of this task.
 
