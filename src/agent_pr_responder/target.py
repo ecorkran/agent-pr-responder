@@ -20,12 +20,18 @@ _DOT_COMPONENTS = frozenset({".", ".."})
 
 
 @dataclass(frozen=True)
-class PullRequestRef:
-    """A pull request named by host, owner, repository and number."""
+class RepositoryRef:
+    """A repository named by host, owner and name."""
 
     host: str
     owner: str
     repository: str
+
+
+@dataclass(frozen=True)
+class PullRequestRef(RepositoryRef):
+    """A pull request named by its repository and number."""
+
     number: int
 
 
@@ -50,6 +56,6 @@ def parse_pull_request_url(url: str) -> PullRequestRef:
     )
 
 
-def clone_url(ref: PullRequestRef) -> str:
+def clone_url(ref: RepositoryRef) -> str:
     """The HTTPS URL agent-pr-responder clones a pull request's repository from."""
     return f"https://{ref.host}/{ref.owner}/{ref.repository}.git"

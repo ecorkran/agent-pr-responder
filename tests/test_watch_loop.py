@@ -63,7 +63,7 @@ def test_a_startup_error_comes_before_any_host_call(
     spoil(stage)
     sleep = ScriptedSleep([])
     with pytest.raises(ConfigError, match=cause):
-        watch(stage.watcher(), stage.config, sleep, once=False)
+        watch(stage.watcher(), sleep, once=False)
     assert stage.hosts.calls == []
     assert stage.lines == []
     assert sleep.slept == []
@@ -73,7 +73,7 @@ def test_once_makes_one_poll_and_returns_its_result(tmp_path: Path) -> None:
     stage = watch_stage(tmp_path)
     host = stage.hosts.add(REF)
     sleep = ScriptedSleep([])
-    result = watch(stage.watcher(), stage.config, sleep, once=True)
+    result = watch(stage.watcher(), sleep, once=True)
     assert result == PollResult(failed=False, poll_seconds=POLL_SECONDS)
     assert sleep.slept == []
     assert stage.lines == [
@@ -95,7 +95,7 @@ def test_each_sleep_takes_the_last_interval_a_poll_gave(
         ]
     )
     with pytest.raises(StopLoop):
-        watch(stage.watcher(), stage.config, sleep, once=False)
+        watch(stage.watcher(), sleep, once=False)
     assert sleep.slept == [POLL_SECONDS, 60, 60, 60, 30]
     logged = [
         record.getMessage()

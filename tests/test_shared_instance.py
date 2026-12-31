@@ -150,7 +150,7 @@ def test_a_change_that_needs_a_restart_fails_the_question(home: SharedHome) -> N
 
     # Anything else applies at once.
     home.config.write_text(text.replace("daily_jobs = 20", "daily_jobs = 3"))
-    limits = shared.load()[1].repositories
+    limits = shared.load_config().shared_instance()[1].repositories
     assert [limit.daily_jobs for limit in limits.values()] == [3]
 
 

@@ -1,0 +1,172 @@
+"""All the work of a shared instance for one pull request (slice 110, D13)."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
+from functools import partial
+from pathlib import Path
+
+from agent_pr_responder.errors import AgentPrResponderError, RoundRefusedError
+from agent_pr_responder.host.app_token import TokenPurpose
+from agent_pr_responder.host.port import PullRequestComment
+from agent_pr_responder.repository_access import RepositoryAccess
+from agent_pr_responder.respond_report import render_respond_report
+from agent_pr_responder.review_state import read_round_context
+from agent_pr_responder.round import RoundRun, run_round
+from agent_pr_responder.settings_source import (
+    FixSettings,
+    ListSettings,
+    OffSettings,
+    SettingsSource,
+)
+from agent_pr_responder.watch.attend_fix import (
+    FixTools,
+    end_or_idle,
+    examine,
+    run_due_round,
+)
+from agent_pr_responder.watch.line_labels import LineLabel
+from agent_pr_responder.work_limit import CountingWorker, JobKind, WorkStarts
+from agent_pr_responder.worker import Worker
+
+Say = Callable[[LineLabel, str], None]
+
+
+@dataclass(frozen=True)
+class RepositoryWork:
+    """What the instance has for one repository."""
+
+    # The repository's configured key, which its starts are counted by.
+    key: str
+    daily_jobs: int
+    # Reads the settings anew, so a job goes by what holds when it starts.
+    settings: SettingsSource
+    access: Callable[[TokenPurpose], RepositoryAccess]
+    worker: Worker
+    starts: WorkStarts
+    now: Callable[[], datetime]
+    config_path: Path
+
+
+@dataclass(frozen=True)
+class Attended:
+    """What was done: a job's report and its failure, both None without a job."""
+
+    report: str | None = None
+    failure: AgentPrResponderError | None = None
+
+
+def attend_shared(
+    url: str,
+    mode: OffSettings | ListSettings | FixSettings,
+    known: SettingsSource,
+    work: RepositoryWork,
+    say: Say,
+    *,
+    asked: bool,
+    dry_run: bool,
+) -> Attended:
+    """Decide what is due for the pull request at `url`, and do it.
+
+    `mode` is what its author's settings say, and `known` answers with the
+    settings it comes from. `say` prints the pull request's line before a job
+    starts. With `asked`, a person wants the job now: whether it is due and the
+    daily limit are not looked at, but the job is counted.
+
+    Raises:
+        RoundRefusedError: a person asked for what cannot be done.
+        The errors of the reads and of `run_round`. A failure of a round that
+        started is recorded, and returned.
+    """
+    if isinstance(mode, OffSettings):
+        if asked:
+            raise RoundRefusedError(f"{url}: nothing is done with it: {mode.reason}")
+        say(LineLabel.SKIPPED, mode.reason)
+        return Attended()
+    if isinstance(mode, ListSettings):
+        raise RoundRefusedError(f"{url}: listing findings is not built yet")
+    tools = _fix_tools(url, work)
+    if asked:
+        context = read_round_context(url, known, tools.host)
+        if context.owner_record is not None:
+            raise RoundRefusedError(f"{url}: {_begun_by_owner(context.owner_record)}")
+        return _attended(_run_asked(url, tools, dry_run), dry_run=dry_run)
+    return _attend_fix(url, known, work, tools, say, dry_run=dry_run)
+
+
+def _attend_fix(
+    url: str,
+    known: SettingsSource,
+    work: RepositoryWork,
+    tools: FixTools,
+    say: Say,
+    *,
+    dry_run: bool,
+) -> Attended:
+    """Run the round that is due, or apply the end rule."""
+    context, decision = examine(url, known, tools.host, work.now)
+    if context.owner_record is not None:
+        say(LineLabel.SKIPPED, _begun_by_owner(context.owner_record))
+        return Attended()
+    if not decision.run:
+        say(*end_or_idle(url, context, decision, tools, dry_run=dry_run))
+        return Attended()
+    if decision.is_job and work.starts.count(work.key) >= work.daily_jobs:
+        say(LineLabel.NO_ROUND, limit_reached(work.daily_jobs, decision.explanation))
+        return Attended()
+    say(LineLabel.WOULD_RUN if dry_run else LineLabel.RUN, decision.explanation)
+    if dry_run:
+        return Attended()
+    return _attended(run_due_round(url, tools), dry_run=False)
+
+
+def limit_reached(daily_jobs: int, waiting: str) -> str:
+    """Why a job that is due does not start."""
+    return (
+        f"the daily limit of {daily_jobs} jobs for the repository is reached; "
+        f"waiting: {waiting}"
+    )
+
+
+def _fix_tools(url: str, work: RepositoryWork) -> FixTools:
+    """What this one job is run with: its worker counts it at its first call."""
+    access = work.access(TokenPurpose.FIX)
+    count = partial(work.starts.add, work.key, url, JobKind.ROUND)
+    return FixTools(
+        work.settings,
+        access.host,
+        access.workspace,
+        CountingWorker(work.worker, count),
+        work.now,
+        work.config_path,
+    )
+
+
+def _run_asked(url: str, tools: FixTools, dry_run: bool) -> RoundRun:
+    return run_round(
+        url,
+        tools.settings,
+        tools.host,
+        tools.workspace,
+        tools.worker,
+        tools.now,
+        dry_run=dry_run,
+        unattended=False,
+    )
+
+
+def _attended(run: RoundRun, *, dry_run: bool) -> Attended:
+    failure = run.failure
+    if failure is None and dry_run and run.prepared is not None:
+        # A real round records its failure and carries it; a dry run's is the
+        # one the preparation carried.
+        failure = run.prepared.failure
+    return Attended(render_respond_report(run), failure)
+
+
+def _begun_by_owner(record: PullRequestComment) -> str:
+    return (
+        f"its owner's own instance has begun it; to hand it over, delete {record.url}"
+    )

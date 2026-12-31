@@ -206,7 +206,7 @@ def watch_command(
             dry_run=dry_run,
         )
         # The loop returns only with `--once`; otherwise a signal ends it.
-        if watch(watcher, path, time.sleep, once=once).failed:
+        if watch(watcher, time.sleep, once=once).failed:
             raise typer.Exit(ERROR_EXIT_CODE)
 
 

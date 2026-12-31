@@ -89,7 +89,9 @@ def decide(
 def test_due_review_runs_and_is_named() -> None:
     decision = decide(NO_RECORD, review())
     assert decision == WatchDecision(
-        True, "review PRR_2 by reviewer, submitted 2026-11-30T13:00:00Z"
+        True,
+        "review PRR_2 by reviewer, submitted 2026-11-30T13:00:00Z",
+        is_job=True,
     )
 
 
@@ -98,7 +100,9 @@ def test_due_squadron_review_is_named_as_one() -> None:
     squadron = replace(review(author=PARTICIPANTS.writer), first_comment_body=marker)
 
     assert decide(NO_RECORD, squadron) == WatchDecision(
-        True, "Squadron review PRR_2 by operator, submitted 2026-11-30T13:00:00Z"
+        True,
+        "Squadron review PRR_2 by operator, submitted 2026-11-30T13:00:00Z",
+        is_job=True,
     )
 
 

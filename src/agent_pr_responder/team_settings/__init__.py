@@ -9,6 +9,7 @@ from agent_pr_responder.team_settings.resolve_settings import (
     resolve_settings,
 )
 from agent_pr_responder.team_settings.shared_settings_source import (
+    KnownSettings,
     SharedRepositorySettings,
     SharedSettingsSource,
     no_settings_file,
@@ -22,6 +23,7 @@ from agent_pr_responder.team_settings.team_file import (
 
 __all__ = [
     "SETTINGS_PATH",
+    "KnownSettings",
     "PersonSettings",
     "RespondMode",
     "SharedRepositorySettings",

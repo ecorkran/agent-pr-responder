@@ -97,8 +97,7 @@ def _round_line(round_: Round) -> str:
 
 def _summary(state: ReviewState) -> str:
     """The `Findings` line and, when threads were left out, the `Left out` line."""
-    allowed = state.context.repository.reviewers
-    reviewers = ", ".join(escape(login) for login in allowed) or NO_REVIEWERS
+    reviewers = ", ".join(map(escape, state.reviewers)) or NO_REVIEWERS
     count = len(state.selection.findings)
     operator = escape(state.context.participants.writer)
     lines = [

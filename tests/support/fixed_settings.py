@@ -14,7 +14,7 @@ from agent_pr_responder.settings_source import (
     PullRequestSettings,
     RepositorySettings,
 )
-from agent_pr_responder.target import PullRequestRef
+from agent_pr_responder.target import RepositoryRef
 
 
 @dataclass(frozen=True)
@@ -28,7 +28,7 @@ class FixedSettings:
     writer: str
     sections: Mapping[str, RepositoryConfig]
 
-    def for_repository(self, ref: PullRequestRef) -> RepositorySettings:
+    def for_repository(self, ref: RepositoryRef) -> RepositorySettings:
         section = self.sections.get(ref.repository)
         if section is None:
             raise RepositoryNotConfiguredError(f"no settings for {ref.repository}")

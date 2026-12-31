@@ -15,7 +15,7 @@ from agent_pr_responder.config import (
 from agent_pr_responder.host.port import HostPort, Operator
 from agent_pr_responder.participants import Authored, Participants
 from agent_pr_responder.person_instructions import PersonInstructions
-from agent_pr_responder.target import PullRequestRef
+from agent_pr_responder.target import RepositoryRef
 
 
 @dataclass(frozen=True)
@@ -84,7 +84,7 @@ class RepositorySettings(Protocol):
 class SettingsSource(Protocol):
     """The only way to get the settings of a pull request."""
 
-    def for_repository(self, ref: PullRequestRef) -> RepositorySettings:
+    def for_repository(self, ref: RepositoryRef) -> RepositorySettings:
         """The settings of the repository of `ref`, read now.
 
         Raises, before any host call:
@@ -101,7 +101,7 @@ class ConfigSettingsSource:
         """Read `config_path` at each question, so a change applies at once."""
         self._config_path = config_path
 
-    def for_repository(self, ref: PullRequestRef) -> RepositorySettings:
+    def for_repository(self, ref: RepositoryRef) -> RepositorySettings:
         """The repository's section.
 
         Raises:

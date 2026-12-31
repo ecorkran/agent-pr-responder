@@ -49,6 +49,8 @@ class PullRequestHosts:
     )
     calls: list[HostCall] = field(default_factory=list[HostCall])
     failures: list[Failure] = field(default_factory=list[Failure])
+    # Whether `operator` is an app.
+    writes_as_app: bool = False
     # The settings file of each repository, by lowercased `host/owner/name`.
     settings_texts: dict[str, str] = field(default_factory=dict[str, str])
 
@@ -68,6 +70,7 @@ class PullRequestHosts:
             pull_request(head, ref, head_ref=branch),
             origin=self.origin,
             git_env=self.git_env,
+            writes_as_app=self.writes_as_app,
         )
         self.held[ref] = host
         return host

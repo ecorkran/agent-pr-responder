@@ -72,7 +72,9 @@ def state(
         ),
         round_record=lookup,
     )
-    return ReviewState(context, select_findings(threads, [REVIEWER], PARTICIPANTS, REF))
+    return ReviewState(
+        context, select_findings(threads, [REVIEWER], PARTICIPANTS, REF), (REVIEWER,)
+    )
 
 
 def test_escapes_control_characters_and_crlf() -> None:
@@ -185,9 +187,8 @@ def test_marks_bodies_and_left_out() -> None:
 
 def test_summary_names_nobody_with_no_reviewers() -> None:
     empty = state([])
-    context = replace(empty.context, repository=repository_config([]))
 
-    text = render_findings_report(replace(empty, context=context))
+    text = render_findings_report(replace(empty, reviewers=()))
 
     assert "started by: nobody" in text
 

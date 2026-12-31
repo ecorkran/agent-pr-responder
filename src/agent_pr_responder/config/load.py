@@ -14,7 +14,7 @@ from agent_pr_responder.config.toml_error import describe_toml_error
 from agent_pr_responder.config.watch_config import POLL_SECONDS_KEY, WatchConfig
 from agent_pr_responder.encoding import TEXT_ENCODING
 from agent_pr_responder.errors import ConfigError, RepositoryNotConfiguredError
-from agent_pr_responder.target import PullRequestRef
+from agent_pr_responder.target import RepositoryRef
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +45,7 @@ def load_config(path: Path) -> Config:
 
 
 def lookup_repository(
-    config: Config, ref: PullRequestRef, path: Path
+    config: Config, ref: RepositoryRef, path: Path
 ) -> RepositoryConfig:
     """Return the section for the pull request's repository.
 
@@ -61,7 +61,7 @@ def lookup_repository(
     return section
 
 
-def repository_key(ref: PullRequestRef) -> str:
+def repository_key(ref: RepositoryRef) -> str:
     """The key of the pull request's repository, as `Config.repositories` has it."""
     return _written_key(ref).lower()
 
@@ -79,6 +79,6 @@ def require_watch(config: Config, path: Path) -> WatchConfig:
     return config.watch
 
 
-def _written_key(ref: PullRequestRef) -> str:
+def _written_key(ref: RepositoryRef) -> str:
     """`host/owner/name` in the letter case the reference has."""
     return f"{ref.host}/{ref.owner}/{ref.repository}"

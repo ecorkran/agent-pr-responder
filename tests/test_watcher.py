@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_pr_responder.config import load_config, merge_method_hint
+from agent_pr_responder.config import merge_method_hint
 from agent_pr_responder.host.port import (
     ChecksState,
     MergeReadiness,
@@ -20,8 +20,7 @@ from agent_pr_responder.round_record import OutcomeResult, RoundState, Verdict
 from agent_pr_responder.squadron_marker import pull_request_key
 from agent_pr_responder.target import PullRequestRef
 from agent_pr_responder.terminal_escape import escape_control_characters
-from agent_pr_responder.watch import PollResult
-from agent_pr_responder.watch import watcher as watcher_module
+from agent_pr_responder.watch import PollResult, attend_fix
 from tests.support.host_setup import (
     add_review,
     answer_threads,
@@ -63,7 +62,7 @@ def collecting[**P](
 def record_runs(monkeypatch: pytest.MonkeyPatch) -> list[RoundRun]:
     """Collect what each of the watcher's calls of `run_round` returns."""
     runs: list[RoundRun] = []
-    monkeypatch.setattr(watcher_module, "run_round", collecting(run_round, runs))
+    monkeypatch.setattr(attend_fix, "run_round", collecting(run_round, runs))
     return runs
 
 
@@ -270,7 +269,7 @@ def test_a_removed_section_is_no_longer_examined(tmp_path: Path) -> None:
 
 def test_announce_prints_one_line_for_each_host(tmp_path: Path) -> None:
     stage = watch_stage(tmp_path, OTHER_KEY, ENTERPRISE_KEY, REPOSITORY_KEY)
-    stage.watcher().announce(load_config(stage.config))
+    assert stage.watcher().start() == POLL_SECONDS
     assert stage.lines == [
         f"watching ghe.example: {ENTERPRISE_KEY}",
         f"watching github.com: {REPOSITORY_KEY}, {OTHER_KEY}",

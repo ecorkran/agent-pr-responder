@@ -14,3 +14,6 @@ class LineLabel(StrEnum):
     END = "end"
     WOULD_END = "would end"
     WAITING = "waiting"
+    LIST = "list"
+    WOULD_LIST = "would list"
+    SKIPPED = "skipped"

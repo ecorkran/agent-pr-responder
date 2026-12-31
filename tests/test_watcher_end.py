@@ -17,6 +17,7 @@ from agent_pr_responder.host.port import (
 )
 from agent_pr_responder.round import RoundRun, run_round
 from agent_pr_responder.round_record import OutcomeResult
+from agent_pr_responder.watch import attend_fix
 from agent_pr_responder.watch import watcher as watcher_module
 from tests.support.config_text import REQUIRED_KEYS
 from tests.support.end_rounds import finished_round
@@ -98,7 +99,7 @@ def test_a_round_that_pushed_nothing_is_ended_a_poll_later(
         runs.append(run_round(*args, **kwargs))
         return runs[-1]
 
-    monkeypatch.setattr(watcher_module, "run_round", counting)
+    monkeypatch.setattr(attend_fix, "run_round", counting)
     stage = watch_stage(tmp_path)
     host = stage.hosts.add(REF)
     add_review(host)

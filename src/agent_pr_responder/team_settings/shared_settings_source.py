@@ -9,8 +9,13 @@ from agent_pr_responder.config import AppConfig, SharedConfig, repository_key
 from agent_pr_responder.errors import RepositoryNotConfiguredError, SettingsError
 from agent_pr_responder.host.port import HostPort, Operator
 from agent_pr_responder.participants import Authored, Participants
-from agent_pr_responder.settings_source import PullRequestSettings
-from agent_pr_responder.target import PullRequestRef
+from agent_pr_responder.settings_source import (
+    FixSettings,
+    ListSettings,
+    OffSettings,
+    PullRequestSettings,
+)
+from agent_pr_responder.target import RepositoryRef
 from agent_pr_responder.team_settings.parse_team_file import parse_team_file
 from agent_pr_responder.team_settings.resolve_settings import (
     check_team_file,
@@ -32,7 +37,7 @@ class SharedSettingsSource:
         self._config_path = config_path
         self._load = load
 
-    def for_repository(self, ref: PullRequestRef) -> SharedRepositorySettings:
+    def for_repository(self, ref: RepositoryRef) -> SharedRepositorySettings:
         """The repository's settings; its own file is read when first needed.
 
         Raises:
@@ -53,7 +58,7 @@ class SharedRepositorySettings:
     """`RepositorySettings` of one repository, for one poll or one command."""
 
     def __init__(
-        self, ref: PullRequestRef, app: AppConfig, service: SharedConfig
+        self, ref: RepositoryRef, app: AppConfig, service: SharedConfig
     ) -> None:
         """Hold what the service decides; the team's file is not read yet."""
         self._ref = ref
@@ -107,7 +112,39 @@ class SharedRepositorySettings:
         return PullRequestSettings(participants, settings)
 
 
-def no_settings_file(ref: PullRequestRef) -> str:
+class KnownSettings:
+    """A `SettingsSource` that answers for one repository with a file it was given.
+
+    One poll decides by it. A job asks the instance's source, which reads the
+    file again.
+    """
+
+    def __init__(self, settings: SharedRepositorySettings, text: str) -> None:
+        """Hold the repository's settings with this text of the team's file.
+
+        Raises:
+            SettingsError: as `SharedRepositorySettings.use_team_file` says.
+        """
+        settings.use_team_file(text)
+        self._settings = settings
+
+    def for_repository(self, ref: RepositoryRef) -> SharedRepositorySettings:
+        """The repository's settings, without a read."""
+        return self._settings
+
+    def mode_of(
+        self, pull_request: Authored, host: HostPort
+    ) -> OffSettings | ListSettings | FixSettings:
+        """What applies to `pull_request`; `host` is not asked.
+
+        Raises:
+            SettingsError: the author's model is not offered.
+        """
+        writer = self._settings.read_writer(host)
+        return self._settings.for_pull_request(writer, pull_request, host).settings
+
+
+def no_settings_file(ref: RepositoryRef) -> str:
     """What is said of a repository whose team has not set it up yet."""
     return (
         f"{ref.host}/{ref.owner}/{ref.repository} has no {SETTINGS_PATH} on its "

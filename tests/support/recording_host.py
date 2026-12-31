@@ -156,6 +156,8 @@ class RecordingHost:
     merge_applies: bool = True
     # The settings file on the default branch; None when there is none.
     settings_text: str | None = None
+    # Whether `operator` is an app: what it writes is then a bot's.
+    writes_as_app: bool = False
     review_requests: list[str] = field(default_factory=list[str])
     calls: list[HostCall] = field(default_factory=list[HostCall])
     failures: list[Failure] = field(default_factory=list[Failure])
@@ -181,7 +183,14 @@ class RecordingHost:
 
     @property
     def participants(self) -> Participants:
-        """The operator in both roles, as an instance for one person has it."""
+        """The operator in both roles, or an app and the pull request's author."""
+        if self.writes_as_app:
+            return Participants(
+                self.operator.host,
+                self.operator.login,
+                self.pull_request.author_login,
+                writer_is_app=True,
+            )
         return Participants.for_one_person(self.operator)
 
     def identify_operator(self, host: str) -> Operator:
@@ -262,7 +271,9 @@ class RecordingHost:
             index, thread = self._thread(thread_id)
             number = len(thread.comments) + 1
             url = f"{self.pull_request.url}#reply-{thread_id}-{number}"
-            reply = ThreadComment(self.operator.login, body, CREATED_AT, url)
+            reply = ThreadComment(
+                self.operator.login, body, CREATED_AT, url, self.writes_as_app
+            )
             self.threads[index] = replace(thread, comments=(*thread.comments, reply))
 
         self._call(HostMethod.REPLY_TO_THREAD, (thread_id, body), apply)
@@ -285,6 +296,7 @@ class RecordingHost:
                 body,
                 CREATED_AT,
                 f"{self.pull_request.url}#issuecomment-{number}",
+                self.writes_as_app,
             )
             self.comments.append(comment)
             return comment

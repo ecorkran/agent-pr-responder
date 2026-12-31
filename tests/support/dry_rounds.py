@@ -5,7 +5,6 @@ from __future__ import annotations
 from agent_pr_responder.config import RepositoryConfig
 from agent_pr_responder.findings import FindingSelection
 from agent_pr_responder.participants import Participants
-from agent_pr_responder.review_state import ReviewState
 from agent_pr_responder.round import (
     CommandOutcome,
     CommandStep,
@@ -28,15 +27,14 @@ SETUP = ["uv", "sync"]
 REVIEW = ["sq", "review"]
 
 
-def state(section: RepositoryConfig) -> ReviewState:
-    context = RoundContext(
+def round_context(section: RepositoryConfig) -> RoundContext:
+    return RoundContext(
         ref=REF,
         repository=section,
         participants=Participants("github.com", "operator", "operator"),
         pull_request=pull_request("abc123"),
         round_record=RoundRecordLookup(None, None, 0, None),
     )
-    return ReviewState(context, FindingSelection(FINDINGS, ()))
 
 
 def outcome(
@@ -96,10 +94,9 @@ def round_run(
     setup: CommandOutcome | None = None,
 ) -> RoundRun:
     """A dry run holding `round_`, with nothing to answer when there is none."""
-    read = state(section)
     return RoundRun(
-        context=read.context,
-        selection=read.selection,
+        context=round_context(section),
+        selection=FindingSelection(FINDINGS, ()),
         findings=FINDINGS if round_ is not None else (),
         review=None,
         setup=setup,

@@ -54,4 +54,5 @@ def decide_watch(
     return WatchDecision(
         True,
         f"{kind} {due.id} by {author}, submitted {format_utc(due.submitted_at)}",
+        is_job=True,
     )

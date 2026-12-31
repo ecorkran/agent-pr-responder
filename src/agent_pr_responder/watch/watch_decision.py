@@ -11,3 +11,6 @@ class WatchDecision:
 
     run: bool
     explanation: str
+    # Whether the round will answer a review, and so call the model. Closing a
+    # crashed round does not.
+    is_job: bool = False

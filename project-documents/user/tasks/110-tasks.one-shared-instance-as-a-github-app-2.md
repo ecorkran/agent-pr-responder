@@ -228,13 +228,13 @@ status: in_progress
 **Effort**: 3/5
 **Objective**: D13's one function and D4's last two rows, for `fix` and `off`.
 
-- [ ] **`check_pull_request`** does not look at `viewer_permission` when the writer is an app (D4). A null one is tested, since that is what an app always gets.
-- [ ] **`read_round_context`** refuses settings that are not `FixSettings`, naming the mode. `findings` reads what it needs without that refusal: it works for `fix` and `list`, and for `off` says so and stops.
-- [ ] **`watch/attend_shared.py`** (new): given one pull request, its settings and what the instance has for its repository, it decides and does the work. It keeps nothing. Each job gets the counting worker of Task 33 around the process worker. At the limit a due job is not started and the answer says so, unless a person asked.
-- [ ] For now a `list` pull request gets an answer that the mode is not built. Task 40 replaces it.
-- [ ] **Tests** (`tests/test_attend_shared.py`): a due round, a crashed one, the end rule with `merge` true and false, `off`, an owner's own record found among the comments already read (D4), and the limit reached, with and without a person asking.
-- [ ] **Success criteria**:
-  - [ ] The four checks pass. No command calls it yet.
+- [x] **`check_pull_request`** does not look at `viewer_permission` when the writer is an app (D4). A null one is tested, since that is what an app always gets.
+- [x] **`read_round_context`** refuses settings that are not `FixSettings`, naming the mode. `findings` reads what it needs without that refusal: it works for `fix` and `list`, and for `off` says so and stops.
+- [x] **`watch/attend_shared.py`** (new): given one pull request, its settings and what the instance has for its repository, it decides and does the work. It keeps nothing. Each job gets the counting worker of Task 33 around the process worker. At the limit a due job is not started and the answer says so, unless a person asked.
+- [x] For now a `list` pull request gets an answer that the mode is not built. Task 40 replaces it.
+- [x] **Tests** (`tests/test_attend_shared.py`): a due round, a crashed one, the end rule with `merge` true and false, `off`, an owner's own record found among the comments already read (D4), and the limit reached, with and without a person asking.
+- [x] **Success criteria**:
+  - [x] The four checks pass. No command calls it yet.
 
 **Commit**: `feat: do all the work for one pull request in one function`
 
@@ -242,12 +242,12 @@ status: in_progress
 **Effort**: 3/5
 **Objective**: Data Flow and D11.
 
-- [ ] **`watch/shared_watcher.py`** (new): the repositories in key order, Data Flow steps 1 to 5, through `attend_shared`. `off`, a fork and an unnamed bot are skipped with no further read.
-- [ ] **How `watch` gets there:** `watch_loop.watch` needs only something that announces, polls and says when it needs the next interval. `Watcher` and the shared one both are that, and the instance gives the right one. The check at startup that a repository is configured asks the instance too. For a shared one `announce` prints the host and the repositories of `[shared.repositories]`.
-- [ ] **`LineLabel`** gets D11's `list` and `skipped`. The author and the mode are added by the shared pass. Printing a line only when it changes, and forgetting one, is shared with `watcher.py` and not copied.
-- [ ] **Tests** (`tests/test_shared_watcher.py`): each of D11's lines, printed once and again when it changes; the one line of a repository with no settings file and with an invalid one; `watch --once` over the loop, for both kinds. Commands still refuse a shared file.
-- [ ] **Success criteria**:
-  - [ ] The four checks pass, with no line of an instance for one person changed.
+- [x] **`watch/shared_watcher.py`** (new): the repositories in key order, Data Flow steps 1 to 5, through `attend_shared`. `off`, a fork and an unnamed bot are skipped with no further read.
+- [x] **How `watch` gets there:** `watch_loop.watch` needs only something that announces, polls and says when it needs the next interval. `Watcher` and the shared one both are that, and the instance gives the right one. The check at startup that a repository is configured asks the instance too. For a shared one `announce` prints the host and the repositories of `[shared.repositories]`.
+- [x] **`LineLabel`** gets D11's `list` and `skipped`. The author and the mode are added by the shared pass. Printing a line only when it changes, and forgetting one, is shared with `watcher.py` and not copied.
+- [x] **Tests** (`tests/test_shared_watcher.py`): each of D11's lines, printed once and again when it changes; the one line of a repository with no settings file and with an invalid one; `watch --once` over the loop, for both kinds. Commands still refuse a shared file.
+- [x] **Success criteria**:
+  - [x] The four checks pass, with no line of an instance for one person changed.
 
 **Commit**: `feat: go through a shared instance's repositories`
 

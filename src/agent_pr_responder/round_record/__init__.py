@@ -1,6 +1,6 @@
 """The round record: the one marked comment that records every round."""
 
-from agent_pr_responder.round_record.find import find_round_record
+from agent_pr_responder.round_record.find import find_owner_record, find_round_record
 from agent_pr_responder.round_record.lookup import RoundRecordLookup
 from agent_pr_responder.round_record.marker import ROUND_RECORD_MARKER
 from agent_pr_responder.round_record.outcome import Outcome
@@ -24,6 +24,7 @@ __all__ = [
     "RoundRecordWriter",
     "RoundState",
     "Verdict",
+    "find_owner_record",
     "find_round_record",
     "parse_round_record",
     "render_round_record",

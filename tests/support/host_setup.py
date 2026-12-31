@@ -51,6 +51,7 @@ def seed_record(host: RecordingHost, *rounds: Round) -> None:
         render_round_record(record),
         CREATED_AT,
         f"{host.pull_request.url}#issuecomment-seed",
+        host.writes_as_app,
     )
     host.comments.append(comment)
 

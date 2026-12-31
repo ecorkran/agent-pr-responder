@@ -12,7 +12,7 @@ from agent_pr_responder.cli import app
 from agent_pr_responder.host.github import PAGE_SIZE
 from agent_pr_responder.respond_report import render_respond_report
 from agent_pr_responder.round import RoundRun
-from agent_pr_responder.watch import watcher as watcher_module
+from agent_pr_responder.watch import attend_fix
 from tests.support.config_text import section, watch_table
 from tests.support.dry_round_setup import (
     REVIEWER,
@@ -112,7 +112,7 @@ def test_once_runs_a_due_round_and_prints_its_report(
         calls.append((url, options["dry_run"], options["unattended"]))
         return run
 
-    monkeypatch.setattr(watcher_module, "run_round", replaced)
+    monkeypatch.setattr(attend_fix, "run_round", replaced)
     write_config(tmp_path)
     runner = ReplayingCommandRunner(due_calls())
     outcome = invoke(tmp_path, runner, "watch", "--once")

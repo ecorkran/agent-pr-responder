@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
 from pathlib import Path
 
 from agent_pr_responder.config import (
-    AppConfig,
+    Config,
     SharedConfig,
     config_path,
     load_config,
@@ -22,7 +21,6 @@ from agent_pr_responder.host.app_identity import read_app_identity
 from agent_pr_responder.host.app_key import read_app_key
 from agent_pr_responder.host.app_token import AppTokens, OpenRequest, TokenPurpose
 from agent_pr_responder.host.github import PAGE_SIZE, GitHubHost
-from agent_pr_responder.host.port import HostPort
 from agent_pr_responder.process import (
     CommandRunner,
     OsUser,
@@ -30,18 +28,11 @@ from agent_pr_responder.process import (
     SecretRegister,
     gh_config_directories,
 )
-from agent_pr_responder.target import PullRequestRef, clone_url
+from agent_pr_responder.repository_access import RepositoryAccess
+from agent_pr_responder.target import RepositoryRef, clone_url
 from agent_pr_responder.team_settings import SharedSettingsSource
 from agent_pr_responder.worker_user import WORKER_USER_VARIABLE
 from agent_pr_responder.workspace import CommitIdentity, Workspace, state_dir
-
-
-@dataclass(frozen=True)
-class RepositoryAccess:
-    """One repository as one purpose reaches it: both sides use the same token."""
-
-    host: HostPort
-    workspace: Workspace
 
 
 class SharedInstance:
@@ -90,24 +81,27 @@ class SharedInstance:
         self._credentials: dict[tuple[str, TokenPurpose], AppCredentials] = {}
         self._accesses: dict[tuple[str, TokenPurpose], RepositoryAccess] = {}
         self._commit_identity = self._read_commit_identity(service)
-        self.settings = SharedSettingsSource(self.config_path, self.load)
+        self.settings = SharedSettingsSource(
+            self.config_path, lambda: self.load_config().shared_instance()
+        )
 
-    def load(self) -> tuple[AppConfig, SharedConfig]:
+    def load_config(self) -> Config:
         """The file as it is now.
 
         Raises:
             ConfigError: it cannot be used, or it changed what is read only when
                 an instance starts.
         """
-        app, service = load_config(self.config_path).shared_instance()
+        config = load_config(self.config_path)
+        app, service = config.shared_instance()
         if app != self._app or service.model_env != self._model_names:
             raise ConfigError(
                 f"configuration {self.config_path} has another [app] or "
                 "shared.model_env than this instance started with: restart it"
             )
-        return app, service
+        return config
 
-    def access(self, ref: PullRequestRef, purpose: TokenPurpose) -> RepositoryAccess:
+    def access(self, ref: RepositoryRef, purpose: TokenPurpose) -> RepositoryAccess:
         """The host and the workspace for one repository and purpose.
 
         The same ones each time, so a token is used until it is about to end.

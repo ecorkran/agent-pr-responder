@@ -36,6 +36,19 @@ def find_round_record(
     return RoundRecordLookup(record, None, ignored_count, own[0])
 
 
+def find_owner_record(
+    comments: Sequence[PullRequestComment], participants: Participants
+) -> PullRequestComment | None:
+    """A round record of the owner's own instance, or None.
+
+    Only where an app writes: for one person, the owner's record is the writer's.
+    """
+    if not participants.writer_is_app:
+        return None
+    records = (c for c in comments if _is_record(c) and participants.is_owner(c))
+    return next(records, None)
+
+
 def _is_record(comment: PullRequestComment) -> bool:
     """Return whether the comment's first non-blank line is a record's marker."""
     for line in comment.body.splitlines():

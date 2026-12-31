@@ -76,7 +76,10 @@ def check_record_readable(url: str, round_record: RoundRecordLookup) -> None:
 
 
 def check_pull_request(participants: Participants, pull_request: PullRequest) -> None:
-    """Refuse a pull request that is not open, not the owner's, or not pushable."""
+    """Refuse a pull request that is not open, not the owner's, or not pushable.
+
+    An app is not told its permission. GitHub refuses it the token instead.
+    """
     url = pull_request.url
     if pull_request.state is not PullRequestState.OPEN:
         raise RoundRefusedError(
@@ -90,6 +93,8 @@ def check_pull_request(participants: Participants, pull_request: PullRequest) ->
         )
     if pull_request.is_cross_repository:
         raise RoundRefusedError(f"{url} comes from a fork; forks are not supported")
+    if participants.writer_is_app:
+        return
     if pull_request.viewer_permission not in PUSH_PERMISSIONS:
         permission = pull_request.viewer_permission
         held = (
