@@ -7,6 +7,7 @@ from collections.abc import Callable, Collection, Mapping
 from datetime import datetime, timedelta
 
 from agent_pr_responder.host.app_token import AppToken
+from agent_pr_responder.process import SecretRegister
 from agent_pr_responder.workspace.constants import GIT_NETWORK_TIMEOUT_SECONDS
 
 TOKEN_VARIABLE = "GH_TOKEN"
@@ -30,9 +31,11 @@ class AppCredentials:
         process_env: Mapping[str, str],
         left_out: Collection[str],
         now: Callable[[], datetime],
+        secrets: SecretRegister,
     ) -> None:
         """Take tokens from `make_token`, which makes one for the same use each time.
 
+        Each one goes into `secrets` before anything can be started with it.
         `left_out` names the variables of `process_env` that no call to the host
         may see: the model's sign-in.
         """
@@ -42,6 +45,7 @@ class AppCredentials:
             name: value for name, value in process_env.items() if name not in hidden
         }
         self._now = now
+        self._secrets = secrets
         self._token: AppToken | None = None
 
     def environment(self) -> dict[str, str]:
@@ -53,7 +57,9 @@ class AppCredentials:
             HostError: a new token was needed and GitHub gave none.
         """
         if self._token is None or self._token.ends_at - self._now() < MINIMUM_REMAINING:
-            self._token = self._make_token()
+            token = self._make_token()
+            self._secrets.add(token.value, TOKEN_VARIABLE)
+            self._token = token
         return {
             **self._base,
             TOKEN_VARIABLE: self._token.value,

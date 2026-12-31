@@ -75,11 +75,11 @@ status: in_progress
 **Effort**: 2/5
 **Objective**: D5, the one place that removes secrets.
 
-- [ ] **`process/redacting_runner.py`** (new): a `CommandRunner` around another one, with a register of secret values that can grow. It replaces every value in stdout and stderr with a fixed mark. The register refuses a value shorter than a named minimum (8 characters), since replacing it would ruin the output: a `ConfigError` naming the variable or the file, never the value.
-- [ ] `AppCredentials` puts each new token into the register before it is first used. The instance puts the lines of the key and the values of `model_env` there when it starts (Task 32).
-- [ ] **Tests** (`tests/test_redacting_runner.py`): a value in stdout, in stderr, twice, and added after the runner was made. Through a whole round with a recording runner: a check, the worker's last message, and `gh`'s stderr each print a secret, and the report, the log and the record comment do not hold it.
-- [ ] **Success criteria**:
-  - [ ] The four checks pass.
+- [x] **`process/redacting_runner.py`** (new): a `CommandRunner` around another one, with a register of secret values that can grow. It replaces every value in stdout and stderr with a fixed mark. The register refuses a value shorter than a named minimum (8 characters), since replacing it would ruin the output: a `ConfigError` naming the variable or the file, never the value.
+- [x] `AppCredentials` puts each new token into the register before it is first used. The instance puts the lines of the key and the values of `model_env` there when it starts (Task 32).
+- [x] **Tests** (`tests/test_redacting_runner.py`): a value in stdout, in stderr, twice, and added after the runner was made. Through a whole round with a recording runner: a check, the worker's last message, and `gh`'s stderr each print a secret, and the report, the log and the record comment do not hold it.
+- [x] **Success criteria**:
+  - [x] The four checks pass.
 
 **Commit**: `feat: remove secrets from what commands print`
 

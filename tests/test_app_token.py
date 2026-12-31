@@ -30,6 +30,7 @@ from agent_pr_responder.host.app_token import (
     open_without_redirect,
 )
 from agent_pr_responder.host.github import PAGE_SIZE, GitHubHost
+from agent_pr_responder.process import SecretRegister
 from agent_pr_responder.workspace import CommitIdentity
 from tests.support.app_api import (
     APP_NOW,
@@ -222,7 +223,11 @@ def credentials_of(
 ) -> AppCredentials:
     tokens = api.tokens()
     return AppCredentials(
-        lambda: tokens.create("owner", name, purpose), env, (), lambda: api.now
+        lambda: tokens.create("owner", name, purpose),
+        env,
+        (),
+        lambda: api.now,
+        SecretRegister(),
     )
 
 
@@ -268,14 +273,15 @@ def test_the_environment_signs_in_as_the_app_only() -> None:
         "MODEL_KEY": "model",
     }
     credentials = AppCredentials(
-        lambda: AppToken("ghs_app", APP_NOW + TOKEN_LIFETIME),
+        lambda: AppToken("ghs_the-app", APP_NOW + TOKEN_LIFETIME),
         process,
         ["MODEL_KEY"],
         lambda: APP_NOW,
+        SecretRegister(),
     )
     assert credentials.environment() == {
         "PATH": "/bin",
-        "GH_TOKEN": "ghs_app",
+        "GH_TOKEN": "ghs_the-app",
         "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_CONFIG_GLOBAL": "/dev/null",
     }

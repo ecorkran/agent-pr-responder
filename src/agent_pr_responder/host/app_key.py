@@ -14,9 +14,12 @@ from cryptography.hazmat.primitives.serialization import load_pem_private_key
 
 from agent_pr_responder.encoding import TEXT_ENCODING
 from agent_pr_responder.errors import ConfigError
+from agent_pr_responder.process import SecretRegister
+from agent_pr_responder.process.redacting_runner import MINIMUM_SECRET_CHARACTERS
 
 logger = logging.getLogger(__name__)
 
+ARMOR = "-----"
 _OTHERS_ACCESS = stat.S_IRWXG | stat.S_IRWXO
 
 
@@ -25,8 +28,19 @@ class AppKey:
     """The key an app signs with. Its text is never shown, also not by `repr`."""
 
     private_key: RSAPrivateKey = field(repr=False)
-    # The lines of the file, for whoever removes secrets from what is printed.
+    # The lines of the file.
     lines: tuple[str, ...] = field(repr=False)
+
+    def hide_in(self, secrets: SecretRegister, path: Path) -> None:
+        """Have the key's text removed from what commands print.
+
+        A line is looked for by itself, since output is seldom the whole file.
+        The first and the last line are the same in every key, and what is left
+        over on the line before the last can be too short to look for.
+        """
+        for line in self.lines:
+            if not line.startswith(ARMOR) and len(line) >= MINIMUM_SECRET_CHARACTERS:
+                secrets.add(line, str(path))
 
 
 def read_app_key(path: Path) -> AppKey:
