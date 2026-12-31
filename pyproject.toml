@@ -9,7 +9,7 @@ license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
     "pydantic==2.14.4",
-    "squadron-ai==0.26.15",
+    "squadron-ai==0.26.17",
     "typer==0.29.2",
 ]
 
