@@ -10,16 +10,18 @@ from pathlib import Path
 from typing import Protocol
 
 from agent_pr_responder.config import Config, repository_key
-from agent_pr_responder.errors import RoundRefusedError
+from agent_pr_responder.errors import FindingError, RoundRefusedError
+from agent_pr_responder.findings import unanswered_findings
 from agent_pr_responder.host.app_token import TokenPurpose
-from agent_pr_responder.host.port import PullRequestComment
+from agent_pr_responder.host.port import HostPort
 from agent_pr_responder.list_report import render_list_report
 from agent_pr_responder.listing.decide_list import ListStep
 from agent_pr_responder.listing.list_context import read_list_situation
 from agent_pr_responder.listing.run_list import run_list
 from agent_pr_responder.repository_access import RepositoryAccess
-from agent_pr_responder.review_state import read_round_context
+from agent_pr_responder.review_state import read_findings, read_round_context
 from agent_pr_responder.round import RoundRun, run_round
+from agent_pr_responder.round_context import RoundContext, begun_by_owner
 from agent_pr_responder.settings_source import (
     FixSettings,
     ListSettings,
@@ -138,7 +140,7 @@ def attend_shared(
     if asked:
         context = read_round_context(url, known, tools.host)
         if context.owner_record is not None:
-            raise RoundRefusedError(f"{url}: {_begun_by_owner(context.owner_record)}")
+            raise RoundRefusedError(f"{url}: {begun_by_owner(context.owner_record)}")
         return round_attended(_run_asked(url, tools, dry_run), dry_run=dry_run)
     return _attend_fix(url, known, work, tools, say, dry_run=dry_run)
 
@@ -155,12 +157,16 @@ def _attend_fix(
     """Run the round that is due, or apply the end rule."""
     context, decision = examine(url, known, tools.host, work.now)
     if context.owner_record is not None:
-        say(LineLabel.SKIPPED, _begun_by_owner(context.owner_record))
+        say(LineLabel.SKIPPED, begun_by_owner(context.owner_record))
         return Attended()
     if not decision.run:
         say(*end_or_idle(url, context, decision, tools, dry_run=dry_run))
         return Attended()
-    if decision.is_job and work.starts.count(work.key) >= work.daily_jobs:
+    if (
+        decision.is_job
+        and work.starts.count(work.key) >= work.daily_jobs
+        and _needs_model(context, tools.host)
+    ):
         say(LineLabel.NO_ROUND, limit_reached(work.daily_jobs, decision.explanation))
         return Attended()
     say(LineLabel.WOULD_RUN if dry_run else LineLabel.RUN, decision.explanation)
@@ -191,8 +197,8 @@ def _attend_list(
     owner_record = situation.context.owner_record
     if owner_record is not None:
         if asked:
-            raise RoundRefusedError(f"{url}: {_begun_by_owner(owner_record)}")
-        say(LineLabel.SKIPPED, _begun_by_owner(owner_record))
+            raise RoundRefusedError(f"{url}: {begun_by_owner(owner_record)}")
+        say(LineLabel.SKIPPED, begun_by_owner(owner_record))
         return Attended()
     decision = situation.decision
     may_judge = asked or not (
@@ -222,6 +228,18 @@ def _attend_list(
         dry_run=dry_run,
     )
     return Attended(render_list_report(run), run.failure)
+
+
+def _needs_model(context: RoundContext, host: HostPort) -> bool:
+    """Whether the due round has a finding to answer, read only at the limit.
+
+    A round without one is only recorded, which lets the pull request end.
+    """
+    try:
+        return bool(unanswered_findings(read_findings(context, host)))
+    except FindingError:
+        # The round hands it to a person, and calls no model for that.
+        return False
 
 
 def limit_reached(daily_jobs: int, waiting: str) -> str:
@@ -260,10 +278,4 @@ def _run_asked(url: str, tools: FixTools, dry_run: bool) -> RoundRun:
         tools.now,
         dry_run=dry_run,
         unattended=False,
-    )
-
-
-def _begun_by_owner(record: PullRequestComment) -> str:
-    return (
-        f"its owner's own instance has begun it; to hand it over, delete {record.url}"
     )

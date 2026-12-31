@@ -37,6 +37,13 @@ class PullRequestContext(Protocol):
         ...
 
 
+def begun_by_owner(record: PullRequestComment) -> str:
+    """Why an app leaves a pull request alone, and how to hand it over."""
+    return (
+        f"its owner's own instance has begun it; to hand it over, delete {record.url}"
+    )
+
+
 @dataclass(frozen=True)
 class RoundContext:
     """The pull request, its configuration, the participants, the round record

@@ -23,6 +23,10 @@ from agent_pr_responder.process.redacting_runner import REMOVED_SECRET
 from agent_pr_responder.shared_instance import SharedInstance
 from agent_pr_responder.target import PullRequestRef
 from agent_pr_responder.worker_user import WORKER_USER_VARIABLE
+from agent_pr_responder.worker_user.constants import (
+    END_PROCESSES_MODULE,
+    REMOVE_OPEN_FILES_MODULE,
+)
 from agent_pr_responder.workspace import CommitIdentity
 from tests.support.app_api import http_error
 from tests.support.app_keys import write_key
@@ -201,9 +205,12 @@ def test_what_killed_jobs_left_is_cleared(home: SharedHome) -> None:
     shared.clear_jobs()
 
     assert list((home.state / "jobs").iterdir()) == []
-    # The worker's processes were ended first.
-    (killing,) = home.runner.calls
-    assert killing.run_as == current_user()
+    # The worker's processes were ended first, and then its files removed.
+    children = [(call.argv[3], call.run_as) for call in home.runner.calls]
+    assert children == [
+        (END_PROCESSES_MODULE, current_user()),
+        (REMOVE_OPEN_FILES_MODULE, current_user()),
+    ]
 
 
 def test_the_file_decides_which_kind_is_opened(

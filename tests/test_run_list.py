@@ -200,6 +200,21 @@ def test_a_start_that_cannot_be_counted_puts_the_comment_back(
     assert len(host.comments) == 1
 
 
+def test_a_fetch_that_fails_leaves_the_review_due(stage: SharedStage) -> None:
+    host = due(stage)
+    origin = stage.local.origin
+    away = origin.with_name("away")
+    origin.rename(away)
+    watcher = stage.watcher()
+    assert watcher.poll().failed
+    assert host.writes() == [] and stage.worker.prompts == []
+    assert stage.starts.count(SHARED_REPOSITORY) == 0
+
+    away.rename(origin)
+    assert not watcher.poll().failed
+    assert record_of(host).state is ListState.DONE
+
+
 Failing = Callable[[SharedStage], str]
 
 

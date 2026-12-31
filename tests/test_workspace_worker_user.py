@@ -158,6 +158,32 @@ def test_each_shared_job_finds_an_empty_home(tmp_path: Path) -> None:
         assert not home.exists()
 
 
+def test_a_shared_job_opens_its_own_clone_and_closes_the_others(
+    tmp_path: Path,
+) -> None:
+    runner = RecordingRunner(as_user=killed)
+    local = local_workspace(
+        tmp_path, runner, worker_user=current_user(), home_per_job=True
+    )
+    others = [
+        local.paths.clones_dir / "other.git",
+        local.paths.clones_dir.parent / "someone" / "else.git",
+    ]
+    for other in others:
+        other.mkdir(parents=True)
+        other.chmod(0o755)
+
+    def modes(*clones: Path) -> set[int]:
+        return {clone.stat().st_mode & 0o777 for clone in clones}
+
+    with locked_worktree(local.workspace, pull_request(local.head)):
+        assert modes(local.paths.clone) == {0o755}
+        assert modes(*others) == {0o700}
+
+    local.workspace.clear_jobs()
+    assert modes(local.paths.clone, *others) == {0o700}
+
+
 def test_what_a_killed_job_left_is_gone_before_the_next(tmp_path: Path) -> None:
     local = local_workspace(
         tmp_path,

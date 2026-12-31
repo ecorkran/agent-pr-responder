@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 
@@ -156,6 +156,22 @@ def test_end_applies_the_rule(make: Make) -> None:
     assert outcome.exit_code == 1
     assert "error: round 1 was handed to a person" in outcome.stderr
     assert len(recorded_rounds(host)) == 1
+
+
+def test_end_leaves_what_the_owners_instance_began(make: Make) -> None:
+    """Also when the app has a record of its own there."""
+    commands = make(FIX_TEXT)
+    host = commands.stage.open()
+    head = host.pull_request.head_sha
+    seed_record(host, finished_round(1, head_before=head, head_after=None))
+    record = host.comments[0]
+    host.comments.append(
+        replace(record, id="IC_2", author_login="alice", author_is_bot=False)
+    )
+    outcome = commands.run("end", host.pull_request.url)
+    assert outcome.exit_code == 1
+    assert "its owner's own instance has begun it" in outcome.stderr
+    assert host.writes() == []
 
 
 @pytest.mark.parametrize(

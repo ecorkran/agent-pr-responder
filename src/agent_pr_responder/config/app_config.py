@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -10,6 +11,9 @@ from agent_pr_responder.logins import BOT_SUFFIX
 
 GITHUB_HOST = "github.com"
 ENTERPRISE_HOST_SUFFIX = ".ghe.com"
+# One name and nothing else: the host becomes part of the address that the signed
+# key is sent to.
+_ENTERPRISE_HOST = re.compile(r"[a-z0-9-]+" + re.escape(ENTERPRISE_HOST_SUFFIX))
 
 
 class AppConfig(BaseModel):
@@ -27,9 +31,7 @@ class AppConfig(BaseModel):
     @classmethod
     def _check_host(cls, host: str) -> str:
         lowered = host.lower()
-        name = lowered.removesuffix(ENTERPRISE_HOST_SUFFIX)
-        enterprise = name != lowered and name != "" and "/" not in name
-        if lowered != GITHUB_HOST and not enterprise:
+        if lowered != GITHUB_HOST and not _ENTERPRISE_HOST.fullmatch(lowered):
             raise ValueError(
                 f"must be {GITHUB_HOST} or end in {ENTERPRISE_HOST_SUFFIX}"
             )

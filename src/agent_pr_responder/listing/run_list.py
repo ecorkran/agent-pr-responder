@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -73,8 +73,8 @@ def run_list(
     the result.
 
     Raises, with the review still due:
-        The errors of `read_list_situation`, WorkspaceError (the lock), and the
-        host's when the first write fails.
+        The errors of `read_list_situation`, WorkspaceError (the lock), the
+        host's and the workspace's before the comment says `started`.
         WorkLimitError: the job could not be counted; the comment is as before.
     """
     with workspace.run_lock() as lock:
@@ -138,48 +138,62 @@ class _Listing:
     def judge(self, lock: RunLock) -> ListRun:
         """Say that the judging began, judge, and write what came of it."""
         started = self._record(ListState.STARTED)
-        self._write(started)
-        failure: AgentPrResponderError | None = None
+        findings = self._situation.findings
+        if isinstance(findings, FindingError):
+            # The thread will be the same at the next poll, so this is the result.
+            return self._run(self._finish(self._failed(started, findings)), findings)
+        # Nothing is written before the worktree is there. A fetch that failed
+        # leaves the review due.
+        began = False
         try:
-            answer = self._ask(lock)
-            result = self._record(ListState.DONE, self._listed(answer))
+            settings = self._context.settings
+            with self._workspace.open_worktree(
+                self._context.pull_request, lock
+            ) as worktree:
+                self._write(started)
+                began = True
+                answer = ask_for_list(
+                    lambda prompt: self._call(prompt, worktree),
+                    findings or (),
+                    settings.instructions,
+                )
+            result = self._record(ListState.DONE, _listed(findings or (), answer))
         except WorkLimitError:
             # Not a failure of the judging, which did not begin.
             logger.exception("%s was not judged", self._context.pull_request.url)
             self._put_back(started)
             raise
         except AgentPrResponderError as error:
+            if not began:
+                raise
             # Not raised: it is this review's result, so that the next poll does
             # not judge it again, and the caller gets it in the run.
             logger.exception(
                 "judging the findings of %s failed", self._context.pull_request.url
             )
-            failure = error
-            result = started.model_copy(
-                update={
-                    "state": ListState.FAILED,
-                    "failure": hand_off_reason(
-                        error, self._workspace.state_dir, self._workspace.home
-                    ),
-                }
-            )
+            return self._run(self._finish(self._failed(started, error)), error)
         try:
             self._write(result)
         except AgentPrResponderError as error:
             # The comment still says `started`, which counts as failed later.
             logger.exception("the result of %s was not written", self._context.ref)
-            return self._run(result, failure or error)
-        return self._run(result, failure)
+            return self._run(result, error)
+        return self._run(result)
 
-    def _ask(self, lock: RunLock) -> ListAnswer:
-        findings = self._findings()
-        settings, pull_request = self._context.settings, self._context.pull_request
-        with self._workspace.open_worktree(pull_request, lock) as worktree:
-            return ask_for_list(
-                lambda prompt: self._call(prompt, worktree),
-                findings,
-                settings.instructions,
-            )
+    def _failed(self, started: ListRecord, error: AgentPrResponderError) -> ListRecord:
+        workspace = self._workspace
+        reason = hand_off_reason(error, workspace.state_dir, workspace.home)
+        update = {"state": ListState.FAILED, "failure": reason}
+        return started.model_copy(update=update)
+
+    def _finish(self, failed: ListRecord) -> ListRecord:
+        """Write a failure. When that fails too, the first one is reported."""
+        try:
+            self._write(failed)
+        except AgentPrResponderError:
+            # The comment still says `started`, which counts as failed later.
+            logger.exception("the failure of %s was not written", self._context.ref)
+        return failed
 
     def _call(self, prompt: str, worktree: Worktree) -> str:
         """One worker call, which must leave everything as it was."""
@@ -193,26 +207,6 @@ class _Listing:
         if worktree.changed():
             raise WorkerError("the worker changed files, and it was only to judge")
         return message
-
-    def _findings(self) -> tuple[Finding, ...]:
-        findings = self._situation.findings
-        if isinstance(findings, FindingError):
-            raise findings
-        return findings or ()
-
-    def _listed(self, answer: ListAnswer) -> tuple[ListedFinding, ...]:
-        return tuple(
-            ListedFinding(
-                thread_id=finding.thread_id,
-                url=finding.url,
-                path=finding.path,
-                line=finding.line,
-                verdict=answer.findings[finding.thread_id].verdict,
-                explanation=answer.findings[finding.thread_id].explanation,
-                suggestion=answer.findings[finding.thread_id].suggestion,
-            )
-            for finding in self._findings()
-        )
 
     def _record(
         self, state: ListState, findings: tuple[ListedFinding, ...] = ()
@@ -250,3 +244,21 @@ class _Listing:
         return ListRun(
             self._situation, record, self._writer.url, failure, self._dry_run
         )
+
+
+def _listed(
+    findings: Sequence[Finding], answer: ListAnswer
+) -> tuple[ListedFinding, ...]:
+    """Each finding with what the worker said of it."""
+    return tuple(
+        ListedFinding(
+            thread_id=finding.thread_id,
+            url=finding.url,
+            path=finding.path,
+            line=finding.line,
+            verdict=answer.findings[finding.thread_id].verdict,
+            explanation=answer.findings[finding.thread_id].explanation,
+            suggestion=answer.findings[finding.thread_id].suggestion,
+        )
+        for finding in findings
+    )

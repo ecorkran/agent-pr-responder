@@ -150,6 +150,7 @@ To run one command, use the same options with `--rm` in place of `-d --name ... 
 
 - The worker runs as a user that cannot read the app's key, a GitHub token or the configuration. The instance checks this each time it starts, and does not start without that user.
 - The setup and check commands see no GitHub token and no model key. The worker and the own review have the model's key, because they call the model.
-- Each job gets an empty home directory, removed afterwards, so one pull request's code cannot change how the next job runs. Download caches do not last between jobs either.
+- Each job gets an empty home directory, and what an earlier job left there or in `/tmp` is removed, so one pull request's code cannot change how the next job runs. Download caches do not last between jobs either. One gap remains until slice 111: a tool that ignores `HOME` and uses the account's own home, as Java does, keeps its files from job to job.
+- A job can read its own repository's clone and no other repository's.
 - Each token is for one repository, lasts an hour at most, and cannot push where the author chose `list`.
 - A pull request that changes the settings file changes nothing until it is merged. Protect that file with a review if not everyone may change the team's rules.

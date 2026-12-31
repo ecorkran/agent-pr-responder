@@ -247,7 +247,7 @@ Status: decided
 - **A shared instance refuses to start without a worker user.** Other people's code runs there, and the architecture requires the boundary for a shared service. The order at startup stays: first the worker user is resolved, with today's refusals. Then the configuration is read, only to learn which kind it is and where the key lies. A file that cannot be read counts as one person's, and is reported where it is today. Last, the isolation is checked, now with the key file among what must be hidden, before any host call. For one person what is checked does not change, `jobs` below apart.
 - The app's key and the configuration are root's. The startup check that proves the worker cannot reach root's sign-ins also covers the key file.
 - **A job's directory belongs to root, and the worker cannot write to it.** Root's own git reads the index and the git configuration in it, and a worker that could edit them could make root run a command. The isolation check makes the `jobs` directory first and then covers it, as it does the state directory. Only the home inside it is the worker's.
-- **In a shared instance each job gets an empty home,** made for the worker user, and `TMPDIR` names a directory inside it instead of the one the instance was started with. So one pull request's code cannot leave a file that changes how the next job behaves. A home that cannot be removed stops the job before it starts. The price is that download caches do not last between jobs, and that only Squadron's built-in profiles can be used. An instance for one person keeps the worker's home as it is, with its sign-in and profiles.
+- **In a shared instance each job gets an empty home,** made for the worker user, and `TMPDIR` names a directory inside it instead of the one the instance was started with. So one pull request's code cannot leave a file that changes how the next job behaves. A home that cannot be removed stops the job before it starts. What the worker user left in the directories that everybody may write (`/tmp` and its like) is removed before each job, by a child that runs as that user. A tool that ignores `HOME` and takes the account's home, as Java does, still keeps its files between jobs; slice 111 closes that. A job can enter its own repository's clone and no other. The price is that download caches do not last between jobs, and that only Squadron's built-in profiles can be used. An instance for one person keeps the worker's home as it is, with its sign-in and profiles.
 - `[shared] model_env` names the environment variables that carry the model's sign-in. `Workspace` is given them and `Worktree.run` adds them to one command when it is asked to, and only the worker's call and the own review ask. In a shared instance `CLAUDE_CODE_OAUTH_TOKEN` is therefore not copied into the environment every command gets. For one person that stays as it is.
 - The own review is the service's command, and a team turns it on with `own_review = true`. If a team could write that command, it could read the model credential.
 - **What remains open:** in `fix` the worker has a shell, and the worker and the own review have the model credential in their environment. A pull request's code run by either could read it. Only people who can push to the repository can put code there. That is acceptable for one team that trusts its members, with a spending limit on the credential. It is not for several teams, and slice 111 closes it. The architecture states this exception and its condition.
@@ -535,6 +535,12 @@ The limit:
 - A start older than 24 hours → not counted. A restart → the others still are.
 - The limit is reached and a crashed round is found → it is closed.
 - The limit is reached and a person types `respond` → it runs and is counted.
+
+Found by the code review (20261231):
+- The limit is reached and a due review left nothing to answer → its round is recorded, since that calls no model.
+- The fetch before a list fails → nothing is written, and the review stays due.
+- `end` on a pull request that its owner's own instance has begun → refused.
+- Code of one repository reads another repository's clone, or `work-starts.json` → refused.
 
 ## Risk Assessment
 

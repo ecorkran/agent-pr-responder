@@ -22,6 +22,11 @@ def jobs_dir(state_dir: Path) -> Path:
     return state_dir / "jobs"
 
 
+def clones_root(state_dir: Path) -> Path:
+    """The directory holding every repository's clone."""
+    return state_dir / "clones"
+
+
 @dataclass(frozen=True)
 class JobPaths:
     """What one job has to itself, in a directory made for it and removed after."""
@@ -69,7 +74,7 @@ class WorkspacePaths:
     @property
     def clones_dir(self) -> Path:
         """The directory holding this repository's clone."""
-        return self.state_dir / "clones" / self.ref.host / self.ref.owner
+        return clones_root(self.state_dir) / self.ref.host / self.ref.owner
 
     @property
     def clone(self) -> Path:

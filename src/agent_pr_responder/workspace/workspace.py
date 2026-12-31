@@ -14,6 +14,7 @@ from agent_pr_responder.process import CommandRunner, OsUser
 from agent_pr_responder.target import PullRequestRef
 from agent_pr_responder.worker_user.check_isolation import check_worker_isolation
 from agent_pr_responder.worker_user.end_processes import end_worker_processes
+from agent_pr_responder.worker_user.remove_open_files import remove_open_files
 from agent_pr_responder.workspace.admin_dir import read_admin_dir
 from agent_pr_responder.workspace.build_isolated_env import build_isolated_env
 from agent_pr_responder.workspace.clear_jobs import clear_jobs
@@ -31,6 +32,7 @@ from agent_pr_responder.workspace.file_operations import (
 from agent_pr_responder.workspace.git_version import check_git_version
 from agent_pr_responder.workspace.give_tree import give_tree
 from agent_pr_responder.workspace.job_home import make_job_home
+from agent_pr_responder.workspace.open_clone import open_only
 from agent_pr_responder.workspace.read_commit_identity import read_commit_identity
 from agent_pr_responder.workspace.refresh_clone import refresh_clone
 from agent_pr_responder.workspace.repository_env import clone_repository_env
@@ -201,6 +203,7 @@ class Workspace:
             remove_tree(paths.job.directory)
             make_directory(paths.job.gh_config_dir)
             if self._home_per_job and self._worker_user is not None:
+                remove_open_files(self._runner, self._worker_user, env)
                 make_job_home(paths.job, self._worker_user)
             worktree = self._prepare(paths, env, pull_request)
             snapshot = worktree.clone_snapshot()
@@ -278,6 +281,8 @@ class Workspace:
         # Read before anything else runs in the new worktree (D4).
         admin_dir = read_admin_dir(paths.worktree, paths.clone)
         if self._worker_user is not None:
+            if self._home_per_job:
+                open_only(self._state_dir, paths.clone)
             self._hand_over(paths, env, self._worker_user)
         return Worktree(
             paths.worktree,

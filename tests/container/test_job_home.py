@@ -7,8 +7,11 @@ from pathlib import Path
 import pytest
 
 from agent_pr_responder.process import OsUser
+from agent_pr_responder.work_limit import STARTS_FILE, JobKind, WorkStarts
+from agent_pr_responder.worker_user.remove_open_files import OPEN_DIRECTORIES
 from agent_pr_responder.workspace import Worktree
 from tests.container.support import shared_workspace
+from tests.support.round_helpers import fixed_clock
 from tests.support.workspace_setup import locked_worktree, pull_request
 
 TIMEOUT_SECONDS = 30
@@ -37,6 +40,38 @@ def test_nothing_a_job_leaves_is_there_in_the_next(
             assert run(worktree, left) == (0, "")
             assert run(worktree, 'ls -A "$HOME" | wc -l')[1].strip() == "2"
         assert not local.paths.job.directory.exists()
+
+
+@pytest.mark.parametrize("directory", OPEN_DIRECTORIES)
+def test_nothing_is_left_where_everybody_may_write(
+    worker_user: OsUser, state_parent: Path, directory: str
+) -> None:
+    local = shared_workspace(state_parent, worker_user, MODEL_ENV)
+    left, roots = Path(directory, "left-by-a-job"), Path(directory, "of-root")
+    roots.write_text("stays\n", "utf-8")
+    try:
+        with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
+            assert run(worktree, f"mkdir {left} && echo x > {left}/file") == (0, "")
+        with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
+            assert not left.exists()
+        assert roots.exists()
+    finally:
+        roots.unlink()
+
+
+def test_a_job_cannot_read_another_repositorys_clone(
+    worker_user: OsUser, state_parent: Path
+) -> None:
+    local = shared_workspace(state_parent, worker_user, MODEL_ENV)
+    other = local.paths.clones_dir / "other.git"
+    other.mkdir(parents=True)
+    (other / "HEAD").write_text("ref: refs/heads/main\n", "utf-8")
+    WorkStarts(local.paths.state_dir, fixed_clock).add("r", "url", JobKind.ROUND)
+    with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
+        assert run(worktree, "git log --oneline")[0] == 0
+        for path in (other / "HEAD", local.paths.state_dir / STARTS_FILE):
+            returncode, output = run(worktree, f"cat '{path}'")
+            assert returncode != 0 and "Permission denied" in output
 
 
 @pytest.mark.parametrize("name", ["gitconfig", "index", "gh/hosts.yml", "new.txt"])

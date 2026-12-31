@@ -34,6 +34,7 @@ from tests.support.host_setup import (
     seed_record,
 )
 from tests.support.recording_host import HostMethod, RecordingHost
+from tests.support.round_helpers import open_thread
 from tests.support.run_stage import recorded_round
 from tests.support.shared_text import SHARED_REPOSITORY
 from tests.support.shared_watch import (
@@ -153,6 +154,27 @@ def test_at_the_limit_a_due_round_waits(tmp_path: Path) -> None:
 
     stage.clock.advance(timedelta(hours=24).total_seconds())
     assert attend(stage, host, said).report is not None
+
+
+@pytest.mark.parametrize("cut_off", [False, True], ids=["clean", "unusable"])
+def test_at_the_limit_a_round_that_needs_no_model_still_runs(
+    tmp_path: Path, cut_off: bool
+) -> None:
+    """A clean review after a push must not wait a day before the end rule."""
+    stage, said = shared_stage(tmp_path), Said()
+    host = stage.open()
+    add_review(host)
+    if cut_off:
+        # More comments than are read: a person's, without a call of the model.
+        host.threads.append(replace(open_thread("T1"), comments_truncated=True))
+    fill_the_day(stage)
+
+    attend(stage, host, said)
+
+    assert [label for label, _ in said] == [LineLabel.RUN]
+    state = RoundState.HANDED_TO_PERSON if cut_off else RoundState.FINISHED
+    assert recorded_rounds(host)[0].state is state
+    assert stage.starts.count(SHARED_REPOSITORY) == LIMIT
 
 
 @pytest.mark.parametrize("dry_run", [False, True])

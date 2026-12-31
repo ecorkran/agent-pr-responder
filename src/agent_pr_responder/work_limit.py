@@ -75,6 +75,7 @@ class WorkStarts:
         content = _STARTS.dump_json([*self._recent(), start], indent=1)
         temporary = self._path.with_name(self._path.name + TEMPORARY_SUFFIX)
         try:
+            temporary.touch(mode=0o600)
             temporary.write_bytes(content)
             # A run killed before this leaves the old file whole.
             temporary.replace(self._path)

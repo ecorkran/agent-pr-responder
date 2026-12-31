@@ -14,7 +14,7 @@ from agent_pr_responder.end.decide_end import (
     decide_end,
     head_moved_reason,
 )
-from agent_pr_responder.errors import AgentPrResponderError
+from agent_pr_responder.errors import AgentPrResponderError, RoundRefusedError
 from agent_pr_responder.host.port import (
     HostPort,
     MergeMethod,
@@ -24,7 +24,7 @@ from agent_pr_responder.host.port import (
 )
 from agent_pr_responder.review_state import read_round_context
 from agent_pr_responder.round import hand_off_reason, record_writer
-from agent_pr_responder.round_context import RoundContext
+from agent_pr_responder.round_context import RoundContext, begun_by_owner
 from agent_pr_responder.round_record import (
     Outcome,
     OutcomeResult,
@@ -81,6 +81,8 @@ def end_pull_request(
     """
     with workspace.run_lock():
         context = read_round_context(url, settings, host)
+        if context.owner_record is not None:
+            raise RoundRefusedError(f"{url}: {begun_by_owner(context.owner_record)}")
         last = check_loop_ended(
             context.repository,
             context.participants,
