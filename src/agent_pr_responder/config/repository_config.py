@@ -8,10 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from agent_pr_responder.config.command import Command
 from agent_pr_responder.config.merge_off import MergeOff
-from agent_pr_responder.config.own_review_placeholder import (
-    PLACEHOLDER_PATTERN,
-    OwnReviewPlaceholder,
-)
+from agent_pr_responder.config.own_review_placeholder import OwnReviewCommand
 from agent_pr_responder.config.worker_config import WorkerConfig
 from agent_pr_responder.host.port import MergeMethod
 
@@ -33,7 +30,7 @@ class RepositoryConfig(BaseModel):
     crashed_round_age_seconds: int = Field(ge=1)
     worker: WorkerConfig
     setup: Command | None = None
-    own_review: Command | None = None
+    own_review: OwnReviewCommand | None = None
     request_review_from: str | None = None
     request_review: bool | None = None
     # Absent here and at the top of the file, or "none": the agent may not
@@ -76,21 +73,6 @@ class RepositoryConfig(BaseModel):
         if self.request_review and self.request_review_from is None:
             raise ValueError("request_review = true needs request_review_from")
         return self
-
-    @field_validator("own_review")
-    @classmethod
-    def _check_placeholders(cls, own_review: list[str] | None) -> list[str] | None:
-        if own_review is None:
-            return None
-        allowed = {placeholder.value for placeholder in OwnReviewPlaceholder}
-        for argument in own_review:
-            for name in PLACEHOLDER_PATTERN.findall(argument):
-                if name not in allowed:
-                    raise ValueError(
-                        f"unknown placeholder {{{name}}}; allowed: "
-                        + ", ".join(f"{{{known}}}" for known in sorted(allowed))
-                    )
-        return own_review
 
 
 def _check_login(login: str) -> None:

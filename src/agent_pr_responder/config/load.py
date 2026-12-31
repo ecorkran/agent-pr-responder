@@ -52,9 +52,10 @@ def lookup_repository(
     """Return the section for the pull request's repository.
 
     Raises:
+        ConfigError: the file is a shared instance's.
         RepositoryNotConfiguredError: the repository has no section.
     """
-    section = config.repositories.get(repository_key(ref))
+    section = config.personal_repositories().get(repository_key(ref))
     if section is None:
         raise RepositoryNotConfiguredError(
             f'configuration {path} has no section repositories."{_written_key(ref)}"'
@@ -86,9 +87,15 @@ def _written_key(ref: PullRequestRef) -> str:
 
 
 def _describe(error: ValidationError) -> str:
-    """Name each failing key in TOML form with its message."""
+    """Name each failing key in TOML form with its message.
+
+    What concerns the whole file has no key of its own; its message names one.
+    """
     return "; ".join(
-        f"{_toml_key(detail['loc'])}: {detail['msg']}" for detail in error.errors()
+        f"{_toml_key(detail['loc'])}: {detail['msg']}"
+        if detail["loc"]
+        else detail["msg"]
+        for detail in error.errors()
     )
 
 

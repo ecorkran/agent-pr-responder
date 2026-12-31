@@ -121,12 +121,12 @@ def collect_measure(config_path: Path, host: HostPort) -> Measure:
         The configuration's errors, and the host's: a listing or a read of
         comments that fails stops the measure (D8).
     """
-    config = load_config(config_path)
+    repositories = load_config(config_path).personal_repositories()
     by_host: dict[str, Participants] = {}
     counts = dict.fromkeys(Ending, 0)
     handed: list[tuple[str, str]] = []
     unreadable: list[tuple[str, RoundRecordError]] = []
-    for key in sorted(config.repositories):
+    for key in sorted(repositories):
         host_name, owner, name = key.split("/")
         if host_name not in by_host:
             by_host[host_name] = Participants.for_one_person(
@@ -165,7 +165,7 @@ def collect_measure(config_path: Path, host: HostPort) -> Measure:
         handed=tuple(handed),
         unreadable=tuple(unreadable),
         sections_without_merge=tuple(
-            sorted(k for k, s in config.repositories.items() if s.merge_method is None)
+            sorted(k for k, s in repositories.items() if s.merge_method is None)
         ),
     )
 

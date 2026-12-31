@@ -111,12 +111,12 @@ status: in_progress
 **Effort**: 3/5
 **Objective**: D1 and the service's file under API Contracts.
 
-- [ ] **`config/shared_config.py`** (new): the keys of `[shared]`, `[shared.models.*]` and `[shared.repositories.*]`. `own_review` has the checks and placeholders `RepositoryConfig` has, shared and not copied.
-- [ ] **`Config`** has either `repositories` or `shared` with `app`, and its errors name the key. `merge_method` at the top of a shared file is an error, because there it is each team's.
-- [ ] **One person's sections are asked for through a method**, which returns them, or raises the refusal of the Context Summary for a shared file. It replaces every direct read of `config.repositories`: in `config/load.py`, `watch/watcher.py`, `watch/watch_loop.py` and `measure.py`. So each command ends in that `ConfigError` and none in a traceback or an empty result.
-- [ ] **Tests** (`tests/test_shared_config.py`): every line under "Configuration" in the design's Test Cases that is about the file's content, and repository keys that differ in letter case only. Each of the five commands on a shared file prints the refusal and exits 1.
-- [ ] **Success criteria**:
-  - [ ] The four checks pass.
+- [x] **`config/shared_config.py`** (new): the keys of `[shared]`, `[shared.models.*]` and `[shared.repositories.*]`. `own_review` has the checks and placeholders `RepositoryConfig` has, shared and not copied.
+- [x] **`Config`** has either `repositories` or `shared` with `app`, and its errors name the key. `merge_method` at the top of a shared file is an error, because there it is each team's.
+- [x] **One person's sections are asked for through a method**, which returns them, or raises the refusal of the Context Summary for a shared file. It replaces every direct read of `config.repositories`: in `config/load.py`, `watch/watcher.py`, `watch/watch_loop.py` and `measure.py`. So each command ends in that `ConfigError` and none in a traceback or an empty result.
+- [x] **Tests** (`tests/test_shared_config.py`): every line under "Configuration" in the design's Test Cases that is about the file's content, and repository keys that differ in letter case only. Each of the five commands on a shared file prints the refusal and exits 1.
+- [x] **Success criteria**:
+  - [x] The four checks pass.
 
 **Commit**: `feat: read a shared instance's configuration`
 

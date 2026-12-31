@@ -82,6 +82,7 @@ class Watcher:
         try:
             config = load_config(self._config_path)
             watch_config = require_watch(config, self._config_path)
+            repositories = config.personal_repositories()
         except ConfigError as error:
             # Not raised: the watcher goes on, and the next poll reads the file
             # again (D5).
@@ -90,7 +91,7 @@ class Watcher:
         listed, failed_hosts = self._list_hosts(list(_repositories_by_host(config)))
         failed = bool(failed_hosts)
         for url in listed:
-            if repository_key(parse_pull_request_url(url)) not in config.repositories:
+            if repository_key(parse_pull_request_url(url)) not in repositories:
                 continue
             if not self._attend(url):
                 failed = True
@@ -207,7 +208,7 @@ class Watcher:
 def _repositories_by_host(config: Config) -> dict[str, list[str]]:
     """The configured repository keys of each host, hosts and keys sorted."""
     by_host: dict[str, list[str]] = {}
-    for key in sorted(config.repositories):
+    for key in sorted(config.personal_repositories()):
         host, _, _ = key.partition("/")
         by_host.setdefault(host, []).append(key)
     return dict(sorted(by_host.items()))

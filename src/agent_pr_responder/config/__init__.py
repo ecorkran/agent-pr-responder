@@ -17,6 +17,7 @@ from agent_pr_responder.config.repository_config import (
     MERGE_METHOD_KEY,
     RepositoryConfig,
 )
+from agent_pr_responder.config.shared_config import SharedConfig
 from agent_pr_responder.config.watch_config import WatchConfig
 from agent_pr_responder.config.worker_config import WorkerConfig
 
@@ -29,6 +30,7 @@ __all__ = [
     "Config",
     "OwnReviewPlaceholder",
     "RepositoryConfig",
+    "SharedConfig",
     "WatchConfig",
     "WorkerConfig",
     "config_path",

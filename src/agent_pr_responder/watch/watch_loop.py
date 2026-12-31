@@ -61,7 +61,7 @@ def _load_at_startup(config_path: Path) -> tuple[Config, int]:
     """The configuration the watcher starts with, and its interval."""
     config = load_config(config_path)
     poll_seconds = require_watch(config, config_path).poll_seconds
-    if not config.repositories:
+    if not config.personal_repositories():
         raise ConfigError(
             f"configuration {config_path} names no repository under {REPOSITORIES_KEY}"
         )

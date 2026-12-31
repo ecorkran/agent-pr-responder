@@ -47,8 +47,14 @@ def write(tmp_path: Path, text: str) -> Path:
 
 def test_valid_file_loads_with_lowercased_keys(tmp_path: Path) -> None:
     config = load_config(write(tmp_path, VALID))
-    assert set(config.repositories) == {"github.com/cli/cli", "github.com/astral-sh/uv"}
-    assert config.repositories["github.com/astral-sh/uv"].reviewers == ["a", "b"]
+    assert set(config.personal_repositories()) == {
+        "github.com/cli/cli",
+        "github.com/astral-sh/uv",
+    }
+    assert config.personal_repositories()["github.com/astral-sh/uv"].reviewers == [
+        "a",
+        "b",
+    ]
 
 
 def test_lookup_ignores_case(tmp_path: Path) -> None:
@@ -163,7 +169,7 @@ def test_reviewers_may_be_empty(tmp_path: Path) -> None:
 
     config = load_config(path)
 
-    (repository,) = config.repositories.values()
+    (repository,) = config.personal_repositories().values()
     assert repository.reviewers == []
 
 
@@ -210,7 +216,7 @@ def section_text(
 
 
 def load_section(tmp_path: Path, text: str) -> RepositoryConfig:
-    return load_config(write(tmp_path, text)).repositories[KEY]
+    return load_config(write(tmp_path, text)).personal_repositories()[KEY]
 
 
 def load_error(tmp_path: Path, text: str) -> str:
@@ -223,7 +229,7 @@ def load_error(tmp_path: Path, text: str) -> str:
 
 
 def test_full_section_loads(tmp_path: Path) -> None:
-    section_model = load_config(write(tmp_path, FULL_SECTION)).repositories[
+    section_model = load_config(write(tmp_path, FULL_SECTION)).personal_repositories()[
         "github.com/cli/cli"
     ]
     assert section_model.round_limit == 2
@@ -395,7 +401,10 @@ def test_watch_table_loads(tmp_path: Path) -> None:
 def test_file_without_a_watch_table_loads_as_before(tmp_path: Path) -> None:
     config = load_config(write(tmp_path, VALID))
     assert config.watch is None
-    assert set(config.repositories) == {"github.com/cli/cli", "github.com/astral-sh/uv"}
+    assert set(config.personal_repositories()) == {
+        "github.com/cli/cli",
+        "github.com/astral-sh/uv",
+    }
 
 
 @pytest.mark.parametrize(
@@ -445,12 +454,12 @@ def with_merge_method(value: str | None) -> str:
 @pytest.mark.parametrize("method", list(MergeMethod))
 def test_each_merge_method_loads(tmp_path: Path, method: MergeMethod) -> None:
     config = load_config(write(tmp_path, with_merge_method(method.value)))
-    assert config.repositories["github.com/cli/cli"].merge_method is method
+    assert config.personal_repositories()["github.com/cli/cli"].merge_method is method
 
 
 def test_no_merge_method_is_none(tmp_path: Path) -> None:
     config = load_config(write(tmp_path, with_merge_method(None)))
-    assert config.repositories["github.com/cli/cli"].merge_method is None
+    assert config.personal_repositories()["github.com/cli/cli"].merge_method is None
 
 
 def test_an_unknown_merge_method_names_the_key_and_the_values(tmp_path: Path) -> None:
@@ -479,7 +488,7 @@ def test_a_top_level_merge_method_applies_to_a_section_without_one(
     tmp_path: Path,
 ) -> None:
     text = with_default_merge_method("squash", with_merge_method(None))
-    section_config = load_config(write(tmp_path, text)).repositories[
+    section_config = load_config(write(tmp_path, text)).personal_repositories()[
         "github.com/cli/cli"
     ]
     assert section_config.merge_method is MergeMethod.SQUASH
@@ -488,7 +497,7 @@ def test_a_top_level_merge_method_applies_to_a_section_without_one(
 
 def test_a_section_merge_method_overrides_the_top_level_one(tmp_path: Path) -> None:
     text = with_default_merge_method("squash", with_merge_method("rebase"))
-    section_config = load_config(write(tmp_path, text)).repositories[
+    section_config = load_config(write(tmp_path, text)).personal_repositories()[
         "github.com/cli/cli"
     ]
     assert section_config.merge_by is MergeMethod.REBASE
@@ -496,7 +505,7 @@ def test_a_section_merge_method_overrides_the_top_level_one(tmp_path: Path) -> N
 
 def test_a_section_set_to_none_does_not_merge(tmp_path: Path) -> None:
     text = with_default_merge_method("squash", with_merge_method("none"))
-    section_config = load_config(write(tmp_path, text)).repositories[
+    section_config = load_config(write(tmp_path, text)).personal_repositories()[
         "github.com/cli/cli"
     ]
     assert section_config.merge_method is MergeOff.NONE
@@ -505,7 +514,7 @@ def test_a_section_set_to_none_does_not_merge(tmp_path: Path) -> None:
 
 def test_no_merge_method_anywhere_does_not_merge(tmp_path: Path) -> None:
     config = load_config(write(tmp_path, with_merge_method(None)))
-    assert config.repositories["github.com/cli/cli"].merge_by is None
+    assert config.personal_repositories()["github.com/cli/cli"].merge_by is None
 
 
 def test_none_at_the_top_is_refused_once_naming_the_top_level_key(
