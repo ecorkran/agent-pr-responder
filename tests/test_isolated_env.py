@@ -4,6 +4,7 @@ from pathlib import Path
 
 from agent_pr_responder.process import GH_ENV_OVERRIDES, OsUser
 from agent_pr_responder.workspace import build_isolated_env
+from agent_pr_responder.workspace.workspace_paths import JobPaths
 
 GIT_ENTRIES = {
     "GIT_CONFIG_NOSYSTEM",
@@ -131,3 +132,19 @@ def test_the_model_token_reaches_the_worker_when_set(tmp_path: Path) -> None:
     parent = {**PARENT, "CLAUDE_CODE_OAUTH_TOKEN": "model-token"}
     env = build_isolated_env(parent, tmp_path, tmp_path / "gitconfig", WORKER)
     assert env["CLAUDE_CODE_OAUTH_TOKEN"] == "model-token"
+
+
+def test_a_shared_job_has_its_own_home_and_no_model_token(tmp_path: Path) -> None:
+    parent = {**PARENT, "CLAUDE_CODE_OAUTH_TOKEN": "model-token"}
+    job = JobPaths(tmp_path / "job")
+    files = (job.gh_config_dir, job.git_config)
+    plain = build_isolated_env(parent, *files, WORKER)
+
+    env = build_isolated_env(parent, *files, WORKER, job)
+
+    del plain["CLAUDE_CODE_OAUTH_TOKEN"]
+    assert env == {
+        **plain,
+        "HOME": str(tmp_path / "job" / "home"),
+        "TMPDIR": str(tmp_path / "job" / "home" / "tmp"),
+    }

@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import os
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
+from agent_pr_responder.host.credentials import EnvironmentCredentials
 from agent_pr_responder.process import CommandResult, OsUser, SubprocessCommandRunner
+from agent_pr_responder.workspace import CommitIdentity
 from tests.support.recording_runner import RecordingRunner
 from tests.support.replaying_runner import RecordedCall
 from tests.support.workspace_setup import LocalWorkspace, local_workspace
@@ -39,6 +43,25 @@ def container_workspace(
         SubprocessCommandRunner() if runner is None else runner,
         worker_user=user,
     )
+
+
+def shared_workspace(
+    directory: Path, user: OsUser, model_env: Mapping[str, str]
+) -> LocalWorkspace:
+    """A workspace as a shared instance has it: an app's token, a home per job."""
+    return local_workspace(
+        directory,
+        worker_user=user,
+        credentials=EnvironmentCredentials({**os.environ, **git_off()}),
+        commit_identity=CommitIdentity("app", "app@example.invalid"),
+        model_env=model_env,
+        home_per_job=True,
+    )
+
+
+def git_off() -> dict[str, str]:
+    """No configuration but the call's own, as an app's credentials have it."""
+    return {"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}
 
 
 def worker_processes(uid: int) -> list[int]:

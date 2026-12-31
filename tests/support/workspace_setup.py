@@ -69,6 +69,7 @@ def local_workspace(
     credentials: HostCredentials | None = None,
     commit_identity: CommitIdentity | None = None,
     model_env: Mapping[str, str] = NO_MODEL_ENV,
+    home_per_job: bool = False,
 ) -> LocalWorkspace:
     """Build an origin with `refs/pull/1/head` and a workspace cloning it."""
     env = git_env(tmp_path)
@@ -85,6 +86,7 @@ def local_workspace(
         credentials=credentials,
         commit_identity=commit_identity,
         model_env=model_env,
+        home_per_job=home_per_job,
     )
     paths = WorkspacePaths(state, REF)
     return LocalWorkspace(

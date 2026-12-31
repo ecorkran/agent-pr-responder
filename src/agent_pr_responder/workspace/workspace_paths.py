@@ -43,6 +43,16 @@ class JobPaths:
         """The git configuration file of a run with a worker user (design D4)."""
         return self.directory / "gitconfig"
 
+    @property
+    def home(self) -> Path:
+        """The worker's home in a shared instance: all it can write here (D10)."""
+        return self.directory / "home"
+
+    @property
+    def temporary(self) -> Path:
+        """The temporary directory in that home."""
+        return self.home / "tmp"
+
 
 @dataclass(frozen=True)
 class WorkspacePaths:

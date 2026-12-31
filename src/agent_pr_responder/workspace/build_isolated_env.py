@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from agent_pr_responder.process import GH_CONFIG_DIR_VARIABLE, GH_ENV_OVERRIDES, OsUser
+from agent_pr_responder.workspace.workspace_paths import JobPaths
 
 COPIED_NAMES = (
     "PATH",
@@ -23,11 +24,12 @@ COPIED_NAMES = (
     "no_proxy",
     "SSL_CERT_FILE",
     "SSL_CERT_DIR",
-    # The worker's own model sign-in from `claude setup-token`, when the
-    # instance is given one; no host credential. Without it the worker uses the
-    # sign-in in its home, which it can read just the same.
-    "CLAUDE_CODE_OAUTH_TOKEN",
 )
+
+# The worker's own model sign-in from `claude setup-token`, when one person's
+# instance is given one; no host credential. Without it the worker uses the
+# sign-in in its home, which it can read just the same.
+MODEL_TOKEN_NAME = "CLAUDE_CODE_OAUTH_TOKEN"
 
 
 GIT_CREDENTIAL_HELPER_KEY = "credential.helper"
@@ -40,6 +42,7 @@ def build_isolated_env(
     gh_config_dir: Path,
     git_global_config: Path,
     worker_user: OsUser | None,
+    job_home: JobPaths | None = None,
 ) -> dict[str, str]:
     """Return an environment built from nothing: no host credential, no git config.
 
@@ -51,8 +54,13 @@ def build_isolated_env(
     ignore and attributes files from `HOME`, which that user can write: so both
     are set to the null device. Without a worker user, `git_global_config` is
     not used and git reads no global configuration.
+
+    With `job_home`, a shared instance's job, the home and the temporary
+    directory are the job's own, and the model's sign-in is not here: it is given
+    only to the commands that call the model (slice 110 design, D10).
     """
-    copied = {name: parent_env[name] for name in COPIED_NAMES if name in parent_env}
+    names = COPIED_NAMES if job_home else (*COPIED_NAMES, MODEL_TOKEN_NAME)
+    copied = {name: parent_env[name] for name in names if name in parent_env}
     git_keys = [(GIT_CREDENTIAL_HELPER_KEY, "")]
     if worker_user is None:
         global_config = os.devnull
@@ -64,6 +72,11 @@ def build_isolated_env(
             (GIT_EXCLUDES_FILE_KEY, os.devnull),
             (GIT_ATTRIBUTES_FILE_KEY, os.devnull),
         ]
+    if job_home is not None:
+        user_names |= {
+            "HOME": str(job_home.home),
+            "TMPDIR": str(job_home.temporary),
+        }
     numbered = {
         name: value
         for index, (key, value) in enumerate(git_keys)

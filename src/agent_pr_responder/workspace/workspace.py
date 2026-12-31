@@ -29,6 +29,7 @@ from agent_pr_responder.workspace.file_operations import (
 )
 from agent_pr_responder.workspace.git_version import check_git_version
 from agent_pr_responder.workspace.give_tree import give_tree
+from agent_pr_responder.workspace.job_home import make_job_home
 from agent_pr_responder.workspace.read_commit_identity import read_commit_identity
 from agent_pr_responder.workspace.refresh_clone import refresh_clone
 from agent_pr_responder.workspace.repository_env import clone_repository_env
@@ -62,6 +63,7 @@ class Workspace:
         credentials: HostCredentials | None = None,
         commit_identity: CommitIdentity | None = None,
         model_env: Mapping[str, str] = NO_MODEL_ENV,
+        home_per_job: bool = False,
     ) -> None:
         """Hold what every run needs; nothing is touched until a run opens.
 
@@ -71,11 +73,14 @@ class Workspace:
         (slice 110 design, D5 and D10). Without `credentials`, git reaches the
         host with the parent's environment. Without `commit_identity`, it is
         read from git's global configuration. `model_env` is given only to the
-        commands that call the model.
+        commands that call the model. With `home_per_job`, which needs a worker
+        user, that user gets an empty home for each job instead of its own.
 
         Raises:
             WorkspaceError: `HOME` is not set in the parent's environment.
         """
+        if home_per_job and worker_user is None:
+            raise ValueError("a home for each job needs a worker user to own it")
         home = parent_env.get(HOME)
         if not home:
             raise WorkspaceError(f"{HOME} is not set; set it to your home directory")
@@ -90,6 +95,7 @@ class Workspace:
         self._credentials = credentials
         self._commit_identity = commit_identity
         self._model_env = dict(model_env)
+        self._home_per_job = home_per_job
         self._held_lock: RunLock | None = None
 
     @property
@@ -183,6 +189,8 @@ class Workspace:
             # What a killed run of this pull request left goes first.
             remove_tree(paths.job.directory)
             make_directory(paths.job.gh_config_dir)
+            if self._home_per_job and self._worker_user is not None:
+                make_job_home(paths.job, self._worker_user)
             worktree = self._prepare(paths, env, pull_request)
             snapshot = worktree.clone_snapshot()
             yield worktree
@@ -201,6 +209,7 @@ class Workspace:
             job.gh_config_dir,
             job.git_config,
             self._worker_user,
+            job if self._home_per_job else None,
         )
 
     def _end(

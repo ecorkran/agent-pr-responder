@@ -186,11 +186,11 @@ status: in_progress
 **Effort**: 3/5
 **Objective**: D10 in the workspace.
 
-- [ ] **`Workspace`** gets a flag for a shared instance. With it, each job has `home/` in its job directory, made empty and given to the worker user, with a temporary directory inside. `HOME` and `TMPDIR` of the isolated environment name them, and `CLAUDE_CODE_OAUTH_TOKEN` is not copied into it: in a shared instance the model's sign-in comes only through `model_env`. A home that cannot be removed stops the job before it starts. It is removed, as the job directory is, only after the worker user's processes are ended.
-- [ ] Without the flag the isolated environment is today's, name for name.
-- [ ] **Tests**: `tests/test_isolated_env.py` and `tests/test_workspace_worker_user.py` for both. `tests/container/`: a file left in the home or in `TMPDIR` is not there in the next job; the worker can write its home and nothing else of its job; setup and check commands see neither the `model_env` names nor `GH_TOKEN`, and the worker does not see `GH_TOKEN`.
-- [ ] **Success criteria**:
-  - [ ] The four checks pass.
+- [x] **`Workspace`** gets a flag for a shared instance. With it, each job has `home/` in its job directory, made empty and given to the worker user, with a temporary directory inside. `HOME` and `TMPDIR` of the isolated environment name them, and `CLAUDE_CODE_OAUTH_TOKEN` is not copied into it: in a shared instance the model's sign-in comes only through `model_env`. A home that cannot be removed stops the job before it starts. It is removed, as the job directory is, only after the worker user's processes are ended.
+- [x] Without the flag the isolated environment is today's, name for name.
+- [x] **Tests**: `tests/test_isolated_env.py` and `tests/test_workspace_worker_user.py` for both. `tests/container/`: a file left in the home or in `TMPDIR` is not there in the next job; the worker can write its home and nothing else of its job; setup and check commands see neither the `model_env` names nor `GH_TOKEN`, and the worker does not see `GH_TOKEN`.
+- [x] **Success criteria**:
+  - [x] The four checks pass.
 
 **Commit**: `feat: give each shared job an empty home`
 

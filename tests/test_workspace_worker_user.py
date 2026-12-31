@@ -25,6 +25,7 @@ from tests.support.replaying_runner import (
     ReplayingCommandRunner,
 )
 from tests.support.workspace_setup import (
+    REF,
     LocalWorkspace,
     local_workspace,
     locked_worktree,
@@ -138,6 +139,63 @@ def test_without_a_worker_user_nothing_is_written(local_plain: LocalWorkspace) -
     with locked_worktree(local_plain.workspace, pull_request(local_plain.head)) as tree:
         assert tree.env["GIT_CONFIG_GLOBAL"] == os.devnull
     assert not config_file.exists()
+
+
+def test_each_shared_job_finds_an_empty_home(tmp_path: Path) -> None:
+    runner = RecordingRunner(as_user=killed)
+    local = local_workspace(
+        tmp_path, runner, worker_user=current_user(), home_per_job=True
+    )
+    home = local.paths.job.home
+    for _ in range(2):
+        with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
+            assert worktree.env["HOME"] == str(home)
+            assert worktree.env["TMPDIR"] == str(home / "tmp")
+            assert [path.name for path in home.rglob("*")] == ["tmp"]
+            assert home.stat().st_mode & 0o777 == 0o700
+            (home / ".profile").write_text("left\n", encoding="utf-8")
+            (home / "tmp" / "left").write_text("left\n", encoding="utf-8")
+        assert not home.exists()
+
+
+def test_what_a_killed_job_left_is_gone_before_the_next(tmp_path: Path) -> None:
+    local = local_workspace(
+        tmp_path,
+        RecordingRunner(as_user=killed),
+        worker_user=current_user(),
+        home_per_job=True,
+    )
+    left = local.paths.job.home / ".profile"
+    left.parent.mkdir(parents=True)
+    left.write_text("left\n", encoding="utf-8")
+    with locked_worktree(local.workspace, pull_request(local.head)):
+        assert not left.exists()
+
+
+def test_a_home_that_cannot_be_removed_stops_the_job(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    local = local_workspace(
+        tmp_path,
+        RecordingRunner(as_user=killed),
+        worker_user=current_user(),
+        home_per_job=True,
+    )
+
+    def refuse(path: Path) -> None:
+        raise WorkspaceError(f"cannot remove {path}")
+
+    monkeypatch.setattr(workspace_module, "remove_tree", refuse)
+    with (
+        pytest.raises(WorkspaceError, match=f"cannot remove .*/{REF.number}$"),
+        locked_worktree(local.workspace, pull_request(local.head)),
+    ):
+        pytest.fail("the block must not run")
+
+
+def test_a_home_for_each_job_needs_a_worker_user(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="needs a worker user"):
+        local_workspace(tmp_path, home_per_job=True)
 
 
 @pytest.fixture
