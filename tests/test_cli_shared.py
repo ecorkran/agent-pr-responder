@@ -29,8 +29,9 @@ from tests.support.host_setup import (
     recorded_rounds,
     seed_record,
 )
+from tests.support.list_answers import list_step
 from tests.support.recording_host import HostMethod, RecordingHost
-from tests.support.round_helpers import NOW, fixed_clock
+from tests.support.round_helpers import NOW, fixed_clock, open_thread
 from tests.support.shared_stage import SharedHome, current_user, shared_home
 from tests.support.shared_text import SHARED_REPOSITORY
 from tests.support.shared_watch import (
@@ -121,6 +122,27 @@ def test_respond_runs_a_round_and_counts_it(make: Make, dry_run: bool) -> None:
     assert "Operator" not in outcome.stdout
     assert commands.counted() == 1
     assert (host.writes() == []) is dry_run
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_respond_lists_for_an_author_who_wants_that(make: Make, dry_run: bool) -> None:
+    commands = make(LIST_TEXT)
+    host = commands.stage.open()
+    add_review(host)
+    host.threads.append(open_thread("T1"))
+    commands.stage.worker.steps += [list_step(T1="real"), list_step(T1="not_real")]
+    arguments = ["respond", host.pull_request.url, *["--dry-run"] * dry_run]
+
+    first, again = commands.run(*arguments), commands.run(*arguments)
+
+    assert first.exit_code == again.exit_code == 0, first.stderr + again.stderr
+    assert "file.txt:1  to fix\n" in first.stdout and "Why T1." in first.stdout
+    assert ("would say: 1 of 1 to fix" in first.stdout) is dry_run
+    # A person who asks again has the same review judged again.
+    assert "file.txt:1  dropped\n" in again.stdout
+    assert commands.counted() == 2
+    assert len(host.comments) == (0 if dry_run else 1)
+    assert {purpose for _, purpose in commands.stage.reached} == {TokenPurpose.LIST}
 
 
 def test_end_applies_the_rule(make: Make) -> None:

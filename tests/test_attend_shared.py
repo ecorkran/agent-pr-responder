@@ -109,6 +109,8 @@ def test_a_due_round_is_run_counted_and_written_by_the_app(tmp_path: Path) -> No
     (round_,) = recorded_rounds(host)
     assert round_.state is RoundState.FINISHED
     assert host.comments[0].author_is_bot
+    reply = host.threads[0].comments[-1]
+    assert (reply.author_login, reply.author_is_bot) == (host.operator.login, True)
     assert stage.starts.count(SHARED_REPOSITORY) == 1
     # Every read and write of a round used the token that may push.
     assert {purpose for _, purpose in stage.reached} == {TokenPurpose.FIX}

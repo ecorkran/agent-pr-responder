@@ -13,6 +13,10 @@ from agent_pr_responder.config import Config, repository_key
 from agent_pr_responder.errors import RoundRefusedError
 from agent_pr_responder.host.app_token import TokenPurpose
 from agent_pr_responder.host.port import PullRequestComment
+from agent_pr_responder.list_report import render_list_report
+from agent_pr_responder.listing.decide_list import ListStep
+from agent_pr_responder.listing.list_context import read_list_situation
+from agent_pr_responder.listing.run_list import run_list
 from agent_pr_responder.repository_access import RepositoryAccess
 from agent_pr_responder.review_state import read_round_context
 from agent_pr_responder.round import RoundRun, run_round
@@ -129,7 +133,7 @@ def attend_shared(
         say(LineLabel.SKIPPED, mode.reason)
         return Attended()
     if isinstance(mode, ListSettings):
-        raise RoundRefusedError(f"{url}: listing findings is not built yet")
+        return _attend_list(url, known, work, say, asked=asked, dry_run=dry_run)
     tools = _fix_tools(url, work)
     if asked:
         context = read_round_context(url, known, tools.host)
@@ -165,6 +169,61 @@ def _attend_fix(
     return round_attended(run_due_round(url, tools), dry_run=False)
 
 
+def _attend_list(
+    url: str,
+    known: SettingsSource,
+    work: RepositoryWork,
+    say: Say,
+    *,
+    asked: bool,
+    dry_run: bool,
+) -> Attended:
+    """Judge the review that is due and list what is real. Never the end rule."""
+    access = work.access(TokenPurpose.LIST)
+    try:
+        situation = read_list_situation(url, known, access.host, work.now, asked=asked)
+    except RoundRefusedError as error:
+        if asked:
+            raise
+        # An ordinary answer, as "no round" is for a pull request with fixes.
+        say(LineLabel.NO_ROUND, str(error))
+        return Attended()
+    owner_record = situation.context.owner_record
+    if owner_record is not None:
+        if asked:
+            raise RoundRefusedError(f"{url}: {_begun_by_owner(owner_record)}")
+        say(LineLabel.SKIPPED, _begun_by_owner(owner_record))
+        return Attended()
+    decision = situation.decision
+    may_judge = asked or not (
+        decision.step is ListStep.JUDGE
+        and work.starts.count(work.key) >= work.daily_jobs
+    )
+    if not asked:
+        if not decision.acts:
+            say(LineLabel.NO_ROUND, decision.explanation)
+            return Attended()
+        if not may_judge and decision.crashed_round is None:
+            waiting = limit_reached(work.daily_jobs, decision.explanation)
+            say(LineLabel.NO_ROUND, waiting)
+            return Attended()
+        say(LineLabel.WOULD_LIST if dry_run else LineLabel.LIST, decision.explanation)
+        if dry_run:
+            return Attended()
+    run = run_list(
+        url,
+        work.settings,
+        access.host,
+        access.workspace,
+        _counting(url, work, JobKind.LIST),
+        work.now,
+        asked=asked,
+        may_judge=may_judge,
+        dry_run=dry_run,
+    )
+    return Attended(render_list_report(run), run.failure)
+
+
 def limit_reached(daily_jobs: int, waiting: str) -> str:
     """Why a job that is due does not start."""
     return (
@@ -176,15 +235,19 @@ def limit_reached(daily_jobs: int, waiting: str) -> str:
 def _fix_tools(url: str, work: RepositoryWork) -> FixTools:
     """What this one job is run with: its worker counts it at its first call."""
     access = work.access(TokenPurpose.FIX)
-    count = partial(work.starts.add, work.key, url, JobKind.ROUND)
     return FixTools(
         work.settings,
         access.host,
         access.workspace,
-        CountingWorker(work.worker, count),
+        _counting(url, work, JobKind.ROUND),
         work.now,
         work.config_path,
     )
+
+
+def _counting(url: str, work: RepositoryWork, kind: JobKind) -> CountingWorker:
+    """The worker of one job, which writes the job down at its first call."""
+    return CountingWorker(work.worker, partial(work.starts.add, work.key, url, kind))
 
 
 def _run_asked(url: str, tools: FixTools, dry_run: bool) -> RoundRun:

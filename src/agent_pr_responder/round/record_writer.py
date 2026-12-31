@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from agent_pr_responder.host.port import HostPort
-from agent_pr_responder.round_context import RoundContext
+from agent_pr_responder.round_context import PullRequestContext
 from agent_pr_responder.round_record import RoundRecordWriter
 
 
-def record_writer(host: HostPort, context: RoundContext) -> RoundRecordWriter:
+def record_writer(host: HostPort, context: PullRequestContext) -> RoundRecordWriter:
     """Start a writer from the record the context read.
 
     Raises:

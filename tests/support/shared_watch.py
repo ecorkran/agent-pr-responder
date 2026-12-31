@@ -9,6 +9,7 @@ from pathlib import Path
 from agent_pr_responder.config import Config, load_config, repository_key
 from agent_pr_responder.host.app_token import TokenPurpose
 from agent_pr_responder.host.port import Operator
+from agent_pr_responder.process import CommandRunner
 from agent_pr_responder.repository_access import RepositoryAccess
 from agent_pr_responder.round_record import RoundState
 from agent_pr_responder.target import RepositoryRef
@@ -118,9 +119,13 @@ class SharedStage:
         return f"{format_utc(self.clock.time)}  {host.pull_request.url}  {rest}"
 
 
-def shared_stage(tmp_path: Path, team_file: str | None = FIX_TEXT) -> SharedStage:
+def shared_stage(
+    tmp_path: Path,
+    team_file: str | None = FIX_TEXT,
+    runner: CommandRunner | None = None,
+) -> SharedStage:
     """A stage with one repository, its settings file and no pull request yet."""
-    local = round_workspace(tmp_path)
+    local = round_workspace(tmp_path, runner)
     hosts = PullRequestHosts(
         Operator(REF.host, SLUG), local.origin, local.env, writes_as_app=True
     )

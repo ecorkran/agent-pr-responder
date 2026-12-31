@@ -305,12 +305,12 @@ status: in_progress
 **Effort**: 4/5
 **Objective**: D7 as a whole.
 
-- [ ] **`listing/decide_list.py`** (no I/O) and **`listing/run_list.py`** (new), with `ListContext`: when a list is due, the `started` comment before the model, the worktree with the `LIST` credentials, the check that the worker made no commit and changed nothing, and the result or the failure in the comment. Setup, own review and checks are not run.
-- [ ] When the start cannot be counted, the comment is put back as D7 says.
-- [ ] `attend_shared` runs it, and so do the poll and `respond`. A crashed round found on a `list` pull request is closed first.
-- [ ] **Tests** (`tests/test_run_list.py`, and the shared pass): every remaining line under "List" in the design's Test Cases. The comment and, in Task 37's tests, the replies are written by the app's login. Over all of them: no setup, own-review or check command, no push, no thread reply, no resolve and no merge, and only the `LIST` credentials in any environment.
-- [ ] **Success criteria**:
-  - [ ] The four checks pass.
+- [x] **`listing/decide_list.py`** (no I/O) and **`listing/run_list.py`** (new), with `ListContext`: when a list is due, the `started` comment before the model, the worktree with the `LIST` credentials, the check that the worker made no commit and changed nothing, and the result or the failure in the comment. Setup, own review and checks are not run.
+- [x] When the start cannot be counted, the comment is put back as D7 says.
+- [x] `attend_shared` runs it, and so do the poll and `respond`. A crashed round found on a `list` pull request is closed first.
+- [x] **Tests** (`tests/test_run_list.py`, and the shared pass): every remaining line under "List" in the design's Test Cases. The comment and, in Task 37's tests, the replies are written by the app's login. Over all of them: no setup, own-review or check command, no push, no thread reply, no resolve and no merge, and only the `LIST` credentials in any environment.
+- [x] **Success criteria**:
+  - [x] The four checks pass.
 
 **Commit**: `feat: list the real findings for people who fix them themselves`
 

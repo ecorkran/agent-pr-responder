@@ -41,6 +41,7 @@ from agent_pr_responder.round.round_commands import (
 )
 from agent_pr_responder.round.round_run import RoundRun
 from agent_pr_responder.round.run_round import run_round
+from agent_pr_responder.round.short_runs import close_crashed_round
 from agent_pr_responder.round.worker_call_reason import WorkerCallReason
 from agent_pr_responder.round.write_kind import WriteKind
 from agent_pr_responder.round.write_round import write_round
@@ -63,6 +64,7 @@ __all__ = [
     "answered_review",
     "check_pull_request",
     "check_record_readable",
+    "close_crashed_round",
     "check_round_can_start",
     "check_unattended_round",
     "commit_message",
