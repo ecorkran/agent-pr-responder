@@ -5,64 +5,57 @@ reviewType: code
 pr:
   host: github.com
   owner: ecorkran
-  repository: agent-review
+  repository: agent-pr-responder
   number: 3
-  url: https://github.com/ecorkran/agent-review/pull/3
+  url: https://github.com/ecorkran/agent-pr-responder/pull/3
 targetKind: pr
 rulesSource: project
-projectRules: [general.md, python.md, sql.md, testing.md]
+projectRules: [general.md, python.md]
 project: review-agent
 verdict: PASS
 verdictSource: derived
-sourceDocument: https://github.com/ecorkran/agent-review/pull/3
+sourceDocument: https://github.com/ecorkran/agent-pr-responder/pull/3
 aiModel: sonnet-high-behavior
 aiRecipe: true
 recipeComplete: true
 status: complete
-dateCreated: 20261229
-dateUpdated: 20261229
-reviewedSha: 3ff7fd950b6fc8aefa2377d726a0b1d2e96ff1aa
+dateCreated: 20261231
+dateUpdated: 20261231
+reviewedSha: 9c804a42bfbe37b0e8e1433231cdbf6a0a1ea440
 injected: []
 filesRead:
-  - "/Users/manta/.config/squadron/worktrees/github.com-ecorkran-agent-review-3-985a818a/src/agent_pr_responder/round_record/find.py"
-  - "/Users/manta/.config/squadron/worktrees/github.com-ecorkran-agent-review-3-985a818a/src/agent_pr_responder/round_record/parse.py"
-  - "/Users/manta/.config/squadron/worktrees/github.com-ecorkran-agent-review-3-985a818a/src/agent_pr_responder/round_record/writer.py"
-  - "/Users/manta/.config/squadron/worktrees/github.com-ecorkran-agent-review-3-985a818a/src/agent_pr_responder/worker_user/resolve.py"
-  - "/Users/manta/.config/squadron/worktrees/github.com-ecorkran-agent-review-3-985a818a/src/agent_pr_responder/workspace/refresh_clone.py"
-  - "/Users/manta/.config/squadron/worktrees/github.com-ecorkran-agent-review-3-985a818a/docs/container.md"
-  - "/Users/manta/.config/squadron/worktrees/github.com-ecorkran-agent-review-3-985a818a/CHANGELOG.md"
-  - "/Users/manta/.config/squadron/worktrees/github.com-ecorkran-agent-review-3-985a818a/src/agent_pr_responder/workspace/workspace.py"
-  - "/Users/manta/.config/squadron/worktrees/github.com-ecorkran-agent-review-3-985a818a/tests/test_round_record.py"
+  - "/Users/manta/.config/squadron/worktrees/github.com-ecorkran-agent-pr-responder-3-71834f59/pyproject.toml"
+  - "/Users/manta/.config/squadron/worktrees/github.com-ecorkran-agent-pr-responder-3-71834f59/Dockerfile"
+  - "/Users/manta/.config/squadron/worktrees/github.com-ecorkran-agent-pr-responder-3-71834f59/.github/workflows/ci.yml"
+  - "/Users/manta/.config/squadron/worktrees/github.com-ecorkran-agent-pr-responder-3-71834f59/src/agent_pr_responder/worker/child.py"
+  - "/Users/manta/.config/squadron/worktrees/github.com-ecorkran-agent-pr-responder-3-71834f59/tests/test_worker_child.py"
+  - "/Users/manta/.config/squadron/worktrees/github.com-ecorkran-agent-pr-responder-3-71834f59/uv.lock"
+  - "/Users/manta/.config/squadron/worktrees/github.com-ecorkran-agent-pr-responder-3-71834f59/DEVLOG.md"
+  - "/Users/manta/.config/squadron/worktrees/github.com-ecorkran-agent-pr-responder-3-71834f59/CHANGELOG.md"
 searches:
-  - "grep agent[-_ ]?review|AGENT_REVIEW|AgentReview|agent_reviews in ."
-  - "list_files * in ."
-  - "grep ROUND_RECORD_MARKER|round-record|PULL_REF_PREFIX|COMMIT_IDENTITY_|SNAPSHOT_COMMIT|STATE_DIRECTORY_NAME in ."
-  - "grep agent.?review|agent.?pr.?responder in ."
-  - "grep name = \"agent[-_] in /Users/manta/.config/squadron/worktrees/github.com-ecorkran-agent-review-3-985a818a/uv.lock"
-turns: 15
-promptTokens: 685214
-cachedTokens: 501663
-cacheWriteTokens: 183543
-completionTokens: 7465
-durationSeconds: 49.6
-costUsd: 0.92412
-squadronVersion: 0.26.12
+  - "grep squadron[-_]ai|squadron|0\\.26\\.1[5-7] in ."
+  - "list_files **/*{lock,Dockerfile,.yml,.yaml,.toml,requirements*}* in ."
+  - "grep 0\\.26\\.\\d+ in ."
+  - "list_files **/squadron_ai-0.26.1*.dist-info/METADATA in /Users/manta/source/repos/manta"
+turns: 13
+promptTokens: 111377
+cachedTokens: 75295
+cacheWriteTokens: 36074
+completionTokens: 3369
+durationSeconds: 23.1
+costUsd: 0.185737
+squadronVersion: 0.26.17
 findings:
   - id: F001
     severity: pass
-    category: correctness
-    summary: "Records written under the old marker are still read"
-    location: "src/agent_pr_responder/round_record/find.py:39-44"
+    category: dependency-config-debt
+    summary: "The pin, lockfile and changelog agree"
+    location: "pyproject.toml:12"
   - id: F002
-    severity: pass
-    category: consistency-rot
-    summary: "No stray old names outside intentional ones"
-    location: "unverified"
-  - id: F003
-    severity: pass
-    category: security-hygiene
-    summary: "The worker-user variable rename does not weaken isolation"
-    location: "src/agent_pr_responder/worker_user/resolve.py:27-35"
+    severity: note
+    category: documentation-drift
+    summary: "No DEVLOG entry for the 0.26.17 pin"
+    location: "DEVLOG.md:13-16"
 ---
 
 # Review: code — PR #3
@@ -76,44 +69,29 @@ Recipe `sonnet-high-behavior`; complete: yes.
 
 | Stage | Kind | Alias | Answering model | Outcome | Findings | Cost |
 |---|---|---|---|---|---|---|
-| review sonnet-high | review | sonnet-high | claude-sonnet-5-6 | ok | 4 findings | $0.9241 |
-
-### Not gating
-
-| Reviewer | Category | Severity | Location | Title |
-|---|---|---|---|---|
-| sonnet-high | documentation-drift | CONCERN | docs/container.md:168-174 | Upgrade steps leave an old container instance running |
+| review sonnet-high | review | sonnet-high | claude-sonnet-5-6 | ok | 2 findings | $0.1857 |
 
 ## Findings
 
-### [PASS] Records written under the old marker are still read
+### [PASS] The pin, lockfile and changelog agree
 
-`_is_record` accepts both markers, while `render_round_record` writes only the new one. `RoundRecordWriter._put` renders and then updates the same comment ID, so an old record is rewritten in place at its next update. `parse_round_record` does not depend on the marker.
-
-`tests/test_round_record.py:192-199` uses the real pre-rename fixture and asserts that the fixture still carries the old marker.
-
-Reviewer: sonnet-high
-
-### [PASS] No stray old names outside intentional ones
-
-I searched for the old name in all its spellings, excluding `project-documents/`, `DEVLOG.md` and `uv.lock`. It appears only in:
-- the compatibility constant in `marker.py`
-- the old-record fixture and its test
-- the changelog rename entry
-
-`pyproject.toml` and `uv.lock` both carry the new package name.
+- **Pin:** `squadron-ai` is pinned exactly, to `0.26.17`.
+- **Lockfile:** `uv.lock:29` has the specifier `==0.26.17`, and `uv.lock:1230-1254` locks that version with sdist and wheel hashes.
+- **Changelog:** `CHANGELOG.md:37` names 0.26.17.
+- **Builds:** CI uses `uv sync --locked` (`.github/workflows/ci.yml:30`), so a stale lockfile would fail it. The container uses `uv sync --frozen` (`Dockerfile:29` and `Dockerfile:75`), so it installs what the lockfile holds.
+- **Worker code:** Squadron is used by `src/agent_pr_responder/worker/child.py`, and CI runs strict pyright and pytest over it.
 
 Reviewer: sonnet-high
 
-### [PASS] The worker-user variable rename does not weaken isolation
+### [NOTE] No DEVLOG entry for the 0.26.17 pin
 
-A root process that still sets only `AGENT_REVIEW_WORKER_USER` raises `IsolationError`, naming the new variable. It does not run the worker as root.
+The newest entry is dated 20261230 and stops at the 0.26.15 pin (`DEVLOG.md:16`). Earlier pin bumps each have a line saying what was checked. A matching line would record the test suite run and the live macOS worker call from the PR body, and whether the container was rebuilt.
 
 Reviewer: sonnet-high
 
 ### Run Digest
 
-- Response length: 1624 chars
+- Response length: 1301 chars
 - Response is newline-free: no
 - Tool calls made: not offered
 - Tool calls failed: not computed
@@ -123,10 +101,10 @@ Reviewer: sonnet-high
 - Settings sources: not computed
 - Reasoning characters: not computed
 - Effort: backend default
-- Turns: 15
-- Tokens — prompt / cached / cache write / completion / reasoning: 685214 / 501663 / 183543 / 7465 / not computed
-- Duration: 49.6 s
-- Cost: $0.92
+- Turns: 13
+- Tokens — prompt / cached / cache write / completion / reasoning: 111377 / 75295 / 36074 / 3369 / not computed
+- Duration: 23.1 s
+- Cost: $0.19
 - `## Summary` located: not computed
 - `## Findings` located: not computed
 - Finding-shaped matches — whole response: not computed

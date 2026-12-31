@@ -13,6 +13,7 @@ Format: `## YYYYMMDD` followed by brief notes (1-3 lines per session). Update `d
 ## 20261231
 - Slice 110: the base merged to `main` (2a9fa05), and part 2, the shared instance, built on the slice branch (tasks 19 to 42): the app's sign-in, the two settings files, the job's own home, the daily limit, the shared pass, the `list` mode, the report and the guides. Suite 1518 passed, 38 skipped; container tests 38 passed on a GitHub runner; code review CONCERNS, all six findings fixed. One live model call of the `list` kind changed nothing. Walkthrough steps 1 to 3 done; steps 4 to 8 wait for a GitHub App's key and a model account.
 - The settings file is on the scratch repository's `main` since its pull request 25.
+- Pinned `squadron-ai==0.26.17` (PR 3 of the public repository, review PASS). Suite 1150 passed, 24 skipped; worker child run live on macOS: file fixed.
 
 ## 20261230
 - Slice 110: tasks written (pipeline P5, run `run-20261230-p5-7b70a533`) in two files, and part 1, the base, built on the slice branch: participants, host credentials, one directory for each job, the workspace's credentials and commit identity, the settings source, the instance. One person's behavior is unchanged. Suite 1150 passed, 23 skipped; container tests 23 passed on a GitHub runner; code review PASS; one real round on scratch pull request 24. Part 2, the shared instance, not started.
