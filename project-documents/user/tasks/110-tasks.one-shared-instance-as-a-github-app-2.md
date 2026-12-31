@@ -148,11 +148,11 @@ status: in_progress
 **Effort**: 1/5
 **Objective**: D2's command.
 
-- [ ] **`cli.py`**: `check-settings <file>` reads and parses the file, and says it is valid and that model names were not checked. It exits 1 with the errors otherwise. It needs no configuration and calls no host.
-- [ ] **`docs/team-settings.example.toml`** (new), valid as it stands, with invented logins and commands.
-- [ ] **Tests**: step 2 of the design's walkthrough, as a test, and a file that does not exist.
-- [ ] **Success criteria**:
-  - [ ] The four checks pass, and both commands of walkthrough step 2 behave as it says.
+- [x] **`cli.py`**: `check-settings <file>` reads and parses the file, and says it is valid and that model names were not checked. It exits 1 with the errors otherwise. It needs no configuration and calls no host.
+- [x] **`docs/team-settings.example.toml`** (new), valid as it stands, with invented logins and commands.
+- [x] **Tests**: step 2 of the design's walkthrough, as a test, and a file that does not exist.
+- [x] **Success criteria**:
+  - [x] The four checks pass, and both commands of walkthrough step 2 behave as it says.
 
 **Commit**: `feat: add check-settings`
 

@@ -1,0 +1,38 @@
+# How agent-pr-responder treats the pull requests of this repository.
+# Put it at .github/agent-pr-responder.toml on the default branch. A change
+# applies once it is merged there.
+
+# Whose reviews are answered. An app's name with or without [bot].
+reviewers = ["example-reviewer[bot]"]
+
+# Needed as soon as somebody uses "fix": how many rounds one pull request gets,
+# and the commands that must pass before a fix is pushed.
+round_limit = 2
+checks = [["uv", "run", "pytest"], ["uv", "run", "ruff", "check"]]
+
+# Run once before the work starts.
+setup = ["uv", "sync"]
+
+# Leave this out, and nothing is ever merged here.
+merge_method = "squash"
+
+# For everyone who has no table of their own, and for what a table leaves out.
+[defaults]
+respond = "list"    # "off", "list" (one comment with the real findings) or "fix"
+merge = false       # merge a pull request that passed
+
+# Only what differs for one person.
+[people.example-alice]
+respond = "fix"
+merge = true
+instructions = """
+Write the failing test before the fix.
+Leave findings about naming to me.
+"""
+
+[people.example-bob]
+respond = "off"
+
+# An app's pull requests are left alone unless it is named.
+[people."example-updates[bot]"]
+respond = "fix"

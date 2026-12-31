@@ -11,6 +11,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from functools import partial
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -28,6 +29,7 @@ from agent_pr_responder.process import SubprocessCommandRunner
 from agent_pr_responder.respond_report import render_respond_report
 from agent_pr_responder.review_state import read_review_state
 from agent_pr_responder.round import run_round
+from agent_pr_responder.team_settings import read_team_file
 from agent_pr_responder.terminal_escape import escape_control_characters
 from agent_pr_responder.watch import Watcher, install_sigterm_handler, watch
 from agent_pr_responder.worker import ProcessWorker
@@ -206,6 +208,21 @@ def watch_command(
         # The loop returns only with `--once`; otherwise a signal ends it.
         if watch(watcher, path, time.sleep, once=once).failed:
             raise typer.Exit(ERROR_EXIT_CODE)
+
+
+@app.command()
+def check_settings(
+    file: Annotated[
+        Path, typer.Argument(help="The settings file of a repository, on this machine.")
+    ],
+) -> None:
+    """Check a repository's settings file for a shared instance."""
+    with report_errors():
+        read_team_file(file)
+        typer.echo(
+            f"{escape_control_characters(str(file))} is valid. Not checked: model "
+            "names, and whether the instance has an own review."
+        )
 
 
 def _show_progress() -> None:
