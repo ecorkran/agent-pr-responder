@@ -12,10 +12,11 @@ from agent_pr_responder.errors import (
     HostWriteError,
 )
 from agent_pr_responder.host import github_mutations
-from agent_pr_responder.host.gh_calls import GH_TIMEOUT_SECONDS, gh_env
+from agent_pr_responder.host.gh_runner import GH_TIMEOUT_SECONDS
 from agent_pr_responder.host.github import PAGE_SIZE, GitHubHost
 from tests.support.gh import (
     REF,
+    gh_env,
     latest_review_request_call,
     mutation_argv,
     result,

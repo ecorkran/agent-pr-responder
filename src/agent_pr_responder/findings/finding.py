@@ -11,9 +11,9 @@ from agent_pr_responder.findings.finding_comment import FindingComment
 class Finding:
     """An unresolved thread a round answers.
 
-    An allowed reviewer started it, or the operator's login did with Squadron's
+    An allowed reviewer started it, or a participant did with Squadron's
     thread marker, and then `from_squadron` is set. `answered` is set when the
-    thread has a reply and the last comment is the operator's (slice 108, D3).
+    thread has a reply and the last comment is a participant's (slice 108, D3).
     """
 
     thread_id: str

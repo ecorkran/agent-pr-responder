@@ -31,7 +31,7 @@ def decide_watch(
     try:
         crashed = check_round_can_start(
             context.repository,
-            context.operator,
+            context.participants,
             context.pull_request,
             context.round_record,
             now,
@@ -48,7 +48,7 @@ def decide_watch(
     author = due.author_login or DELETED_ACCOUNT
     kind = (
         _SQUADRON_REVIEW_KIND
-        if is_squadron_review(due, context.operator, context.ref)
+        if is_squadron_review(due, context.participants, context.ref)
         else _REVIEW_KIND
     )
     return WatchDecision(

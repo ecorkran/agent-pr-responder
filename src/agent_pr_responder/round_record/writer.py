@@ -5,7 +5,8 @@ from __future__ import annotations
 import logging
 
 from agent_pr_responder.errors import AgentPrResponderError, RoundRecordError
-from agent_pr_responder.host.port import HostPort, Operator, PullRequestComment
+from agent_pr_responder.host.port import HostPort, PullRequestComment
+from agent_pr_responder.participants import Participants
 from agent_pr_responder.round_record.find import find_round_record
 from agent_pr_responder.round_record.lookup import RoundRecordLookup
 from agent_pr_responder.round_record.outcome import Outcome
@@ -24,7 +25,7 @@ class RoundRecordWriter:
         self,
         host: HostPort,
         ref: PullRequestRef,
-        operator: Operator,
+        participants: Participants,
         pull_request_id: str,
         lookup: RoundRecordLookup,
     ) -> None:
@@ -35,7 +36,7 @@ class RoundRecordWriter:
         """
         self._host = host
         self._ref = ref
-        self._operator = operator
+        self._participants = participants
         self._pull_request_id = pull_request_id
         # Whether a failed write left the host's comment unknown.
         self._stale = False
@@ -111,7 +112,7 @@ class RoundRecordWriter:
 
     def _read_again(self) -> None:
         comments = self._host.read_comments(self._ref)
-        self._take(find_round_record(comments, self._operator))
+        self._take(find_round_record(comments, self._participants))
         self._stale = False
 
     def _take(self, lookup: RoundRecordLookup) -> None:

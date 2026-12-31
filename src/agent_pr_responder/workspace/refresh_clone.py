@@ -6,6 +6,7 @@ import logging
 from collections.abc import Mapping
 
 from agent_pr_responder.errors import WorkspaceError
+from agent_pr_responder.host.credentials import HostCredentials
 from agent_pr_responder.process import CommandRunner
 from agent_pr_responder.workspace.constants import (
     GIT_LOCAL_TIMEOUT_SECONDS,
@@ -28,16 +29,16 @@ def refresh_clone(
     runner: CommandRunner,
     paths: WorkspacePaths,
     clone_url: str,
-    parent_env: Mapping[str, str],
+    credentials: HostCredentials,
     isolated_env: Mapping[str, str],
     head_sha: str,
 ) -> None:
     """Clone when needed, fetch the head, and confirm it is `head_sha`.
 
-    `clone` and `fetch` get the parent's environment.
+    `clone` and `fetch` get the credentials' environment, and nothing else does.
     """
     if not exists(paths.clone):
-        _clone(runner, paths, clone_url, parent_env)
+        _clone(runner, paths, clone_url, credentials)
     number = paths.ref.number
     local_ref = f"{PULL_REF_PREFIX}/{number}"
     try:
@@ -45,7 +46,7 @@ def refresh_clone(
             runner,
             ["fetch", "origin", f"+refs/pull/{number}/head:{local_ref}"],
             cwd=paths.clone,
-            env=parent_env,
+            env=credentials.environment(),
             repository_env=clone_repository_env(paths.clone),
             timeout=GIT_NETWORK_TIMEOUT_SECONDS,
         )
@@ -74,7 +75,7 @@ def _clone(
     runner: CommandRunner,
     paths: WorkspacePaths,
     clone_url: str,
-    parent_env: Mapping[str, str],
+    credentials: HostCredentials,
 ) -> None:
     """Clone into a temporary directory, then rename it into place."""
     remove_tree(paths.temporary_clone)
@@ -82,7 +83,7 @@ def _clone(
         runner,
         ["clone", "--bare", clone_url, str(paths.temporary_clone)],
         cwd=paths.clones_dir,
-        env=parent_env,
+        env=credentials.environment(),
         repository_env=NO_REPOSITORY,
         timeout=GIT_NETWORK_TIMEOUT_SECONDS,
     )

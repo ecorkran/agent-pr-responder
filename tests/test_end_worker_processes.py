@@ -211,7 +211,7 @@ def test_the_ends_failing_kill_removes_the_worktree_keeps_the_marker_then_raises
     ):
         pass
     assert not local.paths.worktree.exists()
-    assert not local.paths.index.exists()
+    assert not local.paths.job.index.exists()
     # A worker that may still run makes the clone's comparison no proof: the
     # next run finds the marker and remakes the clone.
     assert local.paths.marker.exists()

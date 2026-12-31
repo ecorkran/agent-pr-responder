@@ -6,7 +6,6 @@ import logging
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime
-from pathlib import Path
 
 from agent_pr_responder.errors import FindingError
 from agent_pr_responder.findings import unanswered_findings
@@ -36,6 +35,7 @@ from agent_pr_responder.round.short_runs import (
 from agent_pr_responder.round.written_round import WrittenRound
 from agent_pr_responder.round_context import RoundContext
 from agent_pr_responder.round_record import Round, RoundState, Verdict
+from agent_pr_responder.settings_source import SettingsSource
 from agent_pr_responder.worker import Worker
 from agent_pr_responder.workspace import RunLock, Workspace
 
@@ -44,7 +44,7 @@ logger = logging.getLogger(__name__)
 
 def run_round(
     url: str,
-    config_path: Path,
+    settings: SettingsSource,
     host: HostPort,
     workspace: Workspace,
     worker: Worker,
@@ -74,11 +74,11 @@ def run_round(
     with workspace.run_lock() as lock:
         # Read before any host read: a round that cannot commit must not start.
         identity = None if dry_run else workspace.read_commit_identity()
-        context = read_round_context(url, config_path, host)
+        context = read_round_context(url, settings, host)
         # The refusal comes before the review threads are read.
         crashed = check_round_can_start(
             context.repository,
-            context.operator,
+            context.participants,
             context.pull_request,
             context.round_record,
             now(),
@@ -95,7 +95,7 @@ def run_round(
             return run
         reviews = host.read_reviews(context.ref)
         review = answered_review(
-            reviews, context.repository.reviewers, context.operator, context.ref
+            reviews, context.repository.reviewers, context.participants, context.ref
         )
         if unattended:
             check_unattended_round(context.round_record, review)

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from agent_pr_responder.config import RepositoryConfig
 from agent_pr_responder.findings import FindingSelection
-from agent_pr_responder.host.port import Operator
+from agent_pr_responder.participants import Participants
 from agent_pr_responder.review_state import ReviewState
 from agent_pr_responder.round import (
     CommandOutcome,
@@ -32,7 +32,7 @@ def state(section: RepositoryConfig) -> ReviewState:
     context = RoundContext(
         ref=REF,
         repository=section,
-        operator=Operator("github.com", "operator"),
+        participants=Participants("github.com", "operator", "operator"),
         pull_request=pull_request("abc123"),
         round_record=RoundRecordLookup(None, None, 0, None),
     )

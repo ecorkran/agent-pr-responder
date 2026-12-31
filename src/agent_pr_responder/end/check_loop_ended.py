@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from agent_pr_responder.config import RepositoryConfig
 from agent_pr_responder.errors import RoundRefusedError
-from agent_pr_responder.host.port import Operator, PullRequest
+from agent_pr_responder.host.port import PullRequest
+from agent_pr_responder.participants import Participants
 from agent_pr_responder.round import (
     check_pull_request,
     check_record_readable,
@@ -22,7 +23,7 @@ from agent_pr_responder.round_record import (
 
 def check_loop_ended(
     repository: RepositoryConfig,
-    operator: Operator,
+    participants: Participants,
     pull_request: PullRequest,
     round_record: RoundRecordLookup,
 ) -> Round:
@@ -36,7 +37,7 @@ def check_loop_ended(
     """
     url = pull_request.url
     check_record_readable(url, round_record)
-    check_pull_request(operator, pull_request)
+    check_pull_request(participants, pull_request)
     last = last_round(round_record)
     if last is None:
         raise RoundRefusedError(f"{url} has no round record")

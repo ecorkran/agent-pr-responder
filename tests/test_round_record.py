@@ -3,7 +3,8 @@ from datetime import UTC, datetime, timedelta, timezone
 import pytest
 
 from agent_pr_responder.errors import RoundRecordError
-from agent_pr_responder.host.port import Operator, PullRequestComment
+from agent_pr_responder.host.port import PullRequestComment
+from agent_pr_responder.participants import Participants
 from agent_pr_responder.round_record import (
     ROUND_RECORD_MARKER,
     Outcome,
@@ -19,7 +20,7 @@ from agent_pr_responder.round_record import (
 from agent_pr_responder.round_record.marker import DETAILS_TAG
 from tests.support.replaying_runner import load_fixture
 
-OPERATOR = Operator("github.com", "operator-login")
+PARTICIPANTS = Participants("github.com", "operator-login", "operator-login")
 CREATED = datetime(2026, 11, 22, 12, 0, tzinfo=UTC)
 FENCE_REASON = "needs a person: ```python\nprint(1)\n``` and <details>"
 
@@ -143,27 +144,27 @@ GOOD = render_round_record(sample_record())
 
 
 def test_find_none() -> None:
-    lookup = find_round_record([comment("hello")], OPERATOR)
+    lookup = find_round_record([comment("hello")], PARTICIPANTS)
     assert (lookup.record, lookup.error, lookup.ignored_count) == (None, None, 0)
     assert lookup.comment is None
 
 
 def test_find_one_by_operator() -> None:
     record_comment = comment(GOOD, n=2)
-    lookup = find_round_record([comment("hi", n=1), record_comment], OPERATOR)
+    lookup = find_round_record([comment("hi", n=1), record_comment], PARTICIPANTS)
     assert lookup.record == sample_record()
     assert lookup.error is None
     assert lookup.comment == record_comment
 
 
 def test_find_login_differing_in_case() -> None:
-    lookup = find_round_record([comment(GOOD, author="Operator-Login")], OPERATOR)
+    lookup = find_round_record([comment(GOOD, author="Operator-Login")], PARTICIPANTS)
     assert lookup.record == sample_record()
 
 
 def test_find_two_by_operator() -> None:
     first, second = comment(GOOD, n=1), comment(GOOD, n=2)
-    lookup = find_round_record([first, second], OPERATOR)
+    lookup = find_round_record([first, second], PARTICIPANTS)
     assert lookup.record is None
     assert lookup.error is not None
     assert first.url in str(lookup.error)
@@ -173,26 +174,26 @@ def test_find_two_by_operator() -> None:
 
 def test_find_unparsable_returns_error() -> None:
     unreadable = comment(block("{bad"))
-    lookup = find_round_record([unreadable], OPERATOR)
+    lookup = find_round_record([unreadable], PARTICIPANTS)
     assert lookup.record is None
     assert isinstance(lookup.error, RoundRecordError)
     assert lookup.comment == unreadable
 
 
 def test_find_ignores_other_author() -> None:
-    lookup = find_round_record([comment(GOOD, author="someone")], OPERATOR)
+    lookup = find_round_record([comment(GOOD, author="someone")], PARTICIPANTS)
     assert (lookup.record, lookup.error, lookup.ignored_count) == (None, None, 1)
 
 
 def test_marker_below_first_line_is_not_a_record() -> None:
-    lookup = find_round_record([comment(f"note\n{ROUND_RECORD_MARKER}")], OPERATOR)
+    lookup = find_round_record([comment(f"note\n{ROUND_RECORD_MARKER}")], PARTICIPANTS)
     assert (lookup.record, lookup.error, lookup.ignored_count) == (None, None, 0)
 
 
 def test_a_record_with_the_earlier_marker_is_found() -> None:
     body = load_fixture("round-record-slice-102.md")
     assert body.startswith("<!-- agent-review:round-record -->")
-    lookup = find_round_record([comment(body)], OPERATOR)
+    lookup = find_round_record([comment(body)], PARTICIPANTS)
     assert lookup.error is None
     assert lookup.record is not None
     assert len(lookup.record.rounds) == 2
@@ -256,3 +257,14 @@ def test_an_outcome_time_is_converted_to_utc() -> None:
     outcome = outcome_of(OutcomeResult.READY, decided_at=offset)
     assert outcome.decided_at == CREATED
     assert outcome.decided_at.utcoffset() == timedelta(0)
+
+
+def test_only_the_writers_record_counts_on_another_persons_pull_request() -> None:
+    shared = Participants("github.com", "the-agent", "the-owner")
+    of_the_owner = comment(GOOD, author="the-owner", n=1)
+    of_the_writer = comment(GOOD, author="the-agent", n=2)
+
+    lookup = find_round_record([of_the_owner, of_the_writer], shared)
+
+    assert lookup.comment == of_the_writer
+    assert (lookup.error, lookup.ignored_count) == (None, 1)

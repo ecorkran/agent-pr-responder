@@ -8,7 +8,7 @@ import pytest
 from agent_pr_responder.errors import WorkspaceError
 from agent_pr_responder.process import CommandResult, SubprocessCommandRunner
 from agent_pr_responder.workspace import RunLock, Workspace, build_git_args
-from agent_pr_responder.workspace.workspace_paths import lock_path
+from agent_pr_responder.workspace.workspace_paths import jobs_dir, lock_path
 from tests.support.replaying_runner import ExpectedCall, ReplayingCommandRunner
 from tests.support.root_marker import skip_as_root
 from tests.support.workspace_setup import (
@@ -99,7 +99,7 @@ def assert_lock_refused(local: LocalWorkspace, lock: RunLock) -> None:
         local.workspace.open_worktree(pull_request(local.head), lock),
     ):
         pytest.fail("the block must not run")
-    assert not local.paths.gh_config_dir.exists()
+    assert not local.paths.job.gh_config_dir.exists()
 
 
 def test_open_worktree_refuses_another_workspaces_lock(tmp_path: Path) -> None:
@@ -130,12 +130,12 @@ def test_open_worktree_refuses_a_hand_built_lock(tmp_path: Path) -> None:
 
 def test_isolation_gh_is_emptied(tmp_path: Path) -> None:
     local = local_workspace(tmp_path)
-    leftover = local.paths.gh_config_dir / "hosts.yml"
+    leftover = local.paths.job.gh_config_dir / "hosts.yml"
     leftover.parent.mkdir(parents=True)
     leftover.write_text("oauth_token: secret\n")
     with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
         assert not leftover.exists()
-        assert worktree.env["GH_CONFIG_DIR"] == str(local.paths.gh_config_dir)
+        assert worktree.env["GH_CONFIG_DIR"] == str(local.paths.job.gh_config_dir)
 
 
 @pytest.mark.parametrize(
@@ -157,6 +157,7 @@ def test_old_or_unreadable_git_version(
     ):
         pytest.fail("the block must not run")
     runner.assert_all_called()
+    assert not jobs_dir(tmp_path / "state").exists()
 
 
 @skip_as_root

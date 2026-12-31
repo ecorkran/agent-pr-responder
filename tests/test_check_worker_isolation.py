@@ -28,6 +28,7 @@ from agent_pr_responder.worker_user.constants import (
     WORKER_USER_CHILD_TIMEOUT_SECONDS,
 )
 from agent_pr_responder.workspace import build_isolated_env
+from agent_pr_responder.workspace.workspace_paths import jobs_dir
 from tests.support.recording_runner import RecordingRunner
 from tests.support.replaying_runner import (
     ExpectedCall,
@@ -279,17 +280,19 @@ def test_workspace_without_a_worker_user_checks_nothing(tmp_path: Path) -> None:
     assert not local.paths.state_dir.exists()
 
 
-def test_workspace_makes_the_state_directory_before_the_probe(tmp_path: Path) -> None:
-    state_existed: list[bool] = []
+def test_workspace_makes_the_shared_directories_before_the_probe(
+    tmp_path: Path,
+) -> None:
+    existed: list[tuple[bool, bool]] = []
     requests: list[ProbeRequest] = []
     holder: list[LocalWorkspace] = []
 
     def as_user(call: RecordedCall) -> CommandResult:
         state = holder[0].paths.state_dir
-        state_existed.append(state.exists())
+        existed.append((state.is_dir(), jobs_dir(state).is_dir()))
         assert call.stdin_text is not None
         requests.append(ProbeRequest.model_validate_json(call.stdin_text))
-        result = answer({HOME: NONE, state: STATE_OK}).result
+        result = answer({HOME: NONE, state: STATE_OK, jobs_dir(state): STATE_OK}).result
         assert result is not None
         return result
 
@@ -298,5 +301,26 @@ def test_workspace_makes_the_state_directory_before_the_probe(tmp_path: Path) ->
     holder.append(local)
     assert not local.paths.state_dir.exists()
     local.workspace.check_isolation([HOME])
-    assert state_existed == [True]
-    assert requests == [ProbeRequest(paths=[str(HOME), str(local.paths.state_dir)])]
+    assert existed == [(True, True)]
+    state = local.paths.state_dir
+    asked = [str(path) for path in (HOME, state, jobs_dir(state))]
+    assert requests == [ProbeRequest(paths=asked)]
+
+
+def test_a_jobs_directory_the_worker_can_write_is_refused(tmp_path: Path) -> None:
+    holder: list[LocalWorkspace] = []
+
+    def as_user(call: RecordedCall) -> CommandResult:
+        state = holder[0].paths.state_dir
+        result = answer({state: STATE_OK, jobs_dir(state): (True, True, True)}).result
+        assert result is not None
+        return result
+
+    holder.append(
+        local_workspace(
+            tmp_path, RecordingRunner(as_user=as_user), worker_user=current_user()
+        )
+    )
+
+    with pytest.raises(IsolationError, match="can write .*/state/jobs"):
+        holder[0].workspace.check_isolation([])

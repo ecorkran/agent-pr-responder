@@ -264,3 +264,29 @@ def test_failure_before_the_yield_leaves_nothing(tmp_path: Path) -> None:
             assert isinstance(worktree, Worktree)
             pytest.fail("the block must not run")
         assert_cleaned_up(local)
+
+
+def test_a_job_starts_with_nothing_of_an_earlier_one_and_leaves_nothing(
+    local: LocalWorkspace,
+) -> None:
+    leftover = local.paths.job.directory / "anything" / "left.txt"
+    leftover.parent.mkdir(parents=True)
+    leftover.write_text("left by a killed run", encoding="utf-8")
+
+    with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
+        assert not leftover.parent.exists()
+        worktree.tree_id()
+        assert local.paths.job.index.is_file()
+
+    assert not local.paths.job.directory.exists()
+
+
+def test_a_failed_job_leaves_no_job_directory(local: LocalWorkspace) -> None:
+    with (
+        pytest.raises(RuntimeError, match="the block failed"),
+        locked_worktree(local.workspace, pull_request(local.head)),
+    ):
+        assert local.paths.job.directory.is_dir()
+        raise RuntimeError("the block failed")
+
+    assert not local.paths.job.directory.exists()

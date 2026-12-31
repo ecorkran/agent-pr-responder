@@ -8,10 +8,10 @@ from agent_pr_responder.host.port import (
     ChecksState,
     MergeReadiness,
     MergeState,
-    Operator,
     PullRequest,
     ReviewThread,
 )
+from agent_pr_responder.participants import Participants
 from agent_pr_responder.round_context import RoundContext
 from agent_pr_responder.round_record import (
     SCHEMA_VERSION,
@@ -82,8 +82,8 @@ def context_of(
     repository = repository_config(["reviewer"])
     if round_limit is not None:
         repository = repository.model_copy(update={"round_limit": round_limit})
-    operator = Operator(REF.host, OPERATOR_LOGIN)
-    return RoundContext(REF, repository, operator, request, lookup_of(*rounds))
+    participants = Participants(REF.host, OPERATOR_LOGIN, OPERATOR_LOGIN)
+    return RoundContext(REF, repository, participants, request, lookup_of(*rounds))
 
 
 def readiness(

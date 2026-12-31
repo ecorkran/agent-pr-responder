@@ -15,31 +15,22 @@ from typing import Annotated
 
 import typer
 
-from agent_pr_responder.config import config_path
 from agent_pr_responder.encoding import TEXT_ENCODING
 from agent_pr_responder.end import end_pull_request
 from agent_pr_responder.end_report import render_end_report
 from agent_pr_responder.errors import AgentPrResponderError
 from agent_pr_responder.findings_report import render_findings_report
-from agent_pr_responder.host.github import PAGE_SIZE, GitHubHost
+from agent_pr_responder.instance import Instance
 from agent_pr_responder.log_formatter import OneLineFormatter
 from agent_pr_responder.measure import collect_measure
 from agent_pr_responder.measure_report import render_measure_report
-from agent_pr_responder.process import (
-    CommandRunner,
-    SubprocessCommandRunner,
-    find_os_user,
-    gh_config_directories,
-)
+from agent_pr_responder.process import SubprocessCommandRunner
 from agent_pr_responder.respond_report import render_respond_report
 from agent_pr_responder.review_state import read_review_state
 from agent_pr_responder.round import run_round
-from agent_pr_responder.target import PullRequestRef
 from agent_pr_responder.terminal_escape import escape_control_characters
 from agent_pr_responder.watch import Watcher, install_sigterm_handler, watch
 from agent_pr_responder.worker import ProcessWorker
-from agent_pr_responder.worker_user import resolve_worker_user
-from agent_pr_responder.workspace import Workspace, state_dir
 
 LOGGER_NAME = "agent_pr_responder"
 STDOUT_FD = 1
@@ -101,9 +92,8 @@ def findings(
 ) -> None:
     """Print the operator, the round record and every finding of a pull request."""
     with report_errors():
-        runner: CommandRunner = ctx.obj
-        host = GitHubHost(runner, PAGE_SIZE)
-        state = read_review_state(url, config_path(), host)
+        instance = Instance(ctx.obj)
+        state = read_review_state(url, instance.settings, instance.host)
         typer.echo(render_findings_report(state), nl=False)
         if state.context.round_record.error is not None:
             raise state.context.round_record.error
@@ -124,14 +114,13 @@ def respond(
     """Judge every finding, fix the real ones, and write the round."""
     with report_errors():
         _show_progress()
-        runner: CommandRunner = ctx.obj
+        instance = Instance(ctx.obj)
         # First: a half-set-up instance ends here, before any host call.
-        workspace = _round_workspace(runner)
-        host = GitHubHost(runner, PAGE_SIZE)
+        workspace = instance.round_workspace()
         run = run_round(
             url,
-            config_path(),
-            host,
+            instance.settings,
+            instance.host,
             workspace,
             ProcessWorker(),
             partial(datetime.now, UTC),
@@ -161,26 +150,25 @@ def end(
 ) -> None:
     """Apply the end rule: wait, pass the pull request, or hand it to a person."""
     with report_errors():
-        runner: CommandRunner = ctx.obj
-        path = config_path()
+        instance = Instance(ctx.obj)
         run = end_pull_request(
             url,
-            path,
-            GitHubHost(runner, PAGE_SIZE),
-            _workspace(runner),
+            instance.settings,
+            instance.host,
+            instance.plain_workspace(),
             partial(datetime.now, UTC),
             dry_run=dry_run,
         )
-        typer.echo(render_end_report(run, path), nl=False)
+        typer.echo(render_end_report(run, instance.config_path), nl=False)
 
 
 @app.command()
 def report(ctx: typer.Context) -> None:
     """Count how many reviewed pull requests reached a person."""
     with report_errors():
-        runner: CommandRunner = ctx.obj
-        path = config_path()
-        measure = collect_measure(path, GitHubHost(runner, PAGE_SIZE))
+        instance = Instance(ctx.obj)
+        path = instance.config_path
+        measure = collect_measure(path, instance.host)
         typer.echo(render_measure_report(measure, path), nl=False)
         # As `findings` does: the report is printed, then the first record error.
         if measure.unreadable:
@@ -202,12 +190,13 @@ def watch_command(
     with report_errors():
         _show_progress()
         install_sigterm_handler()
-        runner: CommandRunner = ctx.obj
-        path = config_path()
-        workspace = _round_workspace(runner)
+        instance = Instance(ctx.obj)
+        path = instance.config_path
+        workspace = instance.round_workspace()
         watcher = Watcher(
             path,
-            GitHubHost(runner, PAGE_SIZE),
+            instance.settings,
+            instance.host,
             workspace,
             ProcessWorker(),
             partial(datetime.now, UTC),
@@ -217,32 +206,6 @@ def watch_command(
         # The loop returns only with `--once`; otherwise a signal ends it.
         if watch(watcher, path, time.sleep, once=once).failed:
             raise typer.Exit(ERROR_EXIT_CODE)
-
-
-def clone_url(ref: PullRequestRef) -> str:
-    """The HTTPS URL agent-pr-responder clones a pull request's repository from."""
-    return f"https://{ref.host}/{ref.owner}/{ref.repository}.git"
-
-
-def _workspace(runner: CommandRunner) -> Workspace:
-    """The workspace of a command that runs nothing in a worktree: no worker user."""
-    return Workspace(runner, state_dir(os.environ), clone_url, os.environ, None)
-
-
-def _round_workspace(runner: CommandRunner) -> Workspace:
-    """The workspace `respond` and `watch` run rounds in (design D3, D7).
-
-    Resolves the worker user, then proves it cannot reach the sign-ins. Runs
-    before the configuration is loaded and before any host call.
-
-    Raises:
-        IsolationError: the instance is half set up, or the user reaches a sign-in.
-    """
-    user = resolve_worker_user(os.environ, os.geteuid(), find_os_user)
-    workspace = Workspace(runner, state_dir(os.environ), clone_url, os.environ, user)
-    hidden = [workspace.home, config_path(), *gh_config_directories(os.environ)]
-    workspace.check_isolation(hidden)
-    return workspace
 
 
 def _show_progress() -> None:

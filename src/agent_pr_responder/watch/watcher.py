@@ -19,6 +19,7 @@ from agent_pr_responder.respond_report import render_respond_report
 from agent_pr_responder.review_state import read_round_context
 from agent_pr_responder.round import answered_review, run_round
 from agent_pr_responder.round_context import RoundContext
+from agent_pr_responder.settings_source import SettingsSource
 from agent_pr_responder.target import parse_pull_request_url
 from agent_pr_responder.terminal_escape import escape_control_characters
 from agent_pr_responder.utc_time import format_utc
@@ -43,6 +44,7 @@ class Watcher:
     def __init__(
         self,
         config_path: Path,
+        settings: SettingsSource,
         host: HostPort,
         workspace: Workspace,
         worker: Worker,
@@ -51,8 +53,13 @@ class Watcher:
         *,
         dry_run: bool,
     ) -> None:
-        """Keep what every poll uses; a dry run examines and runs no round."""
+        """Keep what every poll uses; a dry run examines and runs no round.
+
+        `config_path` is for the list of repositories, the interval and the hint
+        on merging. What applies to a pull request comes from `settings`.
+        """
         self._config_path = config_path
+        self._settings = settings
         self._host = host
         self._workspace = workspace
         self._worker = worker
@@ -130,7 +137,7 @@ class Watcher:
             return True
         run = run_round(
             url,
-            self._config_path,
+            self._settings,
             self._host,
             self._workspace,
             self._worker,
@@ -150,7 +157,7 @@ class Watcher:
         try:
             check_loop_ended(
                 context.repository,
-                context.operator,
+                context.participants,
                 context.pull_request,
                 context.round_record,
             )
@@ -161,7 +168,7 @@ class Watcher:
             return
         run = end_pull_request(
             url,
-            self._config_path,
+            self._settings,
             self._host,
             self._workspace,
             self._now,
@@ -172,10 +179,10 @@ class Watcher:
 
     def _examine(self, url: str) -> tuple[RoundContext, WatchDecision]:
         """Read what the decision needs, and decide."""
-        context = read_round_context(url, self._config_path, self._host)
+        context = read_round_context(url, self._settings, self._host)
         reviews = self._host.read_reviews(context.ref)
         review = answered_review(
-            reviews, context.repository.reviewers, context.operator, context.ref
+            reviews, context.repository.reviewers, context.participants, context.ref
         )
         return context, decide_watch(context, review, self._now())
 

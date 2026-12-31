@@ -19,6 +19,7 @@ from agent_pr_responder.host.port import (
     SubmittedReview,
     ThreadComment,
 )
+from agent_pr_responder.participants import Participants
 from agent_pr_responder.target import PullRequestRef
 from tests.support.findings import CREATED_AT
 from tests.support.git_repos import git
@@ -155,6 +156,11 @@ class RecordingHost:
     def writes(self) -> list[HostCall]:
         """The calls that write, in order."""
         return [call for call in self.calls if call.method in WRITE_METHODS]
+
+    @property
+    def participants(self) -> Participants:
+        """The operator in both roles, as an instance for one person has it."""
+        return Participants.for_one_person(self.operator)
 
     def identify_operator(self, host: str) -> Operator:
         return self._call(HostMethod.IDENTIFY_OPERATOR, (host,), lambda: self.operator)

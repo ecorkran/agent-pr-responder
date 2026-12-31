@@ -20,7 +20,7 @@ from tests.support.end_rounds import context_of, finished_round, outcome
 def check(context: RoundContext) -> Round:
     return check_loop_ended(
         context.repository,
-        context.operator,
+        context.participants,
         context.pull_request,
         context.round_record,
     )

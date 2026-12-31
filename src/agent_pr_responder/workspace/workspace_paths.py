@@ -17,14 +17,31 @@ def lock_path(state_dir: Path) -> Path:
     return state_dir / "lock"
 
 
-def isolated_gh_dir(state_dir: Path) -> Path:
-    """The worker's `gh` configuration directory."""
-    return state_dir / "isolation" / "gh"
+def jobs_dir(state_dir: Path) -> Path:
+    """The directory holding every job's own directory (slice 110 design, D10)."""
+    return state_dir / "jobs"
 
 
-def isolated_git_config(state_dir: Path) -> Path:
-    """The git configuration file of a run with a worker user (design D4)."""
-    return state_dir / "isolation" / "gitconfig"
+@dataclass(frozen=True)
+class JobPaths:
+    """What one job has to itself, in a directory made for it and removed after."""
+
+    directory: Path
+
+    @property
+    def index(self) -> Path:
+        """The git index agent-pr-responder stages into."""
+        return self.directory / "index"
+
+    @property
+    def gh_config_dir(self) -> Path:
+        """The worker's `gh` configuration directory."""
+        return self.directory / "gh"
+
+    @property
+    def git_config(self) -> Path:
+        """The git configuration file of a run with a worker user (design D4)."""
+        return self.directory / "gitconfig"
 
 
 @dataclass(frozen=True)
@@ -35,14 +52,9 @@ class WorkspacePaths:
     ref: PullRequestRef
 
     @property
-    def index(self) -> Path:
-        """The git index agent-pr-responder stages into."""
-        return self.state_dir / "index"
-
-    @property
-    def gh_config_dir(self) -> Path:
-        """The worker's `gh` configuration directory."""
-        return isolated_gh_dir(self.state_dir)
+    def job(self) -> JobPaths:
+        """The pull request's job directory."""
+        return JobPaths(self._of_pull_request(jobs_dir(self.state_dir)))
 
     @property
     def clones_dir(self) -> Path:
@@ -67,12 +79,8 @@ class WorkspacePaths:
     @property
     def worktree(self) -> Path:
         """The pull request's worktree."""
+        return self._of_pull_request(self.state_dir / "worktrees")
+
+    def _of_pull_request(self, root: Path) -> Path:
         ref = self.ref
-        return (
-            self.state_dir
-            / "worktrees"
-            / ref.host
-            / ref.owner
-            / ref.repository
-            / str(ref.number)
-        )
+        return root / ref.host / ref.owner / ref.repository / str(ref.number)

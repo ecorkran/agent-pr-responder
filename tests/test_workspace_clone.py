@@ -119,22 +119,22 @@ def test_only_clone_and_fetch_get_the_parent_environment(tmp_path: Path) -> None
             assert call.env == {**local.parent_env, **overlay}
         else:
             assert call.env["GIT_CONFIG_GLOBAL"] == os.devnull
-            assert call.env["GH_CONFIG_DIR"] == str(local.paths.gh_config_dir)
+            assert call.env["GH_CONFIG_DIR"] == str(local.paths.job.gh_config_dir)
 
 
 def test_end_of_run_removes_the_state_index(tmp_path: Path) -> None:
     local = local_workspace(tmp_path)
     with locked_worktree(local.workspace, pull_request(local.head)) as worktree:
         worktree.tree_id()
-        assert local.paths.index.is_file()
-    assert not local.paths.index.exists()
+        assert local.paths.job.index.is_file()
+    assert not local.paths.job.index.exists()
 
 
 def test_index_lock_left_by_a_killed_git_does_not_block_the_next_run(
     tmp_path: Path,
 ) -> None:
     local = local_workspace(tmp_path)
-    index_lock = local.paths.index.with_name(f"{local.paths.index.name}.lock")
+    index_lock = local.paths.job.index.with_name(f"{local.paths.job.index.name}.lock")
     index_lock.parent.mkdir(parents=True, exist_ok=True)
     index_lock.write_text("")
     with locked_worktree(local.workspace, pull_request(local.head)) as worktree:

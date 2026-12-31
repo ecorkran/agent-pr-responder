@@ -50,10 +50,10 @@ def worker_failure(stage: RunStage) -> None:
 
 def decision_now(stage: RunStage) -> WatchDecision:
     """The decision on the pull request as the host holds it now."""
-    context = read_round_context(RUN_URL, stage.config, stage.host)
+    context = read_round_context(RUN_URL, stage.settings, stage.host)
     reviews = stage.host.read_reviews(context.ref)
     review = answered_review(
-        reviews, context.repository.reviewers, context.operator, context.ref
+        reviews, context.repository.reviewers, context.participants, context.ref
     )
     return decide_watch(context, review, NOW)
 

@@ -16,7 +16,7 @@ def record_writer(host: HostPort, context: RoundContext) -> RoundRecordWriter:
     return RoundRecordWriter(
         host,
         context.ref,
-        context.operator,
+        context.participants,
         context.pull_request.id,
         context.round_record,
     )

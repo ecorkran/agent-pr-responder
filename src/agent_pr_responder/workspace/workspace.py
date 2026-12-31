@@ -8,6 +8,7 @@ from collections.abc import Callable, Generator, Mapping, Sequence
 from pathlib import Path
 
 from agent_pr_responder.errors import WorkspaceError
+from agent_pr_responder.host.credentials import EnvironmentCredentials, HostCredentials
 from agent_pr_responder.host.port import PullRequest
 from agent_pr_responder.process import CommandRunner, OsUser
 from agent_pr_responder.target import PullRequestRef
@@ -36,11 +37,11 @@ from agent_pr_responder.workspace.run_lock import run_lock
 from agent_pr_responder.workspace.run_lock_token import RunLock
 from agent_pr_responder.workspace.safe_directory import write_safe_directory
 from agent_pr_responder.workspace.workspace_paths import (
+    JobPaths,
     WorkspacePaths,
-    isolated_gh_dir,
-    isolated_git_config,
+    jobs_dir,
 )
-from agent_pr_responder.workspace.worktree import Worktree
+from agent_pr_responder.workspace.worktree import NO_MODEL_ENV, Worktree
 
 logger = logging.getLogger(__name__)
 
@@ -57,10 +58,20 @@ class Workspace:
         clone_url_for: Callable[[PullRequestRef], str],
         parent_env: Mapping[str, str],
         worker_user: OsUser | None,
+        *,
+        credentials: HostCredentials | None = None,
+        commit_identity: CommitIdentity | None = None,
+        model_env: Mapping[str, str] = NO_MODEL_ENV,
     ) -> None:
         """Hold what every run needs; nothing is touched until a run opens.
 
         `worker_user`, when given, runs what the worktree holds (design D1).
+
+        The rest is what a shared instance has instead of a person's sign-ins
+        (slice 110 design, D5 and D10). Without `credentials`, git reaches the
+        host with the parent's environment. Without `commit_identity`, it is
+        read from git's global configuration. `model_env` is given only to the
+        commands that call the model.
 
         Raises:
             WorkspaceError: `HOME` is not set in the parent's environment.
@@ -74,6 +85,11 @@ class Workspace:
         self._clone_url_for = clone_url_for
         self._parent_env = dict(parent_env)
         self._worker_user = worker_user
+        if credentials is None:
+            credentials = EnvironmentCredentials(self._parent_env)
+        self._credentials = credentials
+        self._commit_identity = commit_identity
+        self._model_env = dict(model_env)
         self._held_lock: RunLock | None = None
 
     @property
@@ -89,8 +105,9 @@ class Workspace:
     def check_isolation(self, hidden: Sequence[Path]) -> None:
         """Prove the worker user cannot reach `hidden` and can use the state dir.
 
-        Without a worker user there is nothing to check. The state directory is
-        made first, because the probe must find it.
+        Without a worker user there is nothing to check. The state directory and
+        the jobs directory in it are made first, because the probe must find
+        them.
 
         Raises:
             IsolationError: a path is reached wrongly, or the probe did not answer.
@@ -98,13 +115,15 @@ class Workspace:
         """
         if self._worker_user is None:
             return
-        make_directory(self._state_dir)
+        jobs = jobs_dir(self._state_dir)
+        make_directory(jobs)
         check_worker_isolation(
             self._runner,
             self._worker_user,
-            self._isolated_env(),
+            # No job runs yet: the probe is given names it does not use.
+            self._isolated_env(JobPaths(jobs)),
             hidden,
-            [self._state_dir],
+            [self._state_dir, jobs],
         )
 
     @contextlib.contextmanager
@@ -122,11 +141,15 @@ class Workspace:
                 self._held_lock = None
 
     def read_commit_identity(self) -> CommitIdentity:
-        """The operator's identity, read in the state directory (`run_lock`).
+        """The identity of the agent's commits: the given one, or the operator's.
+
+        The operator's is read in the state directory (`run_lock`).
 
         Raises:
             WorkspaceError: a value is not set, or git cannot read it.
         """
+        if self._commit_identity is not None:
+            return self._commit_identity
         return read_commit_identity(self._runner, self._state_dir, self._parent_env)
 
     @contextlib.contextmanager
@@ -147,18 +170,19 @@ class Workspace:
                 "open the worktree inside Workspace.run_lock()"
             )
         paths = WorkspacePaths(self._state_dir, pull_request.ref)
-        env = self._isolated_env()
+        env = self._isolated_env(paths.job)
         if self._worker_user is not None:
             # First, before anything is made or removed: a process a killed run
             # left must not write while the next run sets up (design D6).
             end_worker_processes(self._runner, self._worker_user, env)
-        remove_tree(paths.gh_config_dir)
-        make_directory(paths.gh_config_dir)
         check_git_version(self._runner, self._state_dir, env)
         self._start_marker(paths, env)
         worktree: Worktree | None = None
         snapshot: CloneSnapshot | None = None
         try:
+            # What a killed run of this pull request left goes first.
+            remove_tree(paths.job.directory)
+            make_directory(paths.job.gh_config_dir)
             worktree = self._prepare(paths, env, pull_request)
             snapshot = worktree.clone_snapshot()
             yield worktree
@@ -170,12 +194,12 @@ class Workspace:
         if failures:
             raise failures[0]
 
-    def _isolated_env(self) -> dict[str, str]:
+    def _isolated_env(self, job: JobPaths) -> dict[str, str]:
         """The environment of everything run in a worktree, for the worker user."""
         return build_isolated_env(
             self._parent_env,
-            isolated_gh_dir(self._state_dir),
-            isolated_git_config(self._state_dir),
+            job.gh_config_dir,
+            job.git_config,
             self._worker_user,
         )
 
@@ -209,7 +233,7 @@ class Workspace:
             self._runner,
             paths,
             self._clone_url_for(pull_request.ref),
-            self._parent_env,
+            self._credentials,
             env,
             pull_request.head_sha,
         )
@@ -240,11 +264,12 @@ class Workspace:
             pull_request.head_sha,
             paths.clone,
             admin_dir,
-            paths.index,
+            paths.job.index,
             self._runner,
             env,
-            parent_env=self._parent_env,
+            credentials=self._credentials,
             run_as=self._worker_user,
+            model_env=self._model_env,
         )
 
     def _hand_over(
@@ -253,7 +278,7 @@ class Workspace:
         """Let the worker user's git accept the worktree, then give it the tree."""
         write_safe_directory(
             self._runner,
-            isolated_git_config(self._state_dir),
+            paths.job.git_config,
             paths.worktree,
             env,
             paths.clone,

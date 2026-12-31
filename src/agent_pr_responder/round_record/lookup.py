@@ -13,7 +13,7 @@ from agent_pr_responder.round_record.round_record import RoundRecord
 class RoundRecordLookup:
     """The record or the error reading it (at most one), and ignored comments.
 
-    `comment` is the operator's record comment when there is exactly one.
+    `comment` is the writer's record comment when there is exactly one.
     """
 
     record: RoundRecord | None

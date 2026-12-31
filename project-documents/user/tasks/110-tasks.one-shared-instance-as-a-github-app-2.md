@@ -24,7 +24,7 @@ status: not_started
 - **Prerequisite:** every task of part 1 (`110-tasks.one-shared-instance-as-a-github-app-1.md`) is checked off. The rules, the four checks and the branch are those of part 1.
 - This file adds the second answer to each thing part 1 gave an owner: the app's tokens, the team's settings file, the job's home, the shared pass and the `list` mode (design steps 4 to 9).
 - **Nothing here changes an instance for one person.** The rule on existing tests is part 1's: mechanical updates (a new argument or field, a double that gains a method, a recorded or hand-built response) are made in the task that makes the change, wherever they are needed. What a test asserts changes only where a task names a design decision.
-- Until Task 35 no command runs a shared configuration. Task 25 adds a refusal, a `ConfigError` that says a shared instance is not built yet, and Task 35 removes it.
+- Until Task 36 no command runs a shared configuration. Task 25 adds a refusal, a `ConfigError` that says a shared instance is not built yet, and Task 36 removes it.
 - New packages: `pyjwt==2.15.1` and `cryptography==50.0.2`, the versions the lock file already has (Task 19). Look up their current documentation before using them.
 - `{login}` is the output of `gh api user --jq .login`; stop if it is empty. `{name}` is `{login}/review-agent-scratch`. Live `gh` reads, model spend and writes on `{name}` are pre-authorized. Nothing writes to any other repository. Nothing committed names a real key, token, organization or person: fixtures are recorded and their names replaced as in the earlier ones.
 - Next slice: 111, several teams on one instance.
@@ -54,7 +54,7 @@ status: not_started
   3. A token for that one repository with a purpose's permissions, and the time it ends.
   4. The function that opens a request is a parameter, so that tests replace it. Every call has the 60-second limit.
   5. Any failure is a `HostError` that names the call and the status or the network error: not installed (404), a permission the app lacks (422, saying which were asked for), another status, a dropped connection, a timeout, a body that is not JSON, or one with no token or end time.
-- [ ] **`AppCredentials`**, a `HostCredentials` for one repository and one purpose. `environment()` returns the process's environment without the names in `model_env`, with `GH_TOKEN` and without every other name `gh` takes a token from (`GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN`, `GITHUB_ENTERPRISE_TOKEN`), and with git's global and system configuration off. It makes a new token when the one it holds ends within the longest network timeout and a margin, both named constants.
+- [ ] **`AppCredentials`**, a `HostCredentials` for one repository and one purpose, given the function that makes a token, the process's environment, the names to leave out and a clock. `environment()` returns the process's environment without the names in `model_env`, with `GH_TOKEN` and without every other name `gh` takes a token from (`GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN`, `GITHUB_ENTERPRISE_TOKEN`), and with git's global and system configuration off. It makes a new token when the one it holds ends within the longest network timeout and a margin, both named constants.
 - [ ] **Success criteria**:
   - [ ] The four checks pass.
 
@@ -75,7 +75,7 @@ status: not_started
 **Effort**: 2/5
 **Objective**: D5, the one place that removes secrets.
 
-- [ ] **`process/redacting_runner.py`** (new): a `CommandRunner` around another one, with a register of secret values that can grow. It replaces every value in stdout and stderr with a fixed mark. The register refuses a value shorter than a named minimum (8 characters), since replacing it would ruin the output.
+- [ ] **`process/redacting_runner.py`** (new): a `CommandRunner` around another one, with a register of secret values that can grow. It replaces every value in stdout and stderr with a fixed mark. The register refuses a value shorter than a named minimum (8 characters), since replacing it would ruin the output: a `ConfigError` naming the variable or the file, never the value.
 - [ ] `AppCredentials` puts each new token into the register before it is first used. The instance puts the lines of the key and the values of `model_env` there when it starts (Task 32).
 - [ ] **Tests** (`tests/test_redacting_runner.py`): a value in stdout, in stderr, twice, and added after the runner was made. Through a whole round with a recording runner: a check, the worker's last message, and `gh`'s stderr each print a secret, and the report, the log and the record comment do not hold it.
 - [ ] **Success criteria**:
@@ -172,7 +172,7 @@ status: not_started
 **Objective**: D6, the first two steps of Data Flow, and the shared `SettingsSource`.
 
 - [ ] **The host port**: `read_repository_pull_requests(host, owner, name, settings_path)`, one query for the settings file's text (None when there is none) and the open pull requests, oldest first, with what Data Flow step 1 lists. The two host doubles in `tests/support/` gain it.
-- [ ] **Record the responses** from `{name}`, names replaced: first without the file, then with it, after a pull request there that adds it is merged. The file stays, and Task 42 changes it.
+- [ ] **Record the responses** from `{name}`, names replaced: first without the file, then with it, after a pull request there that adds it is merged and its branch deleted. The file stays, and Task 43 changes it.
 - [ ] **`team_settings/shared_settings_source.py`** (new): a `SettingsSource`. Its writer is the app, without a host call. The team's file is read once for each poll or command, and the poll gives the one it already has.
 - [ ] A repository that is not under `[shared.repositories]` is refused before any host call.
 - [ ] **Tests**: both reads from the recordings, more than one page, the bound; a missing, an invalid and a changed file; that a pull request's own version of the file is never read.
@@ -201,8 +201,9 @@ status: not_started
 - [ ] A shared instance gives, for a repository and a purpose, one `GitHubHost` and one `Workspace` with the same credentials, kept for later calls. The workspace also gets the app's commit identity (Task 24), read once at startup, and the values of `model_env`. The runner is the one of Task 22.
 - [ ] It empties `jobs/` at startup, under the run lock, so that a killed job's home does not stay when its pull request never has another.
 - [ ] It keeps the `[app]` and `model_env` it started with, and has the check that a configuration read later still has them (D1).
-- [ ] An instance for one person starts as in part 1, in the same order.
-- [ ] **Tests** (`tests/test_instance.py`): each refusal and its order, with no host call before the isolation check; two repositories get different credentials; a changed `[app]` and a changed `model_env`; a file that cannot be read counts as one person's; a commit through its workspace carries the app's name.
+- [ ] An instance for one person starts as in part 1, in the same order. `findings`, `end` and `report` of one still build it without a worker user and without reading the file first: only what a command needs is asked for, so nothing fails earlier than today.
+- [ ] The lines of the key and the values of `model_env` go into the register of Task 22 before anything is started.
+- [ ] **Tests** (`tests/test_instance.py`): each refusal and its order, with no host call before the isolation check; two repositories get different credentials; a changed `[app]` and a changed `model_env`; a file that cannot be read counts as one person's; a commit through its workspace carries the app's name; a line of the key that a command prints is replaced.
 - [ ] **`tests/container/`**: a key file the worker can read is refused, and so is a shared configuration as root with no worker user named.
 - [ ] **Success criteria**:
   - [ ] The four checks pass. Commands still refuse a shared file.
@@ -214,7 +215,7 @@ status: not_started
 **Objective**: D9. It comes before the pass, so that no commit exists in which other people's jobs run without a limit.
 
 - [ ] **`errors.py`**: `WorkLimitError`.
-- [ ] **`work_limit.py`** (new): reads and writes `work-starts.json` under the run lock, with the format of API Contracts. It is replaced by renaming a temporary file, so a run killed during the write leaves the old one. A file that cannot be read or written is a `WorkLimitError` naming it.
+- [ ] **`work_limit.py`** (new): reads and writes `work-starts.json` under the run lock, with the format of API Contracts. It is replaced by renaming `work-starts.json.tmp`, so a run killed during the write leaves the old one, and the next write replaces the temporary one. A file that cannot be read or written is a `WorkLimitError` that names it and says to delete it, after which the day's count starts again.
 - [ ] **A worker that counts:** wraps another one and writes the start down at its first call, before the model is called.
 - [ ] **Tests** (`tests/test_work_limit.py`): every line under "The limit" in the design's Test Cases that needs no pass, a kill between the write and the rename, two calls of one job counted once, and a job whose worker is never called.
 - [ ] **Success criteria**:
@@ -229,27 +230,38 @@ status: not_started
 - [ ] **`check_pull_request`** does not look at `viewer_permission` when the writer is an app (D4). A null one is tested, since that is what an app always gets.
 - [ ] **`read_round_context`** refuses settings that are not `FixSettings`, naming the mode. `findings` reads what it needs without that refusal: it works for `fix` and `list`, and for `off` says so and stops.
 - [ ] **`watch/attend_shared.py`** (new): given one pull request, its settings and what the instance has for its repository, it decides and does the work. It keeps nothing. Each job gets the counting worker of Task 33 around the process worker. At the limit a due job is not started and the answer says so, unless a person asked.
-- [ ] For now a `list` pull request gets an answer that the mode is not built. Task 39 replaces it.
-- [ ] **Tests** (`tests/test_attend_shared.py`): a due round, a crashed one, the end rule with `merge` true and false, `off`, an owner's own record (D4), and the limit reached, with and without a person asking.
+- [ ] For now a `list` pull request gets an answer that the mode is not built. Task 40 replaces it.
+- [ ] **Tests** (`tests/test_attend_shared.py`): a due round, a crashed one, the end rule with `merge` true and false, `off`, an owner's own record found among the comments already read (D4), and the limit reached, with and without a person asking.
 - [ ] **Success criteria**:
   - [ ] The four checks pass. No command calls it yet.
 
 **Commit**: `feat: do all the work for one pull request in one function`
 
-### Task 35: The shared pass and the commands
-**Effort**: 4/5
-**Objective**: Data Flow and D11. Only now does other people's code run.
+### Task 35: The shared pass
+**Effort**: 3/5
+**Objective**: Data Flow and D11.
 
 - [ ] **`watch/shared_watcher.py`** (new): the repositories in key order, Data Flow steps 1 to 5, through `attend_shared`. `off`, a fork and an unnamed bot are skipped with no further read.
 - [ ] **How `watch` gets there:** `watch_loop.watch` needs only something that announces, polls and says when it needs the next interval. `Watcher` and the shared one both are that, and the instance gives the right one. The check at startup that a repository is configured asks the instance too. For a shared one `announce` prints the host and the repositories of `[shared.repositories]`.
 - [ ] **`LineLabel`** gets D11's `list` and `skipped`. The author and the mode are added by the shared pass. Printing a line only when it changes, and forgetting one, is shared with `watcher.py` and not copied.
-- [ ] **`findings`, `respond` and `end`** work on a shared file, through the instance. `respond` calls `attend_shared` as a person asking, a dry run included, and so counts. `respond` and `end` refuse `off`; `end` refuses `list`.
-- [ ] **The refusal of Task 25** goes away, except for `report` (Task 40).
-- [ ] **The reports** name both when the writer is not the owner: whose Squadron threads count, who the agent writes as, and whose pull request it is.
+- [ ] **Tests** (`tests/test_shared_watcher.py`): each of D11's lines, printed once and again when it changes; the one line of a repository with no settings file and with an invalid one; `watch --once` over the loop, for both kinds. Commands still refuse a shared file.
 - [ ] **Success criteria**:
   - [ ] The four checks pass, with no line of an instance for one person changed.
 
-### Task 36: Tests for the shared pass
+**Commit**: `feat: go through a shared instance's repositories`
+
+### Task 36: The commands of a shared instance
+**Effort**: 3/5
+**Objective**: D11 for `watch`, `findings`, `respond` and `end`. Only now does other people's code run.
+
+- [ ] **`findings`, `respond` and `end`** work on a shared file, through the instance. `respond` calls `attend_shared` as a person asking, a dry run included, and so counts. `respond` and `end` refuse `off`; `end` refuses `list`.
+- [ ] **The refusal of Task 25** goes away, except for `report` (Task 41).
+- [ ] **The reports** name both when the writer is not the owner: whose Squadron threads count, who the agent writes as, and whose pull request it is.
+- [ ] **Tests**, in the command tests: `respond` and `end` on `off`, `end` on `list`, `findings` on each of the three; a `respond` and a dry one are each counted; the reports with a writer who is not the owner, and unchanged for one person.
+- [ ] **Success criteria**:
+  - [ ] The four checks pass.
+
+### Task 37: Tests for the shared pass
 **Effort**: 3/5
 
 - [ ] **`tests/test_watch_shared.py`** (new, split when it passes 300 lines), over a local origin, recording hosts and a scripted worker: every remaining line under "Roles" and "The limit" in the design's Test Cases; two authors in one repository, one on `fix` and one on `off`; merging with `merge` true, false and overridden by the person; the settings file missing, invalid and changed between polls.
@@ -262,7 +274,7 @@ status: not_started
 
 **Commit**: `feat: answer reviews on everyone's pull requests`
 
-### Task 37: A worker call that only reads
+### Task 38: A worker call that only reads
 **Effort**: 2/5
 **Objective**: D7's worker.
 
@@ -275,7 +287,7 @@ status: not_started
 
 **Commit**: `feat: add a worker call that only judges`
 
-### Task 38: The list comment
+### Task 39: The list comment
 **Effort**: 3/5
 **Objective**: D7's comment.
 
@@ -287,25 +299,25 @@ status: not_started
 
 **Commit**: `feat: add the list comment`
 
-### Task 39: The `list` mode
+### Task 40: The `list` mode
 **Effort**: 4/5
 **Objective**: D7 as a whole.
 
 - [ ] **`listing/decide_list.py`** (no I/O) and **`listing/run_list.py`** (new), with `ListContext`: when a list is due, the `started` comment before the model, the worktree with the `LIST` credentials, the check that the worker made no commit and changed nothing, and the result or the failure in the comment. Setup, own review and checks are not run.
 - [ ] When the start cannot be counted, the comment is put back as D7 says.
 - [ ] `attend_shared` runs it, and so do the poll and `respond`. A crashed round found on a `list` pull request is closed first.
-- [ ] **Tests** (`tests/test_run_list.py`, and the shared pass): every remaining line under "List" in the design's Test Cases. Over all of them: no setup, own-review or check command, no push, no thread reply, no resolve and no merge, and only the `LIST` credentials in any environment.
+- [ ] **Tests** (`tests/test_run_list.py`, and the shared pass): every remaining line under "List" in the design's Test Cases. The comment and, in Task 37's tests, the replies are written by the app's login. Over all of them: no setup, own-review or check command, no push, no thread reply, no resolve and no merge, and only the `LIST` credentials in any environment.
 - [ ] **Success criteria**:
   - [ ] The four checks pass.
 
 **Commit**: `feat: list the real findings for people who fix them themselves`
 
-### Task 40: The report and the container
+### Task 41: The report and the container
 **Effort**: 2/5
 **Objective**: D11's report, and the image.
 
 - [ ] **`measure.py`**, **`measure_report.py`**: on a shared instance, every author's pull requests opened in the last 90 days, said so in the report, with listed ones on their own line. The app is the writer. `list_pull_requests` can leave out the author and take a first day. The hint on merging names the team's settings file. For one person nothing changes.
-- [ ] **Tests**: the days, a listed pull request, the search matching more than it returns, and that no refusal of a shared file is left in any command.
+- [ ] **Tests**: the days, the app's records on two authors' pull requests, a listed pull request, the search matching more than it returns, and that no refusal of a shared file is left in any command.
 - [ ] **Build the image and run its `test` stage** (walkthrough step 3), every container test of both parts among them. The refusal without a worker user is also checked outside a container, as that step says.
 - [ ] **Success criteria**:
   - [ ] The four checks pass, and the container tests pass with none skipped.
@@ -314,7 +326,7 @@ If Docker does not answer on this machine, run the stage as part 1's Task 18 say
 
 **Commit**: `feat: report on a shared instance`
 
-### Task 41: Documentation
+### Task 42: Documentation
 **Effort**: 2/5
 **Objective**: The design's documentation criteria.
 
@@ -328,7 +340,7 @@ If Docker does not answer on this machine, run the stage as part 1's Task 18 say
 
 **Commit**: `docs: describe the shared instance`
 
-### Task 42: Walkthrough
+### Task 43: Walkthrough
 **Effort**: 2/5
 
 - [ ] **Steps 1 to 3** of the design's walkthrough, with the output written there where it differs.

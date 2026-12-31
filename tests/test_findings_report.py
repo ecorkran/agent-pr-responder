@@ -5,13 +5,13 @@ from agent_pr_responder.errors import RoundRecordError
 from agent_pr_responder.findings import select_findings
 from agent_pr_responder.findings_report import render_findings_report
 from agent_pr_responder.host.port import (
-    Operator,
     PullRequest,
     PullRequestState,
     RepositoryPermission,
     ReviewThread,
     ThreadComment,
 )
+from agent_pr_responder.participants import Participants
 from agent_pr_responder.review_state import ReviewState
 from agent_pr_responder.round_context import RoundContext
 from agent_pr_responder.round_record import (
@@ -27,7 +27,7 @@ from tests.support.config_text import repository_config
 
 REF = PullRequestRef("github.com", "cli", "cli", 15081)
 REVIEWER = "copilot-pull-request-reviewer"
-OPERATOR = Operator("github.com", "operator-login")
+PARTICIPANTS = Participants("github.com", "operator-login", "operator-login")
 CREATED = datetime(2026, 11, 17, 17, 25, 16, tzinfo=UTC)
 NO_RECORD = RoundRecordLookup(record=None, error=None, ignored_count=0, comment=None)
 
@@ -55,7 +55,7 @@ def state(
     context = RoundContext(
         ref=REF,
         repository=repository_config([REVIEWER]),
-        operator=OPERATOR,
+        participants=PARTICIPANTS,
         pull_request=PullRequest(
             REF,
             "https://github.com/cli/cli/pull/15081",
@@ -72,7 +72,7 @@ def state(
         ),
         round_record=lookup,
     )
-    return ReviewState(context, select_findings(threads, [REVIEWER], OPERATOR, REF))
+    return ReviewState(context, select_findings(threads, [REVIEWER], PARTICIPANTS, REF))
 
 
 def test_escapes_control_characters_and_crlf() -> None:
@@ -197,7 +197,7 @@ def test_squadron_findings_are_marked_and_the_operator_named() -> None:
     text = render_findings_report(
         state(
             [
-                thread("T1", comment(OPERATOR.login, marker)),
+                thread("T1", comment(PARTICIPANTS.writer, marker)),
                 thread("T2", comment(REVIEWER, "body")),
             ]
         )
@@ -206,4 +206,4 @@ def test_squadron_findings_are_marked_and_the_operator_named() -> None:
     headings = {line.split()[1]: line for line in text.splitlines() if line[:1] == "["}
     assert "[squadron]" in headings["T1"]
     assert "[squadron]" not in headings["T2"]
-    assert f"; Squadron threads by {OPERATOR.login})" in text
+    assert f"; Squadron threads by {PARTICIPANTS.writer})" in text

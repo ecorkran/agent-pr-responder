@@ -10,12 +10,13 @@ from agent_pr_responder.errors import (
     TargetError,
 )
 from agent_pr_responder.host.github import PAGE_SIZE, GitHubHost
-from agent_pr_responder.host.port import Operator
+from agent_pr_responder.participants import Participants
 from agent_pr_responder.review_state import (
     read_findings,
     read_review_state,
     read_round_context,
 )
+from agent_pr_responder.settings_source import ConfigSettingsSource
 from tests.support.config_text import section
 from tests.support.gh import REF, recorded_calls
 from tests.support.replaying_runner import ReplayingCommandRunner, failing_runner
@@ -30,11 +31,17 @@ def config_file(tmp_path: Path) -> Path:
     return path
 
 
+def settings_in(tmp_path: Path) -> ConfigSettingsSource:
+    return ConfigSettingsSource(config_file(tmp_path))
+
+
 def test_recorded_state(tmp_path: Path) -> None:
     runner = ReplayingCommandRunner(recorded_calls())
-    state = read_review_state(URL, config_file(tmp_path), GitHubHost(runner, PAGE_SIZE))
+    state = read_review_state(URL, settings_in(tmp_path), GitHubHost(runner, PAGE_SIZE))
     context = state.context
-    assert context.operator == Operator("github.com", "operator-login")
+    assert context.participants == Participants(
+        "github.com", "operator-login", "operator-login"
+    )
     assert context.pull_request.url == URL
     assert context.round_record.record is None and context.round_record.error is None
     assert len(state.selection.findings) == 2
@@ -66,7 +73,7 @@ def test_refused_before_any_host_call(
 ) -> None:
     host = GitHubHost(failing_runner(), PAGE_SIZE)
     with pytest.raises(error):
-        read_review_state(url, make_path(tmp_path), host)
+        read_review_state(url, ConfigSettingsSource(make_path(tmp_path)), host)
 
 
 def test_context_makes_the_viewer_pull_request_and_comment_reads(
@@ -74,10 +81,12 @@ def test_context_makes_the_viewer_pull_request_and_comment_reads(
 ) -> None:
     runner = ReplayingCommandRunner(recorded_calls()[:3])
     context = read_round_context(
-        URL, config_file(tmp_path), GitHubHost(runner, PAGE_SIZE)
+        URL, settings_in(tmp_path), GitHubHost(runner, PAGE_SIZE)
     )
     assert context.ref == REF
-    assert context.operator == Operator("github.com", "operator-login")
+    assert context.participants == Participants(
+        "github.com", "operator-login", "operator-login"
+    )
     assert context.pull_request.url == URL
     assert context.round_record.record is None
     assert context.repository.reviewers == ["copilot-pull-request-reviewer"]
@@ -87,7 +96,7 @@ def test_context_makes_the_viewer_pull_request_and_comment_reads(
 def test_findings_make_only_the_threads_read(tmp_path: Path) -> None:
     context = read_round_context(
         URL,
-        config_file(tmp_path),
+        settings_in(tmp_path),
         GitHubHost(ReplayingCommandRunner(recorded_calls()[:3]), PAGE_SIZE),
     )
     runner = ReplayingCommandRunner(recorded_calls()[3:])

@@ -12,10 +12,7 @@ from agent_pr_responder.errors import IsolationError
 from agent_pr_responder.process import OsUser, SubprocessCommandRunner
 from agent_pr_responder.worker_user.check_isolation import check_worker_isolation
 from agent_pr_responder.workspace import build_isolated_env
-from agent_pr_responder.workspace.workspace_paths import (
-    isolated_gh_dir,
-    isolated_git_config,
-)
+from agent_pr_responder.workspace.workspace_paths import JobPaths
 
 ROOT_HOME = Path("/root")
 PRIVATE_MODE = 0o700
@@ -27,8 +24,8 @@ def check(
 ) -> None:
     env = build_isolated_env(
         {"PATH": "/usr/bin:/bin"},
-        isolated_gh_dir(state_parent),
-        isolated_git_config(state_parent),
+        JobPaths(state_parent).gh_config_dir,
+        JobPaths(state_parent).git_config,
         worker_user,
     )
     check_worker_isolation(SubprocessCommandRunner(), worker_user, env, hidden, shared)

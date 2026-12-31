@@ -3,7 +3,7 @@ import os
 import pytest
 
 from agent_pr_responder.errors import CommandStartError, CommandTimedOutError, HostError
-from agent_pr_responder.host.gh_calls import GH_TIMEOUT_SECONDS
+from agent_pr_responder.host.gh_runner import GH_TIMEOUT_SECONDS
 from agent_pr_responder.host.github import PAGE_SIZE, GitHubHost
 from agent_pr_responder.host.github_queries import (
     PULL_REQUEST_QUERY,

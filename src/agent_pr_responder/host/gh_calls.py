@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -12,19 +11,19 @@ from pydantic import BaseModel, ValidationError
 
 from agent_pr_responder.errors import HostError, HostWriteError, TargetError
 from agent_pr_responder.host.call_kind import READ_CALL, CallKind
+from agent_pr_responder.host.gh_runner import GhRunner
 from agent_pr_responder.host.github_responses import (
     Connection,
     GraphQLResponse,
     RepositoryData,
 )
-from agent_pr_responder.process import GH_ENV_OVERRIDES, CommandResult, CommandRunner
+from agent_pr_responder.process import CommandResult
 from agent_pr_responder.target import PullRequestRef, parse_pull_request_url
 from agent_pr_responder.validation_message import describe_validation_error
 
 logger = logging.getLogger(__name__)
 
 MAX_PAGES = 10
-GH_TIMEOUT_SECONDS = 60
 
 
 def build_argv(
@@ -39,21 +38,15 @@ def build_argv(
     return argv
 
 
-def gh_env() -> dict[str, str]:
-    """Return the parent's environment with prompts, banners and colour off."""
-    return {**os.environ, **GH_ENV_OVERRIDES}
-
-
 def read_call[ResponseT: BaseModel](
-    runner: CommandRunner, argv: list[str], read_name: str, model: type[ResponseT]
+    gh: GhRunner, argv: list[str], read_name: str, model: type[ResponseT]
 ) -> ResponseT:
     """Run one `gh` read and check its response against `model`.
 
     Raises:
         HostError: the read failed or its response does not match the query.
     """
-    result = runner.run(argv, timeout=GH_TIMEOUT_SECONDS, env=gh_env())
-    return read_response(result, read_name, model, READ_CALL)
+    return read_response(gh.run(argv), read_name, model, READ_CALL)
 
 
 def read_response[ResponseT: BaseModel](

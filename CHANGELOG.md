@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Renamed from `agent-review` to `agent-pr-responder`: the package, the command, `~/.config/agent-pr-responder`, `~/.local/state/agent-pr-responder` and `AGENT_PR_RESPONDER_WORKER_USER`. An existing configuration must be moved by hand, and a container or `watch` started under the old name must be stopped first, or two agents answer the same pull requests. Round records written under the old name are still read.
 - `squadron-ai` pinned to 0.26.15 (was 0.24.38). On macOS and on Linux 6.12 or later, the worker can stop only processes it started, and cannot use `sudo`; elsewhere it logs one warning.
+- The git index and the worker's isolated `gh` and git configuration are one set for each pull request, under `jobs/` in the state directory, removed after every run. The old `index` and `isolation/` there are unused and can be deleted. The startup check covers `jobs/` too.
 - Command runner: working directory, stdin text, and the child's process group killed however a command ends.
 - `respond` takes the run lock before any host call; a real round also needs `user.name` and `user.email` in git's global configuration. `HOME` must be set.
 - Git calls on a worktree name their repository and build the index afresh, so a worker that rewrites `.git`, `commondir` or the index cannot change what is committed.

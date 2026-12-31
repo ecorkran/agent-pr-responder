@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
 
 from agent_pr_responder.host import github_queries
-from agent_pr_responder.process import CommandResult
+from agent_pr_responder.process import GH_ENV_OVERRIDES, CommandResult
 from agent_pr_responder.target import PullRequestRef
 from tests.support.replaying_runner import ExpectedCall, load_fixture
 
@@ -15,6 +16,11 @@ REF = PullRequestRef("github.com", "cli", "cli", 15081)
 def result(stdout: str, returncode: int = 0, stderr: str = "") -> CommandResult:
     """Return a `gh` result."""
     return CommandResult(returncode, stdout, stderr)
+
+
+def gh_env() -> dict[str, str]:
+    """The environment of a `gh` call signed in by the process's environment."""
+    return {**os.environ, **GH_ENV_OVERRIDES}
 
 
 def viewer_argv(host: str = "github.com") -> list[str]:

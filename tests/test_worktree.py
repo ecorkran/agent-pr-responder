@@ -6,10 +6,13 @@ from pathlib import Path
 import pytest
 
 from agent_pr_responder.errors import WorkspaceError
+from agent_pr_responder.host.credentials import EnvironmentCredentials
 from agent_pr_responder.process import SubprocessCommandRunner
 from agent_pr_responder.workspace import Worktree, build_isolated_env
 from agent_pr_responder.workspace.admin_dir import read_admin_dir
 from tests.support.git_repos import CloneAndWorktree, git, make_clone_and_worktree
+from tests.support.recording_runner import RecordingRunner
+from tests.support.round_setup import real_worktree
 from tests.support.workspace_setup import parent_environment, write_global_config
 
 RUNNER = SubprocessCommandRunner()
@@ -35,7 +38,9 @@ def worktree(repos: CloneAndWorktree, tmp_path: Path) -> Worktree:
         tmp_path / "index",
         RUNNER,
         env,
-        parent_env=parent_environment(write_global_config(tmp_path)),
+        credentials=EnvironmentCredentials(
+            parent_environment(write_global_config(tmp_path))
+        ),
         run_as=None,
     )
 
@@ -131,3 +136,16 @@ def test_deleted_worktree_is_a_workspace_error(worktree: Worktree) -> None:
     shutil.rmtree(worktree.path)
     with pytest.raises(WorkspaceError, match="not a directory"):
         worktree.tree_id()
+
+
+def test_the_models_sign_in_is_added_only_when_asked_for(tmp_path: Path) -> None:
+    runner = RecordingRunner()
+    worktree, _ = real_worktree(tmp_path, runner, {"MODEL_SIGN_IN": "secret"})
+    isolated = dict(worktree.env)
+
+    worktree.run(["true"], timeout=10, with_model_env=True)
+    worktree.run(["true"], timeout=10)
+
+    with_it, without_it = runner.calls
+    assert with_it.env == {**isolated, "MODEL_SIGN_IN": "secret"}
+    assert without_it.env == worktree.env == isolated

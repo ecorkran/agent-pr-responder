@@ -59,7 +59,7 @@ def _round_number(run: RoundRun) -> int:
 
 def _header(run: RoundRun) -> str:
     context = run.context
-    pull_request, operator = context.pull_request, context.operator
+    pull_request, participants = context.pull_request, context.participants
     round_ = f"{_round_number(run)} of {context.repository.round_limit}"
     if run.written is None:
         round_ += "   (dry run: nothing is written to the host)"
@@ -74,7 +74,8 @@ def _header(run: RoundRun) -> str:
                 f"{escape(pull_request.head_ref)} @ {escape(pull_request.head_sha)}",
             ),
             labelled(
-                "Operator", f"{escape(operator.login)} on {escape(operator.host)}"
+                "Operator",
+                f"{escape(participants.writer)} on {escape(participants.host)}",
             ),
             labelled("Round", round_),
             labelled("Findings", _findings_count(run)),

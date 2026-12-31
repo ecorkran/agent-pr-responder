@@ -12,12 +12,14 @@ from agent_pr_responder.errors import (
     CommandTimedOutError,
     WorkerError,
 )
+from agent_pr_responder.host.credentials import EnvironmentCredentials
 from agent_pr_responder.process import CommandResult
 from agent_pr_responder.worker.process_worker import ProcessWorker, child_argv
 from agent_pr_responder.workspace import Worktree, build_isolated_env
 from tests.support.replaying_runner import ExpectedCall, ReplayingCommandRunner
 
 CONFIG = WorkerConfig(profile="sdk", model="model-x", timeout_seconds=123)
+MODEL_ENV = {"MODEL_SIGN_IN": "for the worker"}
 RESPONSE = json.dumps({"final_message": "the answer"})
 
 
@@ -40,8 +42,9 @@ def worktree_for(
         tmp_path / "index",
         runner,
         env,
-        parent_env=env,
+        credentials=EnvironmentCredentials(env),
         run_as=None,
+        model_env=MODEL_ENV,
     )
     return worktree, runner
 
@@ -60,9 +63,10 @@ def test_call_passes_request_and_returns_final_message(tmp_path: Path) -> None:
         "prompt": "the prompt",
     }
     assert call.cwd == tmp_path / "wt"
-    assert call.env == build_isolated_env(
+    isolated = build_isolated_env(
         {"PATH": "/bin"}, tmp_path / "gh", tmp_path / "gitconfig", None
     )
+    assert call.env == {**isolated, **MODEL_ENV}
 
 
 @pytest.mark.parametrize(
