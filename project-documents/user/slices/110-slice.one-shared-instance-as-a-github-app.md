@@ -430,7 +430,7 @@ The agent runs every step. Steps 4 to 8 need a real app's key and a model creden
    ```
    Every command exits 0. With the configuration of one person, `agent-pr-responder findings` on that pull request prints the saved output.
 
-   Result: every command exits 0, 1504 tests pass and 33 container tests are skipped here. `findings` on three pull requests, `watch --once --dry-run` and `report` print the same on `main` and on the branch.
+   Result: every command exits 0, 1518 tests pass and 38 container tests are skipped here. `findings` on three pull requests, `watch --once --dry-run` and `report` print the same on `main` and on the branch.
 
 2. **The settings file.**
    ```bash
@@ -448,7 +448,7 @@ The agent runs every step. Steps 4 to 8 need a real app's key and a model creden
    ```
    The container tests pass, including the ones D10 adds. Outside a container, `HOME={scratch}/home uv run agent-pr-responder watch --once`, with a shared configuration in that home, is refused for having no worker user.
 
-   Result: 33 container tests pass, none skipped, on a GitHub runner, because Docker does not answer on the development machine. The refusal is as written and exits 1.
+   Result: 38 container tests pass, none skipped, on a GitHub runner, because Docker does not answer on the development machine. The refusal is as written and exits 1.
 
 4. **Set up the instance** with `docs/shared-instance.md`: the key, the model's variables, and `{name}` with `daily_jobs = 20`. Add the settings file to `{name}` through a pull request there and merge it: `reviewers = ["github-actions"]`, whose reviews the scratch repository's `review.yml` workflow posts (used since slice 102), `respond = "list"` under `[defaults]`, `round_limit = 2`, and the checks of its `checks.yml`.
 

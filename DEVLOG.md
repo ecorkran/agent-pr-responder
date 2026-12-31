@@ -11,7 +11,7 @@ Format: `## YYYYMMDD` followed by brief notes (1-3 lines per session). Update `d
 ---
 
 ## 20261231
-- Slice 110: the base merged to `main` (2a9fa05), and part 2, the shared instance, built on the slice branch (tasks 19 to 42): the app's sign-in, the two settings files, the job's own home, the daily limit, the shared pass, the `list` mode, the report and the guides. Container tests 33 passed on a GitHub runner. One live model call of the `list` kind changed nothing. Walkthrough steps 1 to 3 done; steps 4 to 8 wait for a GitHub App's key and a model account.
+- Slice 110: the base merged to `main` (2a9fa05), and part 2, the shared instance, built on the slice branch (tasks 19 to 42): the app's sign-in, the two settings files, the job's own home, the daily limit, the shared pass, the `list` mode, the report and the guides. Suite 1518 passed, 38 skipped; container tests 38 passed on a GitHub runner; code review CONCERNS, all six findings fixed. One live model call of the `list` kind changed nothing. Walkthrough steps 1 to 3 done; steps 4 to 8 wait for a GitHub App's key and a model account.
 - The settings file is on the scratch repository's `main` since its pull request 25.
 
 ## 20261230
