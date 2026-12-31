@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from dataclasses import replace
 
-from agent_pr_responder.errors import AgentPrResponderError
+from agent_pr_responder.errors import AgentPrResponderError, WorkLimitError
 from agent_pr_responder.host.port import HostPort
 from agent_pr_responder.round.command_outcome import CommandOutcome
 from agent_pr_responder.round.hand_off import record_hand_off
@@ -46,7 +46,11 @@ def answer_in_worktree(
     worker: Worker,
     lock: RunLock,
 ) -> RoundRun:
-    """Prepare and write the round; any failure is recorded as a hand-off."""
+    """Prepare and write the round; any failure is recorded as a hand-off.
+
+    Raises:
+        WorkLimitError: the round could not be counted; nothing was written.
+    """
     context = run.context
     repository, pull_request = context.repository, context.pull_request
     setup: CommandOutcome | None = None
@@ -76,6 +80,11 @@ def answer_in_worktree(
                     pushes_bring_review=brings_review,
                     written=real.written,
                 )
+    except WorkLimitError:
+        # Not a hand-off: the model was not called and nothing is written yet,
+        # so the review stays due for when jobs can be counted again.
+        logger.exception("round %d was not started", started.number)
+        raise
     except AgentPrResponderError as error:
         # A deliberate exception to the re-raise rule (design D8): the round
         # started, so its end is recorded and the error returned in `failure`.

@@ -15,6 +15,8 @@ class Worker(Protocol):
         """Return the final message.
 
         Raises:
-            WorkerError: the call failed; nothing else is raised.
+            WorkerError: the call failed.
+            WorkLimitError: a worker that counts could not count the call, and
+                the model was not called. Nothing else is raised.
         """
         ...

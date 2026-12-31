@@ -85,3 +85,7 @@ class PushFailedError(AgentPrResponderError):
 
 class IsolationError(AgentPrResponderError):
     """The worker user is missing, refused, or can reach what it must not."""
+
+
+class WorkLimitError(AgentPrResponderError):
+    """The jobs started today cannot be counted, so none may be started."""

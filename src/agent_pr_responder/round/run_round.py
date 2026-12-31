@@ -68,7 +68,8 @@ def run_round(
         (the lock is held, or no commit identity), RoundRefusedError (also the
         unattended refusals of `check_unattended_round`), the host and command
         errors of the reads, and HostWriteError from closing a
-        crashed round or recording a review with nothing to answer. In a dry
+        crashed round or recording a review with nothing to answer, and
+        WorkLimitError where `worker` counts what it starts. In a dry
         run also FindingError and the errors of preparing the round.
     """
     with workspace.run_lock() as lock:

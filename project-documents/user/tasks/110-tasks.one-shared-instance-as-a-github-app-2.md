@@ -215,12 +215,12 @@ status: in_progress
 **Effort**: 3/5
 **Objective**: D9. It comes before the pass, so that no commit exists in which other people's jobs run without a limit.
 
-- [ ] **`errors.py`**: `WorkLimitError`.
-- [ ] **`work_limit.py`** (new): reads and writes `work-starts.json` under the run lock, with the format of API Contracts. It is replaced by renaming `work-starts.json.tmp`, so a run killed during the write leaves the old one, and the next write replaces the temporary one. A file that cannot be read or written is a `WorkLimitError` that names it and says to delete it, after which the day's count starts again.
-- [ ] **A worker that counts:** wraps another one and writes the start down at its first call, before the model is called.
-- [ ] **Tests** (`tests/test_work_limit.py`): every line under "The limit" in the design's Test Cases that needs no pass, a kill between the write and the rename, two calls of one job counted once, and a job whose worker is never called.
-- [ ] **Success criteria**:
-  - [ ] The four checks pass.
+- [x] **`errors.py`**: `WorkLimitError`.
+- [x] **`work_limit.py`** (new): reads and writes `work-starts.json` under the run lock, with the format of API Contracts. It is replaced by renaming `work-starts.json.tmp`, so a run killed during the write leaves the old one, and the next write replaces the temporary one. A file that cannot be read or written is a `WorkLimitError` that names it and says to delete it, after which the day's count starts again.
+- [x] **A worker that counts:** wraps another one and writes the start down at its first call, before the model is called.
+- [x] **Tests** (`tests/test_work_limit.py`): every line under "The limit" in the design's Test Cases that needs no pass, a kill between the write and the rename, two calls of one job counted once, and a job whose worker is never called.
+- [x] **Success criteria**:
+  - [x] The four checks pass.
 
 **Commit**: `feat: count the jobs started per repository per day`
 

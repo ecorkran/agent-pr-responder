@@ -12,6 +12,7 @@ from agent_pr_responder.process import CommandRunner
 from agent_pr_responder.round import RoundRun, run_round
 from agent_pr_responder.round_record import Round, RoundState
 from agent_pr_responder.settings_source import ConfigSettingsSource, SettingsSource
+from agent_pr_responder.worker import Worker
 from agent_pr_responder.workspace import CommitIdentity
 from tests.support.config_text import section
 from tests.support.host_setup import (
@@ -47,12 +48,25 @@ class RunStage:
         unattended: bool = False,
         now: Callable[[], datetime] = fixed_clock,
     ) -> RoundRun:
+        return self.run_with(
+            self.worker, dry_run=dry_run, unattended=unattended, now=now
+        )
+
+    def run_with(
+        self,
+        worker: Worker,
+        *,
+        dry_run: bool = False,
+        unattended: bool = False,
+        now: Callable[[], datetime] = fixed_clock,
+    ) -> RoundRun:
+        """Run a round with another worker than the stage's own."""
         return run_round(
             RUN_URL,
             self.settings,
             self.host,
             self.local.workspace,
-            self.worker,
+            worker,
             now,
             dry_run=dry_run,
             unattended=unattended,
