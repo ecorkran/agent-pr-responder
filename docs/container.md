@@ -3,13 +3,15 @@ docType: guide
 project: agent-pr-responder
 slice: one-person-per-instance-in-a-container
 dateCreated: 20261202
-dateUpdated: 20261202
+dateUpdated: 20261231
 status: complete
 ---
 
 # Running agent-pr-responder in a container
 
-This runs one agent-pr-responder for one person in a Docker container. It is **not a shared service for a team**: it is one container per person, on that person's own machine or a LAN machine, using that person's GitHub sign-in.
+This runs one agent-pr-responder for one person in a Docker container, on that person's own machine or a LAN machine, using that person's GitHub sign-in.
+
+For one instance that serves a team, follow [shared-instance.md](shared-instance.md). It uses the same image, with these differences: it signs in as a GitHub App, so there is no `gh` sign-in and no git identity (section 4); the model's sign-in comes from the environment and is not given to the setup and check commands; each job gets an empty home, so no `/home/worker` volume is mounted and a `providers.toml` there is not read; and it does not start without the worker user.
 
 You need Docker, a `config.toml` that already works on a plain machine, and a GitHub account signed in with `gh` on the host (for the commands below that copy it) or able to sign in from the container.
 

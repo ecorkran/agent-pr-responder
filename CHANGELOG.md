@@ -31,6 +31,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A startup check in `respond` and `watch` that the worker user cannot read or enter the sign-ins, the configuration or the home directory, and cannot write the state directory; a failure is an `error:` line naming the path, before any host call.
 - The worker user's processes are ended (group kill, then every process of that user) at the start and the end of every run, so nothing the worker leaves behind outlives the round.
 - A review posted by `sq review pr --post --inline` under the operator's login is answered like an allowed reviewer's: its threads are findings (marked `[squadron]`) and it starts one round.
+- One shared instance for a team, signed in as a GitHub App (`[app]` and `[shared]` in the configuration): it answers the reviews on everyone's pull requests in the listed repositories, and its comments and commits carry its own name. It needs the container's worker user. See `docs/shared-instance.md`. Not yet tried with a real app.
+- A settings file in each repository, `.github/agent-pr-responder.toml`, where each person chooses `respond = "off"`, `"list"` or `"fix"`, whether to merge, a model and standing instructions. See `docs/team-settings.md`.
+- The `list` mode: one comment with the real findings, and no other change. `docs/list-with-your-agent.md` has a prompt that lets your own agent fix them.
+- `agent-pr-responder check-settings <file>` checks a repository's settings file.
+- `daily_jobs`: how many rounds and lists may start per repository in 24 hours.
 
 ### Changed
 - Renamed from `agent-review` to `agent-pr-responder`: the package, the command, `~/.config/agent-pr-responder`, `~/.local/state/agent-pr-responder` and `AGENT_PR_RESPONDER_WORKER_USER`. An existing configuration must be moved by hand, and a container or `watch` started under the old name must be stopped first, or two agents answer the same pull requests. Round records written under the old name are still read.

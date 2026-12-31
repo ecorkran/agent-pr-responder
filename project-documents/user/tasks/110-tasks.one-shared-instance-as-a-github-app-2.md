@@ -332,13 +332,13 @@ If Docker does not answer on this machine, run the stage as part 1's Task 18 say
 **Effort**: 2/5
 **Objective**: The design's documentation criteria.
 
-- [ ] **`docs/shared-instance.md`** (new): making the app and its permissions, the key, the model account, the server and its `docker run`, what is logged, moving a repository from a person's own instance, that Copilot must review each push or `round_limit` be 1, and that it is for one team whose members trust each other until slice 111.
-- [ ] **`docs/team-settings.md`** (new): one page for a teammate. The three modes, merging, instructions, the model, and how to change them.
-- [ ] **`docs/list-with-your-agent.md`** (new): the prompt to save as a command.
-- [ ] **`docs/container.md`**: where a shared instance differs. **`README.md`**: the shared instance is no longer only planned. **`CHANGELOG.md`**.
-- [ ] No page names a real organization, host, app or person.
-- [ ] **Success criteria**:
-  - [ ] Every command in the pages was run or is marked as needing the app's key, and every link resolves.
+- [x] **`docs/shared-instance.md`** (new): making the app and its permissions, the key, the model account, the server and its `docker run`, what is logged, moving a repository from a person's own instance, that Copilot must review each push or `round_limit` be 1, and that it is for one team whose members trust each other until slice 111.
+- [x] **`docs/team-settings.md`** (new): one page for a teammate. The three modes, merging, instructions, the model, and how to change them.
+- [x] **`docs/list-with-your-agent.md`** (new): the prompt to save as a command.
+- [x] **`docs/container.md`**: where a shared instance differs. **`README.md`**: the shared instance is no longer only planned. **`CHANGELOG.md`**.
+- [x] No page names a real organization, host, app or person.
+- [x] **Success criteria**:
+  - [x] Every command in the pages was run or is marked as needing the app's key, and every link resolves.
 
 **Commit**: `docs: describe the shared instance`
 

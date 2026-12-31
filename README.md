@@ -10,6 +10,8 @@ It does not write reviews. It answers the ones something else wrote.
 
 ## What it will and won't do
 
+These are the rules when you run it for yourself. [For a team](docs/shared-instance.md), each person chooses what happens to their own pull requests.
+
 - **It acts only on pull requests you opened,** in repositories you list, and only on reviews by the logins you name. The exception is a [Squadron](https://github.com/ecorkran/squadron) review posted under your own login, which it always answers. It refuses pull requests from forks.
 - **It never merges unless you turn that on.** Without `merge_method`, a pull request that passes is only recorded as ready.
 - **It never force-pushes.**
@@ -71,10 +73,12 @@ The state of each pull request is kept in one comment on it, so the agent knows 
 ## More
 
 - [Running it in a container](docs/container.md)
+- [One instance for a team](docs/shared-instance.md), as a GitHub App. New, and not yet tried with a real app
+- [Settings for you and your team](docs/team-settings.md), the page for teammates
 - [First day on a GitHub Enterprise host](docs/first-day-ghe.md)
 - [Changelog](CHANGELOG.md)
 
-**Planned:** one shared instance for a team, running as a GitHub App, where each person chooses whether it fixes their pull requests, only lists the real findings, or stays out. The design is in [slice 110](project-documents/user/slices/110-slice.one-shared-instance-as-a-github-app.md).
+**Planned:** keeping several teams apart on one shared instance.
 
 ## Development
 
