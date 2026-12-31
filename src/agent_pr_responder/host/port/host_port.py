@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Protocol
 
 from agent_pr_responder.host.port.listed_pull_request import ListedPullRequest
@@ -30,11 +31,17 @@ class HostPort(Protocol):
         ...
 
     def list_pull_requests(
-        self, host: str, owner: str, name: str, author_login: str
+        self,
+        host: str,
+        owner: str,
+        name: str,
+        author_login: str | None,
+        opened_since: date | None = None,
     ) -> list[ListedPullRequest]:
         """Return every pull request `author_login` opened in `owner/name`.
 
-        Every state; the repository is one on `host`.
+        Every state; the repository is one on `host`. Without an author it is
+        everybody's, and with a day only what was opened on it or later.
         """
         ...
 

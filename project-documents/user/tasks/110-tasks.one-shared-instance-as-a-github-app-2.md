@@ -318,11 +318,11 @@ status: in_progress
 **Effort**: 2/5
 **Objective**: D11's report, and the image.
 
-- [ ] **`measure.py`**, **`measure_report.py`**: on a shared instance, every author's pull requests opened in the last 90 days, said so in the report, with listed ones on their own line. The app is the writer. `list_pull_requests` can leave out the author and take a first day. The hint on merging names the team's settings file. For one person nothing changes.
-- [ ] **Tests**: the days, the app's records on two authors' pull requests, a listed pull request, the search matching more than it returns, and that no refusal of a shared file is left in any command.
-- [ ] **Build the image and run its `test` stage** (walkthrough step 3), every container test of both parts among them. The refusal without a worker user is also checked outside a container, as that step says.
-- [ ] **Success criteria**:
-  - [ ] The four checks pass, and the container tests pass with none skipped.
+- [x] **`measure.py`**, **`measure_report.py`**: on a shared instance, every author's pull requests opened in the last 90 days, said so in the report, with listed ones on their own line. The app is the writer. `list_pull_requests` can leave out the author and take a first day. The hint on merging names the team's settings file. For one person nothing changes.
+- [x] **Tests**: the days, the app's records on two authors' pull requests, a listed pull request, the search matching more than it returns, and that no refusal of a shared file is left in any command.
+- [x] **Build the image and run its `test` stage** (walkthrough step 3), every container test of both parts among them. The refusal without a worker user is also checked outside a container, as that step says.
+- [x] **Success criteria**:
+  - [x] The four checks pass, and the container tests pass with none skipped.
 
 If Docker does not answer on this machine, run the stage as part 1's Task 18 says.
 

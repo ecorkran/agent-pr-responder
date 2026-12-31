@@ -27,7 +27,6 @@ from agent_pr_responder.host.port import MergeMethod
 
 REPOSITORIES_KEY = "repositories"
 APP_KEY = "app"
-SHARED_NOT_BUILT = f"the configuration has [{SHARED_KEY}]: that is not built yet"
 
 
 class Config(BaseModel):
@@ -115,7 +114,9 @@ class Config(BaseModel):
             ConfigError: the file is a shared instance's.
         """
         if self.repositories is None:
-            raise ConfigError(SHARED_NOT_BUILT)
+            raise ConfigError(
+                f"the configuration has [{SHARED_KEY}] and no [{REPOSITORIES_KEY}]"
+            )
         return self.repositories
 
     def shared_instance(self) -> tuple[AppConfig, SharedConfig]:

@@ -7,6 +7,7 @@ from pathlib import Path
 from agent_pr_responder.config import merge_method_hint
 from agent_pr_responder.measure import Measure
 from agent_pr_responder.report_layout import labelled, listed
+from agent_pr_responder.team_settings import team_merge_hint
 from agent_pr_responder.terminal_escape import escape_control_characters as escape
 
 NOTHING_REVIEWED = "no pull request was reviewed"
@@ -24,6 +25,8 @@ def render_measure_report(measure: Measure, config_path: Path) -> str:
     if measure.sections_without_merge:
         hints = [
             merge_method_hint(section, config_path)
+            if measure.opened_since is None
+            else team_merge_hint(section)
             for section in measure.sections_without_merge
         ]
         sections.append(listed("Not merging passing pull requests:", hints))
@@ -31,8 +34,17 @@ def render_measure_report(measure: Measure, config_path: Path) -> str:
 
 
 def _counts(measure: Measure) -> str:
+    covers: list[str] = []
+    listed_apart: list[str] = []
+    if measure.opened_since is not None:
+        since = measure.opened_since.isoformat()
+        covers = [labelled("Covers", f"pull requests by anyone, opened since {since}")]
+        listed_apart = [
+            labelled("Listed", f"{measure.listed}  (left to people, not in the share)")
+        ]
     return "\n".join(
         [
+            *covers,
             labelled("Reviewed", str(measure.reviewed)),
             labelled("Handed", str(measure.handed_to_person)),
             labelled("Ended outside", str(measure.ended_outside)),
@@ -40,6 +52,7 @@ def _counts(measure: Measure) -> str:
             labelled("Merged", str(measure.merged)),
             labelled("In loop", str(measure.in_loop)),
             labelled("Share", _share(measure)),
+            *listed_apart,
         ]
     )
 

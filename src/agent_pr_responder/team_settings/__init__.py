@@ -19,6 +19,7 @@ from agent_pr_responder.team_settings.team_file import (
     PersonSettings,
     RespondMode,
     TeamFile,
+    team_merge_hint,
 )
 
 __all__ = [
@@ -34,4 +35,5 @@ __all__ = [
     "parse_team_file",
     "read_team_file",
     "resolve_settings",
+    "team_merge_hint",
 ]

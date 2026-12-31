@@ -221,7 +221,17 @@ def test_a_repository_that_is_not_served_is_refused(make: Make) -> None:
     assert host.calls == []
 
 
-def test_report_is_still_refused(make: Make) -> None:
-    outcome = make(FIX_TEXT).run("report")
-    assert outcome.exit_code == 1
-    assert "that is not built yet" in outcome.stderr
+def test_report_counts_everybody(make: Make) -> None:
+    commands = make(FIX_TEXT)
+    commands.due()
+    assert commands.run("watch", "--once").exit_code == 0
+
+    outcome = commands.run("report")
+
+    assert outcome.exit_code == 0, outcome.stderr
+    assert "Covers        pull requests by anyone, opened since 2026-09-01\n" in (
+        outcome.stdout
+    )
+    assert "Reviewed      1\n" in outcome.stdout
+    assert ".github/agent-pr-responder.toml" in outcome.stdout
+    assert "config.toml" not in outcome.stdout

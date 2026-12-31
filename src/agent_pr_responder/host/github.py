@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
+from datetime import date
 
 from pydantic import BaseModel
 
@@ -111,11 +112,16 @@ class GitHubHost:
         return read_open_pull_requests(self._gh, self._page_size, host)
 
     def list_pull_requests(
-        self, host: str, owner: str, name: str, author_login: str
+        self,
+        host: str,
+        owner: str,
+        name: str,
+        author_login: str | None,
+        opened_since: date | None = None,
     ) -> list[ListedPullRequest]:
-        """Return every pull request `author_login` opened in `owner/name`."""
+        """Return every pull request opened in `owner/name` by an author or anyone."""
         return read_authored_pull_requests(
-            self._gh, self._page_size, host, owner, name, author_login
+            self._gh, self._page_size, host, owner, name, author_login, opened_since
         )
 
     def read_repository_pull_requests(

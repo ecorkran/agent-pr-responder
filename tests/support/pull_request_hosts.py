@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 from agent_pr_responder.config import repository_key
@@ -26,6 +27,7 @@ from tests.support.recording_host import (
     HostCall,
     HostMethod,
     RecordingHost,
+    listing_arguments,
     listing_of,
     open_listing_of,
     record_call,
@@ -102,7 +104,12 @@ class PullRequestHosts:
         return record_call(self.calls, self.failures, call, listed)
 
     def list_pull_requests(
-        self, host: str, owner: str, name: str, author_login: str
+        self,
+        host: str,
+        owner: str,
+        name: str,
+        author_login: str | None,
+        opened_since: date | None = None,
     ) -> list[ListedPullRequest]:
         def listed() -> list[ListedPullRequest]:
             return [
@@ -114,7 +121,8 @@ class PullRequestHosts:
             ]
 
         call = HostCall(
-            HostMethod.LIST_PULL_REQUESTS, (host, owner, name, author_login)
+            HostMethod.LIST_PULL_REQUESTS,
+            listing_arguments(host, owner, name, author_login, opened_since),
         )
         return record_call(self.calls, self.failures, call, listed)
 

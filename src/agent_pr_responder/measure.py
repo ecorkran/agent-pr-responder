@@ -3,19 +3,22 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import date
 from enum import StrEnum
 from pathlib import Path
 
 from agent_pr_responder.config import load_config
 from agent_pr_responder.errors import RoundRecordError
-from agent_pr_responder.host.port import HostPort, PullRequestState
+from agent_pr_responder.host.port import HostPort, ListedPullRequest, PullRequestState
 from agent_pr_responder.participants import Participants
 from agent_pr_responder.round import CRASHED_ROUND_REASON
 from agent_pr_responder.round_record import (
     OutcomeResult,
     Round,
     RoundRecord,
+    RoundRecordLookup,
     RoundState,
     find_round_record,
 )
@@ -91,6 +94,10 @@ class Measure:
     # Configured repository keys with no `merge_method`, in the section or at
     # the top of the file, sorted. A section set to "none" chose not to merge.
     sections_without_merge: tuple[str, ...]
+    # A shared instance's: what was only listed, for people to fix, and the first
+    # day counted. None for one person, whose measure is complete.
+    listed: int = 0
+    opened_since: date | None = None
 
     @property
     def reviewed(self) -> int:
@@ -114,6 +121,57 @@ class Measure:
         return (self.handed_to_person + self.ended_outside) / self.reviewed
 
 
+class MeasureCount:
+    """Counts how pull requests stand, one at a time."""
+
+    def __init__(self) -> None:
+        """Start with none."""
+        self._counts = dict.fromkeys(Ending, 0)
+        self._handed: list[tuple[str, str]] = []
+        self._unreadable: list[tuple[str, RoundRecordError]] = []
+
+    def add(self, listed: ListedPullRequest, lookup: RoundRecordLookup) -> bool:
+        """Count a pull request by its round record; False when it has no round."""
+        if lookup.error is not None:
+            self.add_unreadable(listed, lookup.error)
+            return True
+        if lookup.record is None or not lookup.record.rounds:
+            return False
+        ending = classify_ending(lookup.record, listed.state)
+        if ending is Ending.HANDED_TO_PERSON:
+            try:
+                reason = latest_hand_off_reason(lookup.record, listed.state)
+            except RoundRecordError as error:
+                # The classification stands, so the pull request counts as
+                # handed; the missing reason is listed with the unreadable
+                # records, and one bad record does not stop the report.
+                logger.exception("the hand-off of %s has no reason", listed.url)
+                self.add_unreadable(listed, error)
+            else:
+                self._handed.append((listed.url, reason))
+        self._counts[ending] += 1
+        return True
+
+    def add_unreadable(
+        self, listed: ListedPullRequest, error: RoundRecordError
+    ) -> None:
+        """List a pull request whose record cannot be read."""
+        self._unreadable.append((listed.url, error))
+
+    def measure(self, sections_without_merge: Iterable[str]) -> Measure:
+        """What was counted."""
+        return Measure(
+            handed_to_person=self._counts[Ending.HANDED_TO_PERSON],
+            ready=self._counts[Ending.READY],
+            merged=self._counts[Ending.MERGED],
+            ended_outside=self._counts[Ending.ENDED_OUTSIDE],
+            in_loop=self._counts[Ending.IN_LOOP],
+            handed=tuple(self._handed),
+            unreadable=tuple(self._unreadable),
+            sections_without_merge=tuple(sorted(sections_without_merge)),
+        )
+
+
 def collect_measure(config_path: Path, host: HostPort) -> Measure:
     """List each configured repository's pull requests and count how each stands.
 
@@ -123,9 +181,7 @@ def collect_measure(config_path: Path, host: HostPort) -> Measure:
     """
     repositories = load_config(config_path).personal_repositories()
     by_host: dict[str, Participants] = {}
-    counts = dict.fromkeys(Ending, 0)
-    handed: list[tuple[str, str]] = []
-    unreadable: list[tuple[str, RoundRecordError]] = []
+    count = MeasureCount()
     for key in sorted(repositories):
         host_name, owner, name = key.split("/")
         if host_name not in by_host:
@@ -137,37 +193,8 @@ def collect_measure(config_path: Path, host: HostPort) -> Measure:
             host_name, owner, name, participants.writer
         ):
             ref = parse_pull_request_url(listed.url)
-            lookup = find_round_record(host.read_comments(ref), participants)
-            if lookup.error is not None:
-                unreadable.append((listed.url, lookup.error))
-                continue
-            if lookup.record is None or not lookup.record.rounds:
-                continue
-            ending = classify_ending(lookup.record, listed.state)
-            if ending is Ending.HANDED_TO_PERSON:
-                try:
-                    reason = latest_hand_off_reason(lookup.record, listed.state)
-                except RoundRecordError as error:
-                    # The classification stands, so the pull request counts as
-                    # handed; the missing reason is listed with the unreadable
-                    # records, and one bad record does not stop the report.
-                    logger.exception("the hand-off of %s has no reason", listed.url)
-                    unreadable.append((listed.url, error))
-                else:
-                    handed.append((listed.url, reason))
-            counts[ending] += 1
-    return Measure(
-        handed_to_person=counts[Ending.HANDED_TO_PERSON],
-        ready=counts[Ending.READY],
-        merged=counts[Ending.MERGED],
-        ended_outside=counts[Ending.ENDED_OUTSIDE],
-        in_loop=counts[Ending.IN_LOOP],
-        handed=tuple(handed),
-        unreadable=tuple(unreadable),
-        sections_without_merge=tuple(
-            sorted(k for k, s in repositories.items() if s.merge_method is None)
-        ),
-    )
+            count.add(listed, find_round_record(host.read_comments(ref), participants))
+    return count.measure(k for k, s in repositories.items() if s.merge_method is None)
 
 
 def _last(record: RoundRecord) -> Round:

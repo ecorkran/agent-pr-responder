@@ -15,7 +15,6 @@ from agent_pr_responder.config import (
     load_config,
     repository_key,
 )
-from agent_pr_responder.config.config import SHARED_NOT_BUILT
 from agent_pr_responder.end import EndRun, end_pull_request
 from agent_pr_responder.errors import (
     ConfigError,
@@ -45,6 +44,7 @@ from agent_pr_responder.review_state import (
     read_settings,
 )
 from agent_pr_responder.settings_source import FixSettings, describe_no_round
+from agent_pr_responder.shared_measure import collect_shared_measure
 from agent_pr_responder.target import (
     RepositoryRef,
     clone_url,
@@ -195,8 +195,9 @@ class SharedInstance:
         )
 
     def measure(self) -> Measure:
-        """What `report` counts: refused, until every author can be counted."""
-        raise ConfigError(SHARED_NOT_BUILT)
+        """What `report` counts: everybody's recent pull requests."""
+        app, service = self.load_config().shared_instance()
+        return collect_shared_measure(app, service, self._reading_host, self._now())
 
     def watcher(
         self, worker: Worker, echo: Callable[[str], None], *, dry_run: bool

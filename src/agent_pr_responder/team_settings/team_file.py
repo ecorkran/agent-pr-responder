@@ -136,3 +136,13 @@ class TeamFile(BaseModel):
         if problems:
             raise ValueError("; ".join(problems))
         return self
+
+
+def team_merge_hint(repository: str) -> str:
+    """How a team has its passing pull requests merged."""
+    values = ", ".join(f'"{method}"' for method in MergeMethod)
+    return (
+        f"to merge passing pull requests of {repository}, set {MERGE_METHOD_KEY} "
+        f"(one of {values}) in its {SETTINGS_PATH}, and merge = true for whoever "
+        "wants it"
+    )

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
+from datetime import date
 from enum import StrEnum
 from pathlib import Path
 
@@ -63,7 +64,11 @@ WRITE_METHODS = frozenset(
 
 
 def listing_of(
-    pull_request: PullRequest, host: str, owner: str, name: str, author_login: str
+    pull_request: PullRequest,
+    host: str,
+    owner: str,
+    name: str,
+    author_login: str | None,
 ) -> list[ListedPullRequest]:
     """The pull request as a listing gives it, if the repository (any case) matches."""
     ref = pull_request.ref
@@ -72,9 +77,21 @@ def listing_of(
         owner.lower(),
         name.lower(),
     )
-    if same_repository and pull_request.author_login == author_login:
+    if same_repository and author_login in (None, pull_request.author_login):
         return [ListedPullRequest(pull_request.url, pull_request.state)]
     return []
+
+
+def listing_arguments(
+    host: str,
+    owner: str,
+    name: str,
+    author_login: str | None,
+    opened_since: date | None,
+) -> tuple[object, ...]:
+    """The arguments of a listing, the day only where one was given."""
+    asked = (host, owner, name, author_login)
+    return asked if opened_since is None else (*asked, opened_since)
 
 
 def open_listing_of(pull_request: PullRequest) -> list[OpenPullRequest]:
@@ -205,13 +222,20 @@ class RecordingHost:
         return self._call(HostMethod.LIST_OPEN_PULL_REQUESTS, (host,), listed)
 
     def list_pull_requests(
-        self, host: str, owner: str, name: str, author_login: str
+        self,
+        host: str,
+        owner: str,
+        name: str,
+        author_login: str | None,
+        opened_since: date | None = None,
     ) -> list[ListedPullRequest]:
         def listed() -> list[ListedPullRequest]:
             return list(listing_of(self.pull_request, host, owner, name, author_login))
 
         return self._call(
-            HostMethod.LIST_PULL_REQUESTS, (host, owner, name, author_login), listed
+            HostMethod.LIST_PULL_REQUESTS,
+            listing_arguments(host, owner, name, author_login, opened_since),
+            listed,
         )
 
     def read_repository_pull_requests(
