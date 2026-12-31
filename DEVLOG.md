@@ -2,13 +2,16 @@
 docType: devlog
 project: review-agent
 dateCreated: 20261123
-dateUpdated: 20261230
+dateUpdated: 20261231
 ---
 
 # Development Log
 A lightweight, append-only record of development activity. Newest entries first.
 Format: `## YYYYMMDD` followed by brief notes (1-3 lines per session). Update `dateUpdated` whenever you add an entry.
 ---
+
+## 20261231
+- Pinned `squadron-ai==0.26.17` (PR 3 of the public repository, review PASS). Suite 1150 passed, 24 skipped; worker child run live on macOS: file fixed.
 
 ## 20261230
 - Slice 110: tasks written (pipeline P5, run `run-20261230-p5-7b70a533`) in two files, and part 1, the base, built on the slice branch: participants, host credentials, one directory for each job, the workspace's credentials and commit identity, the settings source, the instance. One person's behavior is unchanged. Suite 1150 passed, 23 skipped; container tests 23 passed on a GitHub runner; code review PASS; one real round on scratch pull request 24. Part 2, the shared instance, not started.
