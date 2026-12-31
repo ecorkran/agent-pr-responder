@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from agent_pr_responder.config import WorkerConfig
+from agent_pr_responder.worker import WorkerCallKind
 from agent_pr_responder.workspace import Worktree
 
 Edit = Callable[[Path], None]
@@ -24,15 +25,23 @@ class Step:
 
 @dataclass
 class ScriptedWorker:
-    """Plays its steps in order and records every prompt and model."""
+    """Plays its steps in order and records each prompt, model and kind."""
 
     steps: list[Step]
     prompts: list[str] = field(default_factory=list[str])
     models: list[str] = field(default_factory=list[str])
+    kinds: list[WorkerCallKind] = field(default_factory=list[WorkerCallKind])
 
-    def call(self, prompt: str, worktree: Worktree, config: WorkerConfig) -> str:
+    def call(
+        self,
+        prompt: str,
+        worktree: Worktree,
+        config: WorkerConfig,
+        kind: WorkerCallKind,
+    ) -> str:
         self.prompts.append(prompt)
         self.models.append(config.model)
+        self.kinds.append(kind)
         if len(self.prompts) > len(self.steps):
             raise AssertionError(f"unexpected worker call {len(self.prompts)}")
         step = self.steps[len(self.prompts) - 1]

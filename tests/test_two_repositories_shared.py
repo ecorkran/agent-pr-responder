@@ -19,6 +19,7 @@ from agent_pr_responder import shared_instance as shared_instance_module
 from agent_pr_responder.config import WorkerConfig
 from agent_pr_responder.process import CommandResult, OsUser
 from agent_pr_responder.target import RepositoryRef
+from agent_pr_responder.worker import WorkerCallKind
 from agent_pr_responder.workspace import Worktree
 from tests.support.app_api import SLUG
 from tests.support.fake_github import FakeGitHub, FakeRepository
@@ -88,9 +89,15 @@ class Workers:
         default_factory=lambda: {m: MarkedWorker(m) for m in (FIRST, SECOND)}
     )
 
-    def call(self, prompt: str, worktree: Worktree, config: WorkerConfig) -> str:
+    def call(
+        self,
+        prompt: str,
+        worktree: Worktree,
+        config: WorkerConfig,
+        kind: WorkerCallKind,
+    ) -> str:
         mark = FIRST if FIRST in prompt else SECOND
-        return self.by_mark[mark].call(prompt, worktree, config)
+        return self.by_mark[mark].call(prompt, worktree, config, kind)
 
 
 def team_file(mark: str) -> str:

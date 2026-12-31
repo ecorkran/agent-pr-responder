@@ -21,6 +21,8 @@ from typing import TYPE_CHECKING
 
 from agent_pr_responder.encoding import TEXT_ENCODING
 from agent_pr_responder.errors import WorkerError
+from agent_pr_responder.listing.list_prompt import LIST_INSTRUCTIONS
+from agent_pr_responder.worker.call_kind import WorkerCallKind
 from agent_pr_responder.worker.prompt import WORKER_INSTRUCTIONS
 from agent_pr_responder.worker.worker_request import WorkerRequest
 from agent_pr_responder.worker.worker_response import WorkerResponse
@@ -35,9 +37,17 @@ AGENT_NAME = "agent-pr-responder-worker"
 SENDER_NAME = "agent-pr-responder"
 PERMISSION_MODE = "bypassPermissions"
 CREDENTIAL_ADDITIONS: dict[str, object] = {"hooks": [], "mode": "client"}
-TOOLS_BY_PROVIDER_TYPE: dict[str, tuple[str, ...]] = {
-    "sdk": ("read_file", "list_files", "grep", "write_file", "edit_file", "bash"),
+READING_TOOLS = ("read_file", "list_files", "grep")
+TOOLS_BY_KIND: dict[WorkerCallKind, tuple[str, ...]] = {
+    WorkerCallKind.FIX: (*READING_TOOLS, "write_file", "edit_file", "bash"),
+    WorkerCallKind.LIST: READING_TOOLS,
 }
+INSTRUCTIONS_BY_KIND: dict[WorkerCallKind, str] = {
+    WorkerCallKind.FIX: WORKER_INSTRUCTIONS,
+    WorkerCallKind.LIST: LIST_INSTRUCTIONS,
+}
+# With these the model has the listed tools and no others.
+SUPPORTED_PROVIDER_TYPES = frozenset({"sdk"})
 WATCHDOG_INTERVAL_SECONDS = 1.0
 STDOUT_FD = 1
 STDERR_FD = 2
@@ -93,11 +103,10 @@ async def run_agent(
     )
     loaded = load_provider(request.profile)
     provider_type = loaded.profile.provider
-    declared = TOOLS_BY_PROVIDER_TYPE.get(provider_type)
-    if declared is None:
+    if provider_type not in SUPPORTED_PROVIDER_TYPES:
         raise WorkerError(f"provider type {provider_type!r} is not supported yet")
     tools, reason = resolve_effective_tools(
-        list(declared), model_allows_tools=True, suppressed=False
+        list(TOOLS_BY_KIND[request.kind]), model_allows_tools=True, suppressed=False
     )
     if reason is not None or not tools:
         raise WorkerError(
@@ -108,7 +117,7 @@ async def run_agent(
         agent_type=provider_type,
         provider=provider_type,
         model=request.model,
-        instructions=WORKER_INSTRUCTIONS,
+        instructions=INSTRUCTIONS_BY_KIND[request.kind],
         use_default_system_prompt=True,
         base_url=loaded.profile.base_url,
         cwd=str(worktree),

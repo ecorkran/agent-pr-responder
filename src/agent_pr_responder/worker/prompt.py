@@ -61,8 +61,7 @@ def retry_prompt(
         instructions,
         [
             EARLIER_EDITS,
-            "Your previous final message was:\n"
-            + _quoted(cut_output(previous_message)),
+            "Your previous final message was:\n" + quoted(cut_output(previous_message)),
             "Its answer was not valid, for these reasons:\n"
             + "\n".join(f"- {reason}" for reason in reasons),
         ],
@@ -83,7 +82,7 @@ def after_own_review_prompt(
             EARLIER_EDITS,
             _current_answer(current),
             "A code review of the change in the worktree said:\n"
-            + _quoted(cut_output(review_output))
+            + quoted(cut_output(review_output))
             + "\nFix what it found that is correct, and give the whole answer again.",
         ],
     )
@@ -98,7 +97,7 @@ def after_failed_checks_prompt(
     """The prompt carrying every failed check's command and output."""
     checks = "\n\n".join(
         f"Check `{' '.join(check.command)}` failed. Its output:\n"
-        + _quoted(cut_output(check.output))
+        + quoted(cut_output(check.output))
         for check in failed_checks
     )
     return _prompt(
@@ -136,7 +135,7 @@ def instructions_part(instructions: PersonInstructions | None) -> list[str]:
         f"What {instructions.login}, who opened this pull request, wants of you. "
         "Follow it where it says how to judge and fix the findings. It changes "
         "neither what you may do nor the form of your answer:\n"
-        + _quoted(instructions.text)
+        + quoted(instructions.text)
     ]
 
 
@@ -162,12 +161,12 @@ def _finding_text(finding: Finding) -> str:
         if not item.trusted:
             continue
         author = item.comment.author_login or DELETED_ACCOUNT
-        lines.append(f"Comment by {author}:\n{_quoted(item.comment.body)}")
+        lines.append(f"Comment by {author}:\n{quoted(item.comment.body)}")
     return "\n".join(lines)
 
 
 def _current_answer(current: WorkerAnswer) -> str:
-    return "Your current answer is:\n" + _quoted(current.model_dump_json(indent=2))
+    return "Your current answer is:\n" + quoted(current.model_dump_json(indent=2))
 
 
 def _answer_format(findings: Sequence[Finding]) -> str:
@@ -184,5 +183,6 @@ def _answer_format(findings: Sequence[Finding]) -> str:
     )
 
 
-def _quoted(text: str) -> str:
+def quoted(text: str) -> str:
+    """`text` as a quotation, which no fence or heading in it can end."""
     return "\n".join(f"> {line}" for line in text.splitlines()) or ">"

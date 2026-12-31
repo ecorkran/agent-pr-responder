@@ -14,6 +14,7 @@ from agent_pr_responder.errors import (
 )
 from agent_pr_responder.host.credentials import EnvironmentCredentials
 from agent_pr_responder.process import CommandResult
+from agent_pr_responder.worker import WorkerCallKind
 from agent_pr_responder.worker.process_worker import ProcessWorker, child_argv
 from agent_pr_responder.workspace import Worktree, build_isolated_env
 from tests.support.replaying_runner import ExpectedCall, ReplayingCommandRunner
@@ -53,11 +54,15 @@ def test_call_passes_request_and_returns_final_message(tmp_path: Path) -> None:
     worktree, runner = worktree_for(
         tmp_path, ExpectedCall(child_argv(), CommandResult(0, RESPONSE, ""))
     )
-    assert ProcessWorker().call("the prompt", worktree, CONFIG) == "the answer"
+    assert (
+        ProcessWorker().call("the prompt", worktree, CONFIG, WorkerCallKind.FIX)
+        == "the answer"
+    )
     (call,) = runner.calls
     assert call.timeout == 123
     assert call.stdin_text is not None
     assert json.loads(call.stdin_text) == {
+        "kind": "fix",
         "profile": "sdk",
         "model": "model-x",
         "prompt": "the prompt",
@@ -83,7 +88,7 @@ def test_failures_carry_the_end_of_stderr(
 ) -> None:
     worktree, _ = worktree_for(tmp_path, ExpectedCall(child_argv(), result))
     with pytest.raises(WorkerError, match=message) as raised:
-        ProcessWorker().call("p", worktree, CONFIG)
+        ProcessWorker().call("p", worktree, CONFIG, WorkerCallKind.FIX)
     assert result.stderr.splitlines()[-1] in str(raised.value)
 
 
@@ -101,5 +106,5 @@ def test_runner_errors_become_worker_errors(
 ) -> None:
     worktree, _ = worktree_for(tmp_path, ExpectedCall(child_argv(), error=error))  # type: ignore[arg-type]
     with pytest.raises(WorkerError) as raised:
-        ProcessWorker().call("p", worktree, CONFIG)
+        ProcessWorker().call("p", worktree, CONFIG, WorkerCallKind.FIX)
     assert raised.value.__cause__ is error

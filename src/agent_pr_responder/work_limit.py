@@ -13,7 +13,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, TypeAdapter, Validati
 from agent_pr_responder.config import WorkerConfig
 from agent_pr_responder.encoding import TEXT_ENCODING
 from agent_pr_responder.errors import WorkLimitError
-from agent_pr_responder.worker import Worker
+from agent_pr_responder.worker import Worker, WorkerCallKind
 from agent_pr_responder.workspace import Worktree
 
 logger = logging.getLogger(__name__)
@@ -113,7 +113,13 @@ class CountingWorker:
         self._count = count
         self._counted = False
 
-    def call(self, prompt: str, worktree: Worktree, config: WorkerConfig) -> str:
+    def call(
+        self,
+        prompt: str,
+        worktree: Worktree,
+        config: WorkerConfig,
+        kind: WorkerCallKind,
+    ) -> str:
         """Count the job, unless it is, then call the worker.
 
         Raises:
@@ -123,4 +129,4 @@ class CountingWorker:
         if not self._counted:
             self._count()
             self._counted = True
-        return self._worker.call(prompt, worktree, config)
+        return self._worker.call(prompt, worktree, config, kind)

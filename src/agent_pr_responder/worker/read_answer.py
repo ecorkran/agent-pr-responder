@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from agent_pr_responder.findings import Finding
 from agent_pr_responder.round_record import Verdict
@@ -28,30 +28,46 @@ def read_answer(
     Fenced blocks are tried from the last to the first, whatever their info
     strings, then the text from the first `{` to the last `}`.
     """
+    answer, problem = read_document(message, WorkerAnswer)
+    if answer is None:
+        return AnswerReading(None, (problem,))
+    return AnswerReading(answer, tuple(validate_answer(answer, findings, changed)))
+
+
+def read_document[DocumentT: BaseModel](
+    message: str, model: type[DocumentT]
+) -> tuple[DocumentT | None, str]:
+    """The last document in `message` that fits `model`, or None and why."""
     last_problem = "the message holds no JSON document"
     for candidate in _candidates(message):
         try:
-            answer = WorkerAnswer.model_validate_json(candidate)
+            return model.model_validate_json(candidate), ""
         except ValidationError as error:
             # Carried as the reason when no later candidate validates.
             last_problem = describe_validation_error(error)
-            continue
-        return AnswerReading(answer, tuple(validate_answer(answer, findings, changed)))
-    return AnswerReading(None, (f"no valid answer document: {last_problem}",))
+    return None, f"no valid answer document: {last_problem}"
+
+
+def check_thread_ids(
+    answered: Collection[str], findings: Sequence[Finding]
+) -> list[str]:
+    """Return what is missing from an answer, and what does not belong in it."""
+    expected = [finding.thread_id for finding in findings]
+    missing = [f"no entry for thread {i}" for i in expected if i not in answered]
+    unknown = [
+        f"entry for {i}, which is not a finding here"
+        for i in answered
+        if i not in expected
+    ]
+    return missing + unknown
 
 
 def validate_answer(
     answer: WorkerAnswer, findings: Sequence[Finding], changed: bool
 ) -> list[str]:
     """Return every reason the answer does not fit the findings and the change."""
-    reasons: list[str] = []
-    expected = [finding.thread_id for finding in findings]
-    for thread_id in expected:
-        if thread_id not in answer.findings:
-            reasons.append(f"no entry for thread {thread_id}")
+    reasons = check_thread_ids(answer.findings, findings)
     for thread_id, entry in answer.findings.items():
-        if thread_id not in expected:
-            reasons.append(f"entry for {thread_id}, which is not a finding here")
         if not entry.reply.strip():
             reasons.append(f"the reply for {thread_id} is empty")
         # A reply holding a marker, wherever it is, could pass for a Squadron review.

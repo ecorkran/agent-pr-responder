@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from agent_pr_responder.config import WorkerConfig
 from agent_pr_responder.errors import WorkerError
 from agent_pr_responder.process import RUNNER_ERRORS, stderr_tail
+from agent_pr_responder.worker.call_kind import WorkerCallKind
 from agent_pr_responder.worker.worker_request import WorkerRequest
 from agent_pr_responder.worker.worker_response import WorkerResponse
 from agent_pr_responder.workspace import Worktree
@@ -27,14 +28,20 @@ def child_argv() -> list[str]:
 class ProcessWorker:
     """Runs each call as a new child process through `worktree.run`."""
 
-    def call(self, prompt: str, worktree: Worktree, config: WorkerConfig) -> str:
+    def call(
+        self,
+        prompt: str,
+        worktree: Worktree,
+        config: WorkerConfig,
+        kind: WorkerCallKind,
+    ) -> str:
         """Run the child with the request on stdin; return its final message.
 
         Raises:
             WorkerError: the child could not run, failed, or answered badly.
         """
         request = WorkerRequest(
-            profile=config.profile, model=config.model, prompt=prompt
+            kind=kind, profile=config.profile, model=config.model, prompt=prompt
         )
         try:
             result = worktree.run(

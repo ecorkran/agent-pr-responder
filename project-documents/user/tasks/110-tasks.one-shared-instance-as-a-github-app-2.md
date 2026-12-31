@@ -279,12 +279,13 @@ status: in_progress
 **Effort**: 2/5
 **Objective**: D7's worker.
 
-- [ ] **`Worker.call`** and `WorkerRequest` get a kind, `fix` or `list`, without a default, so that every caller says which. The child takes the instructions and the tools from it: for `list`, `read_file`, `list_files` and `grep`.
-- [ ] **`listing/list_prompt.py`** and **`listing/list_answer.py`** (new package): the prompt with the person's instructions, the answer's schema, reading it as a round's answer is read, and the one retry.
-- [ ] **Tests**: the child's tools for each kind; the answer valid, with a missing and an unknown thread, not JSON, and valid only at the second try.
-- [ ] **One live call:** run `python -I -m agent_pr_responder.worker.child` in a new temporary git repository with a file that has a mistake and a request of kind `list` that names it. It exits 0, the answer reads as valid, and `git status --short` prints nothing. Note the result here.
-- [ ] **Success criteria**:
-  - [ ] The four checks pass.
+- [x] **`Worker.call`** and `WorkerRequest` get a kind, `fix` or `list`, without a default, so that every caller says which. The child takes the instructions and the tools from it: for `list`, `read_file`, `list_files` and `grep`.
+- [x] **`listing/list_prompt.py`** and **`listing/list_answer.py`** (new package): the prompt with the person's instructions, the answer's schema, reading it as a round's answer is read, and the one retry.
+- [x] **Tests**: the child's tools for each kind; the answer valid, with a missing and an unknown thread, not JSON, and valid only at the second try.
+- [x] **One live call:** run `python -I -m agent_pr_responder.worker.child` in a new temporary git repository with a file that has a mistake and a request of kind `list` that names it. It exits 0, the answer reads as valid, and `git status --short` prints nothing. Note the result here.
+  - Result (20261231, `claude-sonnet-5-5`): exit 0, the answer read as valid at the first try, `git status --short` empty. The finding also asked for a new file, and none was made.
+- [x] **Success criteria**:
+  - [x] The four checks pass.
 
 **Commit**: `feat: add a worker call that only judges`
 

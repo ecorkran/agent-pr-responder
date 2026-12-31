@@ -21,6 +21,7 @@ from agent_pr_responder.host.credentials import EnvironmentCredentials
 from agent_pr_responder.host.port import Operator, SubmittedReview
 from agent_pr_responder.round import run_round
 from agent_pr_responder.target import PullRequestRef
+from agent_pr_responder.worker import WorkerCallKind
 from agent_pr_responder.workspace import CommitIdentity, Workspace, Worktree
 from agent_pr_responder.workspace.workspace_paths import WorkspacePaths, jobs_dir
 from tests.support.config_text import repository_config
@@ -53,7 +54,13 @@ class MarkedWorker:
     mark: str
     prompts: list[str] = field(default_factory=list[str])
 
-    def call(self, prompt: str, worktree: Worktree, config: WorkerConfig) -> str:
+    def call(
+        self,
+        prompt: str,
+        worktree: Worktree,
+        config: WorkerConfig,
+        kind: WorkerCallKind,
+    ) -> str:
         self.prompts.append(prompt)
         worktree.run(
             ["true", f"worker-{self.mark}"],

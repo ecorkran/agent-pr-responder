@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from agent_pr_responder.config import WorkerConfig
+from agent_pr_responder.worker import WorkerCallKind
 from agent_pr_responder.workspace import Worktree
 from tests.support.config_text import REQUIRED_KEYS
 from tests.support.gh import (
@@ -79,7 +80,13 @@ class RejectingWorker:
     prompts: list[str] = field(default_factory=list[str])
     interrupt: bool = False
 
-    def call(self, prompt: str, worktree: Worktree, config: WorkerConfig) -> str:
+    def call(
+        self,
+        prompt: str,
+        worktree: Worktree,
+        config: WorkerConfig,
+        kind: WorkerCallKind,
+    ) -> str:
         self.prompts.append(prompt)
         if self.interrupt:
             raise KeyboardInterrupt

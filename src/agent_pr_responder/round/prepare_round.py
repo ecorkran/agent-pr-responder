@@ -28,7 +28,13 @@ from agent_pr_responder.round.round_commands import (
 )
 from agent_pr_responder.round.run_command import describe_result
 from agent_pr_responder.round.worker_call_reason import WorkerCallReason
-from agent_pr_responder.worker import Worker, WorkerAnswer, read_answer, validate_answer
+from agent_pr_responder.worker import (
+    Worker,
+    WorkerAnswer,
+    WorkerCallKind,
+    read_answer,
+    validate_answer,
+)
 from agent_pr_responder.worker.failed_check import FailedCheck
 from agent_pr_responder.worker.prompt import (
     after_failed_checks_prompt,
@@ -211,7 +217,9 @@ def _call_worker(state: _Round, reason: WorkerCallReason, prompt: str) -> str:
     state.calls.append(reason)
     number = len(state.calls)
     logger.info("worker: call %d (%s): started", number, reason.value)
-    message = state.worker.call(prompt, worktree, state.repository.worker)
+    message = state.worker.call(
+        prompt, worktree, state.repository.worker, WorkerCallKind.FIX
+    )
     changed = compare_clone_snapshots(before, worktree.clone_snapshot())
     if changed:
         raise WorkerError(f"the worker changed the clone: {', '.join(changed)}")

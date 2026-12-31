@@ -31,15 +31,19 @@ from squadron.providers.registry import get_provider
 from squadron.tools import resolve_effective_tools
 
 from agent_pr_responder.errors import WorkerError
+from agent_pr_responder.listing.list_prompt import LIST_INSTRUCTIONS
 from agent_pr_responder.worker import (
     WORKER_INSTRUCTIONS,
+    WorkerCallKind,
     WorkerRequest,
     WorkerResponse,
     child,
 )
 
 HARNESS = Path(__file__).parent / "support" / "worker_child_harness.py"
-REQUEST = WorkerRequest(profile="sdk", model="model-x", prompt="judge these")
+REQUEST = WorkerRequest(
+    kind=WorkerCallKind.FIX, profile="sdk", model="model-x", prompt="judge these"
+)
 GONE_BOUND_SECONDS = 8.0
 
 
@@ -108,12 +112,28 @@ def test_agent_config_holds_each_d7_value() -> None:
     assert config.permission_mode == "bypassPermissions"
     assert config.credentials["hooks"] == []
     assert config.credentials["mode"] == "client"
-    assert config.allowed_tools == list(child.TOOLS_BY_PROVIDER_TYPE["sdk"])
+    assert config.allowed_tools == [
+        "read_file",
+        "list_files",
+        "grep",
+        "write_file",
+        "edit_file",
+        "bash",
+    ]
     assert config.tools_suppressed_reason is None
     (message,) = provider.agent.received
     assert message.content == "judge these"
     assert message.recipients == [child.AGENT_NAME]
     assert message.message_type is MessageType.chat
+
+
+def test_a_call_that_judges_has_only_tools_that_read() -> None:
+    provider = StubProvider(StubAgent([StubMessage("done")]))
+    request = REQUEST.model_copy(update={"kind": WorkerCallKind.LIST})
+    asyncio.run(child.run_agent(request, Path("/work/tree"), loader(provider)))
+    (config,) = provider.configs
+    assert config.allowed_tools == ["read_file", "list_files", "grep"]
+    assert config.instructions == LIST_INSTRUCTIONS
 
 
 def test_final_message_is_last_non_blank_prose() -> None:
@@ -147,13 +167,15 @@ def test_unsupported_provider_type_raises() -> None:
 
 
 def test_emptied_tool_list_raises(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setitem(child.TOOLS_BY_PROVIDER_TYPE, "sdk", ())
+    monkeypatch.setitem(child.TOOLS_BY_KIND, WorkerCallKind.FIX, ())
     with pytest.raises(WorkerError, match="no tools"):
         run(StubProvider(StubAgent([])))
 
 
 def test_main_reads_non_ascii_prompt_from_stdin(tmp_path: Path) -> None:
-    request = WorkerRequest(profile="sdk", model="m", prompt="héllo → wörld")
+    request = WorkerRequest(
+        kind=WorkerCallKind.FIX, profile="sdk", model="m", prompt="héllo → wörld"
+    )
     completed = subprocess.run(
         [sys.executable, str(HARNESS), "echo"],
         input=request.model_dump_json().encode("utf-8"),
