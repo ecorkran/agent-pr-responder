@@ -7,12 +7,13 @@ from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
 from pathlib import Path
+from typing import Protocol
 
-from agent_pr_responder.errors import AgentPrResponderError, RoundRefusedError
+from agent_pr_responder.config import Config, repository_key
+from agent_pr_responder.errors import RoundRefusedError
 from agent_pr_responder.host.app_token import TokenPurpose
 from agent_pr_responder.host.port import PullRequestComment
 from agent_pr_responder.repository_access import RepositoryAccess
-from agent_pr_responder.respond_report import render_respond_report
 from agent_pr_responder.review_state import read_round_context
 from agent_pr_responder.round import RoundRun, run_round
 from agent_pr_responder.settings_source import (
@@ -21,12 +22,15 @@ from agent_pr_responder.settings_source import (
     OffSettings,
     SettingsSource,
 )
+from agent_pr_responder.target import RepositoryRef
+from agent_pr_responder.team_settings import SharedSettingsSource
 from agent_pr_responder.watch.attend_fix import (
     FixTools,
     end_or_idle,
     examine,
     run_due_round,
 )
+from agent_pr_responder.watch.attended import Attended, round_attended
 from agent_pr_responder.watch.line_labels import LineLabel
 from agent_pr_responder.work_limit import CountingWorker, JobKind, WorkStarts
 from agent_pr_responder.worker import Worker
@@ -50,12 +54,51 @@ class RepositoryWork:
     config_path: Path
 
 
-@dataclass(frozen=True)
-class Attended:
-    """What was done: a job's report and its failure, both None without a job."""
+class SharedWork(Protocol):
+    """What the work needs of the instance it runs in."""
 
-    report: str | None = None
-    failure: AgentPrResponderError | None = None
+    @property
+    def config_path(self) -> Path:
+        """The configuration file."""
+        ...
+
+    @property
+    def settings(self) -> SharedSettingsSource:
+        """The settings, read anew at each question."""
+        ...
+
+    @property
+    def starts(self) -> WorkStarts:
+        """The count of the jobs of a day."""
+        ...
+
+    def load_config(self) -> Config:
+        """The configuration as it is now, still fit for this instance."""
+        ...
+
+    def access(self, ref: RepositoryRef, purpose: TokenPurpose) -> RepositoryAccess:
+        """How one purpose reaches a repository."""
+        ...
+
+
+def repository_work(
+    instance: SharedWork,
+    ref: RepositoryRef,
+    daily_jobs: int,
+    worker: Worker,
+    now: Callable[[], datetime],
+) -> RepositoryWork:
+    """What `instance` has for the repository `ref`."""
+    return RepositoryWork(
+        key=repository_key(ref),
+        daily_jobs=daily_jobs,
+        settings=instance.settings,
+        access=partial(instance.access, ref),
+        worker=worker,
+        starts=instance.starts,
+        now=now,
+        config_path=instance.config_path,
+    )
 
 
 def attend_shared(
@@ -92,7 +135,7 @@ def attend_shared(
         context = read_round_context(url, known, tools.host)
         if context.owner_record is not None:
             raise RoundRefusedError(f"{url}: {_begun_by_owner(context.owner_record)}")
-        return _attended(_run_asked(url, tools, dry_run), dry_run=dry_run)
+        return round_attended(_run_asked(url, tools, dry_run), dry_run=dry_run)
     return _attend_fix(url, known, work, tools, say, dry_run=dry_run)
 
 
@@ -119,7 +162,7 @@ def _attend_fix(
     say(LineLabel.WOULD_RUN if dry_run else LineLabel.RUN, decision.explanation)
     if dry_run:
         return Attended()
-    return _attended(run_due_round(url, tools), dry_run=False)
+    return round_attended(run_due_round(url, tools), dry_run=False)
 
 
 def limit_reached(daily_jobs: int, waiting: str) -> str:
@@ -155,15 +198,6 @@ def _run_asked(url: str, tools: FixTools, dry_run: bool) -> RoundRun:
         dry_run=dry_run,
         unattended=False,
     )
-
-
-def _attended(run: RoundRun, *, dry_run: bool) -> Attended:
-    failure = run.failure
-    if failure is None and dry_run and run.prepared is not None:
-        # A real round records its failure and carries it; a dry run's is the
-        # one the preparation carried.
-        failure = run.prepared.failure
-    return Attended(render_respond_report(run), failure)
 
 
 def _begun_by_owner(record: PullRequestComment) -> str:

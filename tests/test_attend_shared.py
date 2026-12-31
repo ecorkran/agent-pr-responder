@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import timedelta
-from functools import partial
 from pathlib import Path
 
 import pytest
@@ -24,6 +23,7 @@ from agent_pr_responder.watch.attend_shared import (
     Attended,
     RepositoryWork,
     attend_shared,
+    repository_work,
 )
 from agent_pr_responder.work_limit import STARTS_FILE, JobKind
 from tests.support.end_rounds import finished_round
@@ -54,16 +54,7 @@ Said = list[tuple[LineLabel, str]]
 
 def work_of(stage: SharedStage) -> RepositoryWork:
     """What the instance has for the stage's repository."""
-    return RepositoryWork(
-        SHARED_REPOSITORY,
-        LIMIT,
-        stage.settings,
-        partial(stage.access, REF),
-        stage.worker,
-        stage.starts,
-        stage.clock.now,
-        stage.config_path,
-    )
+    return repository_work(stage, REF, LIMIT, stage.worker, stage.clock.now)
 
 
 def attend(

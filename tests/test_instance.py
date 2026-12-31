@@ -10,6 +10,7 @@ from agent_pr_responder.errors import WorkspaceError
 from agent_pr_responder.instance import Instance
 from agent_pr_responder.target import PullRequestRef, clone_url
 from tests.support.replaying_runner import failing_runner
+from tests.support.round_helpers import fixed_clock
 
 
 def test_building_an_instance_starts_no_command_and_needs_no_home(
@@ -17,7 +18,7 @@ def test_building_an_instance_starts_no_command_and_needs_no_home(
 ) -> None:
     monkeypatch.delenv("HOME")
 
-    instance = Instance(failing_runner())
+    instance = Instance(failing_runner(), fixed_clock)
 
     with pytest.raises(WorkspaceError, match="HOME is not set"):
         instance.plain_workspace()
@@ -28,7 +29,7 @@ def test_the_configuration_need_not_exist(
 ) -> None:
     monkeypatch.setenv("HOME", str(tmp_path))
 
-    instance = Instance(failing_runner())
+    instance = Instance(failing_runner(), fixed_clock)
 
     assert instance.config_path.is_relative_to(tmp_path)
     assert not instance.config_path.exists()

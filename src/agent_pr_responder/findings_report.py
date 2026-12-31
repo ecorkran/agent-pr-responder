@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import Counter
 
 from agent_pr_responder.findings import Finding, FindingComment
+from agent_pr_responder.report_layout import both_names, writer_lines
 from agent_pr_responder.review_state import ReviewState
 from agent_pr_responder.round_record import Round, RoundRecordLookup, Verdict
 from agent_pr_responder.terminal_escape import escape_control_characters as escape
@@ -16,6 +17,7 @@ COMMENT_INDENT = "    "
 BODY_INDENT = "        "
 MARK_OUTDATED = "[outdated]"
 MARK_ANSWERED = "[answered by the operator]"
+MARK_ANSWERED_BY = "[answered by {names}]"
 MARK_UNTRUSTED = "[not given to the worker]"
 MARK_SQUADRON = "[squadron]"
 NO_VALUE = "-"
@@ -24,11 +26,17 @@ NO_REVIEWERS = "nobody"
 
 def render_findings_report(state: ReviewState) -> str:
     """Return the whole report `findings` prints for `state`."""
+    participants = state.context.participants
+    answered_mark = (
+        MARK_ANSWERED
+        if participants.is_one_person
+        else MARK_ANSWERED_BY.format(names=both_names(participants))
+    )
     sections = [
         _header(state),
         _summary(state),
         *(
-            _finding(number, finding)
+            _finding(number, finding, answered_mark)
             for number, finding in enumerate(state.selection.findings, start=1)
         ),
     ]
@@ -53,10 +61,7 @@ def _header(state: ReviewState) -> str:
             "Head",
             f"{escape(pull_request.head_ref)} @ {escape(pull_request.head_sha)}",
         ),
-        _labelled(
-            "Operator",
-            f"{escape(participants.writer)} on {escape(participants.host)}",
-        ),
+        *writer_lines(participants),
         *_round_record_lines(context.round_record),
     ]
     ignored = context.round_record.ignored_count
@@ -99,10 +104,9 @@ def _summary(state: ReviewState) -> str:
     """The `Findings` line and, when threads were left out, the `Left out` line."""
     reviewers = ", ".join(map(escape, state.reviewers)) or NO_REVIEWERS
     count = len(state.selection.findings)
-    operator = escape(state.context.participants.writer)
     lines = [
         f"Findings: {count}   (unresolved threads started by: {reviewers}; "
-        f"Squadron threads by {operator})"
+        f"Squadron threads by {both_names(state.context.participants)})"
     ]
     excluded = state.selection.excluded
     if excluded:
@@ -115,7 +119,7 @@ def _summary(state: ReviewState) -> str:
     return "\n".join(lines)
 
 
-def _finding(number: int, finding: Finding) -> str:
+def _finding(number: int, finding: Finding, answered_mark: str) -> str:
     """One finding with every comment in full."""
     location = escape(finding.path)
     if finding.line is not None:
@@ -123,7 +127,7 @@ def _finding(number: int, finding: Finding) -> str:
     marks = [
         *[MARK_SQUADRON] * finding.from_squadron,
         *[MARK_OUTDATED] * finding.is_outdated,
-        *[MARK_ANSWERED] * finding.answered,
+        *[answered_mark] * finding.answered,
     ]
     heading = "  ".join([f"[{number}] {escape(finding.thread_id)}", location, *marks])
     lines = [heading, COMMENT_INDENT + escape(finding.url)]

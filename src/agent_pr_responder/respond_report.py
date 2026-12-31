@@ -8,7 +8,7 @@ from agent_pr_responder.config import RepositoryConfig
 from agent_pr_responder.errors import ChecksFailedError
 from agent_pr_responder.findings import Finding
 from agent_pr_responder.report_actions import actions_section
-from agent_pr_responder.report_layout import labelled
+from agent_pr_responder.report_layout import labelled, writer_lines
 from agent_pr_responder.round import (
     FIRST_ATTEMPT,
     SECOND_ATTEMPT,
@@ -59,7 +59,7 @@ def _round_number(run: RoundRun) -> int:
 
 def _header(run: RoundRun) -> str:
     context = run.context
-    pull_request, participants = context.pull_request, context.participants
+    pull_request = context.pull_request
     round_ = f"{_round_number(run)} of {context.repository.round_limit}"
     if run.written is None:
         round_ += "   (dry run: nothing is written to the host)"
@@ -73,10 +73,7 @@ def _header(run: RoundRun) -> str:
                 "Head",
                 f"{escape(pull_request.head_ref)} @ {escape(pull_request.head_sha)}",
             ),
-            labelled(
-                "Operator",
-                f"{escape(participants.writer)} on {escape(participants.host)}",
-            ),
+            *writer_lines(context.participants),
             labelled("Round", round_),
             labelled("Findings", _findings_count(run)),
         ]

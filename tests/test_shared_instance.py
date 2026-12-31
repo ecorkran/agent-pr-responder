@@ -216,7 +216,7 @@ def test_the_file_decides_which_kind_is_opened(
     monkeypatch.setenv(WORKER_USER_VARIABLE, "worker")
     monkeypatch.setattr(instance_module, "find_os_user", find_worker)
     monkeypatch.setattr(instance_module, "open_without_redirect", home.api.open)
-    assert isinstance(open_instance(home.runner), SharedInstance)
+    assert isinstance(open_instance(home.runner, home.now), SharedInstance)
 
 
 @pytest.mark.parametrize(
@@ -228,7 +228,7 @@ def test_any_other_file_is_one_persons_and_nothing_is_said(
     home.config.unlink()
     if text is not None:
         home.config.write_text(text, encoding="utf-8")
-    assert isinstance(open_instance(home.runner), Instance)
+    assert isinstance(open_instance(home.runner, home.now), Instance)
     assert home.runner.calls == [] and not caplog.records
 
 
@@ -238,5 +238,5 @@ def test_a_shared_file_with_no_worker_user_is_refused(
     monkeypatch.setattr(os, "geteuid", lambda: 1000)
     monkeypatch.delenv(WORKER_USER_VARIABLE, raising=False)
     with pytest.raises(IsolationError, match="runs other people's code"):
-        open_instance(home.runner)
+        open_instance(home.runner, home.now)
     assert home.runner.calls == []

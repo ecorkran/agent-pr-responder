@@ -51,11 +51,12 @@ def state(
     threads: list[ReviewThread],
     lookup: RoundRecordLookup = NO_RECORD,
     author: str | None = "babakks",
+    participants: Participants = PARTICIPANTS,
 ) -> ReviewState:
     context = RoundContext(
         ref=REF,
         repository=repository_config([REVIEWER]),
-        participants=PARTICIPANTS,
+        participants=participants,
         pull_request=PullRequest(
             REF,
             "https://github.com/cli/cli/pull/15081",
@@ -73,7 +74,7 @@ def state(
         round_record=lookup,
     )
     return ReviewState(
-        context, select_findings(threads, [REVIEWER], PARTICIPANTS, REF), (REVIEWER,)
+        context, select_findings(threads, [REVIEWER], participants, REF), (REVIEWER,)
     )
 
 
@@ -208,3 +209,15 @@ def test_squadron_findings_are_marked_and_the_operator_named() -> None:
     assert "[squadron]" in headings["T1"]
     assert "[squadron]" not in headings["T2"]
     assert f"; Squadron threads by {PARTICIPANTS.writer})" in text
+
+
+def test_an_apps_report_names_the_app_and_the_owner() -> None:
+    participants = Participants("github.com", "the-app", "babakks", writer_is_app=True)
+    answered = thread("ANS", comment(REVIEWER, "asked"), comment("babakks", "done"))
+    text = render_findings_report(state([answered], participants=participants))
+
+    assert "Author        babakks\n" in text
+    assert "Writes as     the-app on github.com\nOn behalf of  babakks\n" in text
+    assert "Squadron threads by the-app or babakks)" in text
+    assert "[answered by the-app or babakks]" in text
+    assert "perator" not in text

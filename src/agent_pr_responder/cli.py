@@ -17,21 +17,16 @@ from typing import Annotated
 import typer
 
 from agent_pr_responder.encoding import TEXT_ENCODING
-from agent_pr_responder.end import end_pull_request
 from agent_pr_responder.end_report import render_end_report
 from agent_pr_responder.errors import AgentPrResponderError
 from agent_pr_responder.findings_report import render_findings_report
-from agent_pr_responder.instance import Instance
+from agent_pr_responder.instance import Instance, SharedInstance, open_instance
 from agent_pr_responder.log_formatter import OneLineFormatter
-from agent_pr_responder.measure import collect_measure
 from agent_pr_responder.measure_report import render_measure_report
 from agent_pr_responder.process import SubprocessCommandRunner
-from agent_pr_responder.respond_report import render_respond_report
-from agent_pr_responder.review_state import read_review_state
-from agent_pr_responder.round import run_round
 from agent_pr_responder.team_settings import read_team_file
 from agent_pr_responder.terminal_escape import escape_control_characters
-from agent_pr_responder.watch import Watcher, install_sigterm_handler, watch
+from agent_pr_responder.watch import install_sigterm_handler, watch
 from agent_pr_responder.worker import ProcessWorker
 
 LOGGER_NAME = "agent_pr_responder"
@@ -94,8 +89,7 @@ def findings(
 ) -> None:
     """Print the operator, the round record and every finding of a pull request."""
     with report_errors():
-        instance = Instance(ctx.obj)
-        state = read_review_state(url, instance.settings, instance.host)
+        state = _open(ctx).read_review_state(url)
         typer.echo(render_findings_report(state), nl=False)
         if state.context.round_record.error is not None:
             raise state.context.round_record.error
@@ -116,27 +110,11 @@ def respond(
     """Judge every finding, fix the real ones, and write the round."""
     with report_errors():
         _show_progress()
-        instance = Instance(ctx.obj)
-        # First: a half-set-up instance ends here, before any host call.
-        workspace = instance.round_workspace()
-        run = run_round(
-            url,
-            instance.settings,
-            instance.host,
-            workspace,
-            ProcessWorker(),
-            partial(datetime.now, UTC),
-            dry_run=dry_run,
-            unattended=False,
-        )
-        typer.echo(render_respond_report(run), nl=False)
-        # A real round records a failure and carries it; a dry run's is the one
-        # the preparation carried.
-        failure = run.failure
-        if failure is None and dry_run and run.prepared is not None:
-            failure = run.prepared.failure
-        if failure is not None:
-            raise failure
+        attended = _open(ctx).respond(url, ProcessWorker(), dry_run=dry_run)
+        if attended.report is not None:
+            typer.echo(attended.report, nl=False)
+        if attended.failure is not None:
+            raise attended.failure
 
 
 @app.command()
@@ -152,15 +130,8 @@ def end(
 ) -> None:
     """Apply the end rule: wait, pass the pull request, or hand it to a person."""
     with report_errors():
-        instance = Instance(ctx.obj)
-        run = end_pull_request(
-            url,
-            instance.settings,
-            instance.host,
-            instance.plain_workspace(),
-            partial(datetime.now, UTC),
-            dry_run=dry_run,
-        )
+        instance = _open(ctx)
+        run = instance.end(url, dry_run=dry_run)
         typer.echo(render_end_report(run, instance.config_path), nl=False)
 
 
@@ -168,9 +139,9 @@ def end(
 def report(ctx: typer.Context) -> None:
     """Count how many reviewed pull requests reached a person."""
     with report_errors():
-        instance = Instance(ctx.obj)
+        instance = _open(ctx)
         path = instance.config_path
-        measure = collect_measure(path, instance.host)
+        measure = instance.measure()
         typer.echo(render_measure_report(measure, path), nl=False)
         # As `findings` does: the report is printed, then the first record error.
         if measure.unreadable:
@@ -192,19 +163,7 @@ def watch_command(
     with report_errors():
         _show_progress()
         install_sigterm_handler()
-        instance = Instance(ctx.obj)
-        path = instance.config_path
-        workspace = instance.round_workspace()
-        watcher = Watcher(
-            path,
-            instance.settings,
-            instance.host,
-            workspace,
-            ProcessWorker(),
-            partial(datetime.now, UTC),
-            typer.echo,
-            dry_run=dry_run,
-        )
+        watcher = _open(ctx).watcher(ProcessWorker(), typer.echo, dry_run=dry_run)
         # The loop returns only with `--once`; otherwise a signal ends it.
         if watch(watcher, time.sleep, once=once).failed:
             raise typer.Exit(ERROR_EXIT_CODE)
@@ -223,6 +182,11 @@ def check_settings(
             f"{escape_control_characters(str(file))} is valid. Not checked: model "
             "names, and whether the instance has an own review."
         )
+
+
+def _open(ctx: typer.Context) -> Instance | SharedInstance:
+    """The instance the configuration file describes."""
+    return open_instance(ctx.obj, partial(datetime.now, UTC))
 
 
 def _show_progress() -> None:

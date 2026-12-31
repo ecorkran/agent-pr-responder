@@ -6,10 +6,8 @@ import logging
 from collections.abc import Callable
 from datetime import datetime
 from functools import partial
-from pathlib import Path
-from typing import Protocol
 
-from agent_pr_responder.config import Config, repository_key, require_watch
+from agent_pr_responder.config import repository_key, require_watch
 from agent_pr_responder.errors import (
     AgentPrResponderError,
     ConfigError,
@@ -18,47 +16,27 @@ from agent_pr_responder.errors import (
 from agent_pr_responder.host.app_token import TokenPurpose
 from agent_pr_responder.host.port import HostPort, OpenPullRequest
 from agent_pr_responder.logins import DELETED_ACCOUNT
-from agent_pr_responder.repository_access import RepositoryAccess
 from agent_pr_responder.target import RepositoryRef, parse_pull_request_url
 from agent_pr_responder.team_settings import (
     SETTINGS_PATH,
     KnownSettings,
-    SharedSettingsSource,
     no_settings_file,
 )
-from agent_pr_responder.watch.attend_shared import RepositoryWork, attend_shared
+from agent_pr_responder.watch.attend_shared import (
+    RepositoryWork,
+    SharedWork,
+    attend_shared,
+    repository_work,
+)
 from agent_pr_responder.watch.line_labels import LineLabel
 from agent_pr_responder.watch.poll_result import PollResult
 from agent_pr_responder.watch.printed_lines import PrintedLines
-from agent_pr_responder.work_limit import WorkStarts
 from agent_pr_responder.worker import Worker
 
 logger = logging.getLogger(__name__)
 
 FORK_REASON = "it comes from a fork; forks are not supported"
 RUN_LABELS = frozenset({LineLabel.RUN, LineLabel.WOULD_RUN})
-
-
-class SharedWork(Protocol):
-    """What the pass needs of the instance it runs in."""
-
-    @property
-    def config_path(self) -> Path:
-        """The configuration file."""
-        ...
-
-    @property
-    def settings(self) -> SharedSettingsSource:
-        """The settings, read anew at each question."""
-        ...
-
-    def load_config(self) -> Config:
-        """The configuration as it is now, still fit for this instance."""
-        ...
-
-    def access(self, ref: RepositoryRef, purpose: TokenPurpose) -> RepositoryAccess:
-        """How one purpose reaches a repository."""
-        ...
 
 
 class SharedWatcher:
@@ -71,7 +49,6 @@ class SharedWatcher:
         self,
         instance: SharedWork,
         worker: Worker,
-        starts: WorkStarts,
         now: Callable[[], datetime],
         echo: Callable[[str], None],
         *,
@@ -80,7 +57,6 @@ class SharedWatcher:
         """Keep what every poll uses; a dry run reads and does no work."""
         self._instance = instance
         self._worker = worker
-        self._starts = starts
         self._now = now
         self._echo = echo
         self._dry_run = dry_run
@@ -120,7 +96,13 @@ class SharedWatcher:
         unread: set[str] = set()
         for written in sorted(service.repositories, key=str.lower):
             key = written.lower()
-            work = self._work_for(written, service.repositories[written].daily_jobs)
+            work = repository_work(
+                self._instance,
+                _repository_ref(written),
+                service.repositories[written].daily_jobs,
+                self._worker,
+                self._now,
+            )
             try:
                 worked = self._attend_repository(written, work, listed)
             except AgentPrResponderError as error:
@@ -134,19 +116,6 @@ class SharedWatcher:
             lambda subject: subject not in listed and _key_of(subject) not in unread
         )
         return PollResult(failed=failed, poll_seconds=interval)
-
-    def _work_for(self, written: str, daily_jobs: int) -> RepositoryWork:
-        ref = _repository_ref(written)
-        return RepositoryWork(
-            key=repository_key(ref),
-            daily_jobs=daily_jobs,
-            settings=self._instance.settings,
-            access=partial(self._instance.access, ref),
-            worker=self._worker,
-            starts=self._starts,
-            now=self._now,
-            config_path=self._instance.config_path,
-        )
 
     def _attend_repository(
         self, written: str, work: RepositoryWork, listed: set[str]

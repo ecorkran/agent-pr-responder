@@ -15,12 +15,22 @@ from agent_pr_responder.config import (
     load_config,
     repository_key,
 )
-from agent_pr_responder.errors import ConfigError, HostError, IsolationError
+from agent_pr_responder.config.config import SHARED_NOT_BUILT
+from agent_pr_responder.end import EndRun, end_pull_request
+from agent_pr_responder.errors import (
+    ConfigError,
+    HostError,
+    IsolationError,
+    RepositoryNotConfiguredError,
+    RoundRefusedError,
+)
 from agent_pr_responder.host.app_credentials import AppCredentials
 from agent_pr_responder.host.app_identity import read_app_identity
 from agent_pr_responder.host.app_key import read_app_key
 from agent_pr_responder.host.app_token import AppTokens, OpenRequest, TokenPurpose
 from agent_pr_responder.host.github import PAGE_SIZE, GitHubHost
+from agent_pr_responder.host.port import HostPort
+from agent_pr_responder.measure import Measure
 from agent_pr_responder.process import (
     CommandRunner,
     OsUser,
@@ -29,8 +39,22 @@ from agent_pr_responder.process import (
     gh_config_directories,
 )
 from agent_pr_responder.repository_access import RepositoryAccess
-from agent_pr_responder.target import RepositoryRef, clone_url
+from agent_pr_responder.review_state import (
+    ReviewState,
+    read_review_state,
+    read_settings,
+)
+from agent_pr_responder.settings_source import FixSettings, describe_no_round
+from agent_pr_responder.target import (
+    RepositoryRef,
+    clone_url,
+    parse_pull_request_url,
+)
 from agent_pr_responder.team_settings import SharedSettingsSource
+from agent_pr_responder.watch import Attended, LineLabel, Poller, SharedWatcher
+from agent_pr_responder.watch.attend_shared import attend_shared, repository_work
+from agent_pr_responder.work_limit import WorkStarts
+from agent_pr_responder.worker import Worker
 from agent_pr_responder.worker_user import WORKER_USER_VARIABLE
 from agent_pr_responder.workspace import CommitIdentity, Workspace, state_dir
 
@@ -81,6 +105,7 @@ class SharedInstance:
         self._credentials: dict[tuple[str, TokenPurpose], AppCredentials] = {}
         self._accesses: dict[tuple[str, TokenPurpose], RepositoryAccess] = {}
         self._commit_identity = self._read_commit_identity(service)
+        self.starts = WorkStarts(state_dir(os.environ), now)
         self.settings = SharedSettingsSource(
             self.config_path, lambda: self.load_config().shared_instance()
         )
@@ -124,6 +149,74 @@ class SharedInstance:
                 ),
             )
         return self._accesses[key]
+
+    def read_review_state(self, url: str) -> ReviewState:
+        """What `findings` shows, read with the token that cannot push."""
+        host = self._reading_host(parse_pull_request_url(url))
+        return read_review_state(url, self.settings, host)
+
+    def respond(self, url: str, worker: Worker, *, dry_run: bool) -> Attended:
+        """Do what the author chose, because a person asked for it now.
+
+        Raises:
+            RoundRefusedError: nothing is done with the author's pull requests.
+        """
+        ref = parse_pull_request_url(url)
+        _, _, found = read_settings(url, self.settings, self._reading_host(ref))
+        self.clear_jobs()
+        work = repository_work(self, ref, self._daily_jobs(ref), worker, self._now)
+
+        def say(label: LineLabel, text: str) -> None:
+            """Print no line: the person reads the report."""
+
+        return attend_shared(
+            url, found.settings, self.settings, work, say, asked=True, dry_run=dry_run
+        )
+
+    def end(self, url: str, *, dry_run: bool) -> EndRun:
+        """Apply the end rule that a person asked for.
+
+        Raises:
+            RoundRefusedError: the author's pull requests get no rounds. No token
+                that can push was asked for.
+        """
+        ref = parse_pull_request_url(url)
+        _, _, found = read_settings(url, self.settings, self._reading_host(ref))
+        if not isinstance(found.settings, FixSettings):
+            raise RoundRefusedError(f"{url}: {describe_no_round(found.settings)}")
+        access = self.access(ref, TokenPurpose.FIX)
+        return end_pull_request(
+            url,
+            self.settings,
+            access.host,
+            access.workspace,
+            self._now,
+            dry_run=dry_run,
+        )
+
+    def measure(self) -> Measure:
+        """What `report` counts: refused, until every author can be counted."""
+        raise ConfigError(SHARED_NOT_BUILT)
+
+    def watcher(
+        self, worker: Worker, echo: Callable[[str], None], *, dry_run: bool
+    ) -> Poller:
+        """A watcher of every repository, after what killed jobs left is gone."""
+        self.clear_jobs()
+        return SharedWatcher(self, worker, self._now, echo, dry_run=dry_run)
+
+    def _reading_host(self, ref: RepositoryRef) -> HostPort:
+        return self.access(ref, TokenPurpose.LIST).host
+
+    def _daily_jobs(self, ref: RepositoryRef) -> int:
+        """The limit of a repository that the settings source has found."""
+        _, service = self.load_config().shared_instance()
+        section = service.repository(repository_key(ref))
+        if section is None:
+            raise RepositoryNotConfiguredError(
+                f"{repository_key(ref)} was taken out of {self.config_path}"
+            )
+        return section.daily_jobs
 
     def clear_jobs(self) -> None:
         """Remove what killed jobs left, before this instance starts its own.

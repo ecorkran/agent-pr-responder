@@ -10,12 +10,15 @@ from agent_pr_responder.config import Config, load_config, repository_key
 from agent_pr_responder.host.app_token import TokenPurpose
 from agent_pr_responder.host.port import Operator
 from agent_pr_responder.repository_access import RepositoryAccess
+from agent_pr_responder.round_record import RoundState
 from agent_pr_responder.target import RepositoryRef
 from agent_pr_responder.team_settings import SharedSettingsSource
 from agent_pr_responder.utc_time import format_utc
 from agent_pr_responder.watch import SharedWatcher
 from agent_pr_responder.work_limit import WorkStarts
 from tests.support.app_api import SLUG
+from tests.support.git_repos import git
+from tests.support.host_setup import add_review, answer_threads, recorded_rounds
 from tests.support.pull_request_hosts import PullRequestHosts
 from tests.support.recording_host import RecordingHost
 from tests.support.round_helpers import round_workspace
@@ -105,7 +108,6 @@ class SharedStage:
         return SharedWatcher(
             self,
             self.worker,
-            self.starts,
             self.clock.now,
             self.lines.append,
             dry_run=dry_run,
@@ -126,3 +128,27 @@ def shared_stage(tmp_path: Path, team_file: str | None = FIX_TEXT) -> SharedStag
     stage.configure()
     stage.set_team_file(team_file)
     return stage
+
+
+def due(
+    stage: SharedStage,
+    number: int = 1,
+    author: str = "alice",
+    repository: str = REF.repository,
+) -> RecordingHost:
+    """A pull request with a review that the worker's script answers."""
+    host = stage.open(number, author, repository=repository)
+    add_review(host)
+    answer_threads(host, stage.worker, {f"T{number}": "fixed"})
+    return host
+
+
+def rounds_of(host: RecordingHost) -> list[RoundState]:
+    return [round_.state for round_ in recorded_rounds(host)]
+
+
+def pushed(stage: SharedStage, number: int) -> bool:
+    """Whether the branch of pull request `number` has moved."""
+    local = stage.local
+    found = git(local.origin, "rev-parse", f"branch-{number}", env=local.env)
+    return found.strip() != local.head

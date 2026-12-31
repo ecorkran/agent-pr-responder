@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner, Result
 
-from agent_pr_responder import cli
+from agent_pr_responder import instance
 from agent_pr_responder.cli import app
 from agent_pr_responder.errors import WorkerError
 from agent_pr_responder.host.github import PAGE_SIZE
@@ -183,7 +183,7 @@ def replace_round(
             raise given
         return given
 
-    monkeypatch.setattr(cli, "run_round", replaced)
+    monkeypatch.setattr(instance, "run_round", replaced)
     return calls
 
 

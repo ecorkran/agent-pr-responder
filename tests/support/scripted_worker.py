@@ -24,13 +24,15 @@ class Step:
 
 @dataclass
 class ScriptedWorker:
-    """Plays its steps in order and records every prompt."""
+    """Plays its steps in order and records every prompt and model."""
 
     steps: list[Step]
     prompts: list[str] = field(default_factory=list[str])
+    models: list[str] = field(default_factory=list[str])
 
     def call(self, prompt: str, worktree: Worktree, config: WorkerConfig) -> str:
         self.prompts.append(prompt)
+        self.models.append(config.model)
         if len(self.prompts) > len(self.steps):
             raise AssertionError(f"unexpected worker call {len(self.prompts)}")
         step = self.steps[len(self.prompts) - 1]

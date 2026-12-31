@@ -255,23 +255,23 @@ status: in_progress
 **Effort**: 3/5
 **Objective**: D11 for `watch`, `findings`, `respond` and `end`. Only now does other people's code run.
 
-- [ ] **`findings`, `respond` and `end`** work on a shared file, through the instance. `respond` calls `attend_shared` as a person asking, a dry run included, and so counts. `respond` and `end` refuse `off`; `end` refuses `list`.
-- [ ] **The refusal of Task 25** goes away, except for `report` (Task 41).
-- [ ] **The reports** name both when the writer is not the owner: whose Squadron threads count, who the agent writes as, and whose pull request it is.
-- [ ] **Tests**, in the command tests: `respond` and `end` on `off`, `end` on `list`, `findings` on each of the three; a `respond` and a dry one are each counted; the reports with a writer who is not the owner, and unchanged for one person.
-- [ ] **Success criteria**:
-  - [ ] The four checks pass.
+- [x] **`findings`, `respond` and `end`** work on a shared file, through the instance. `respond` calls `attend_shared` as a person asking, a dry run included, and so counts. `respond` and `end` refuse `off`; `end` refuses `list`.
+- [x] **The refusal of Task 25** goes away, except for `report` (Task 41).
+- [x] **The reports** name both when the writer is not the owner: whose Squadron threads count, who the agent writes as, and whose pull request it is.
+- [x] **Tests**, in the command tests: `respond` and `end` on `off`, `end` on `list`, `findings` on each of the three; a `respond` and a dry one are each counted; the reports with a writer who is not the owner, and unchanged for one person.
+- [x] **Success criteria**:
+  - [x] The four checks pass.
 
 ### Task 37: Tests for the shared pass
 **Effort**: 3/5
 
-- [ ] **`tests/test_watch_shared.py`** (new, split when it passes 300 lines), over a local origin, recording hosts and a scripted worker: every remaining line under "Roles" and "The limit" in the design's Test Cases; two authors in one repository, one on `fix` and one on `off`; merging with `merge` true, false and overridden by the person; the settings file missing, invalid and changed between polls.
-- [ ] Two authors on `fix` with different instructions and models: neither worker call holds anything of the other's.
-- [ ] One repository's failed listing, token or file does not stop the next.
-- [ ] The lines under "The app" about a token that fails before, during and after a round has started.
-- [ ] **`tests/test_two_repositories.py`**: the same checks as in part 1, now through a shared instance with two app credentials, two team files and a real `GitHubHost` for each over recorded answers, so that the environment of `gh` is covered too.
-- [ ] **Success criteria**:
-  - [ ] The four checks pass.
+- [x] **`tests/test_watch_shared.py`** (new, split when it passes 300 lines), over a local origin, recording hosts and a scripted worker: every remaining line under "Roles" and "The limit" in the design's Test Cases; two authors in one repository, one on `fix` and one on `off`; merging with `merge` true, false and overridden by the person; the settings file missing, invalid and changed between polls.
+- [x] Two authors on `fix` with different instructions and models: neither worker call holds anything of the other's.
+- [x] One repository's failed listing, token or file does not stop the next.
+- [x] The lines under "The app" about a token that fails before, during and after a round has started.
+- [x] **`tests/test_two_repositories.py`**: the same checks as in part 1, now through a shared instance with two app credentials, two team files and a real `GitHubHost` for each over recorded answers, so that the environment of `gh` is covered too.
+- [x] **Success criteria**:
+  - [x] The four checks pass.
 
 **Commit**: `feat: answer reviews on everyone's pull requests`
 

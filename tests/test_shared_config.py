@@ -10,15 +10,15 @@ from typer.testing import CliRunner
 from agent_pr_responder.cli import app
 from agent_pr_responder.config import WorkerConfig, load_config
 from agent_pr_responder.errors import ConfigError
+from agent_pr_responder.worker_user import WORKER_USER_VARIABLE
 from tests.support.app_api import SLUG
 from tests.support.config_text import section
-from tests.support.recording_runner import RecordingRunner
+from tests.support.replaying_runner import failing_runner
 from tests.support.shared_text import (
     MODEL_VARIABLE,
     SHARED_REPOSITORY,
     shared_text,
 )
-from tests.support.workspace_setup import write_global_config
 
 VALID = shared_text()
 
@@ -135,21 +135,18 @@ def test_a_wrong_file_names_its_key(tmp_path: Path, text: str, message: str) -> 
     ],
     ids=lambda command: command[0],
 )
-def test_no_command_runs_a_shared_file_yet(tmp_path: Path, command: list[str]) -> None:
+def test_no_command_runs_a_shared_file_without_a_worker_user(
+    tmp_path: Path, command: list[str]
+) -> None:
     path = tmp_path / ".config" / "agent-pr-responder"
     path.mkdir(parents=True)
     write(path, VALID)
-    # `respond` reads the commit identity first, which is local.
-    runner = RecordingRunner()
     env = {
         "HOME": str(tmp_path),
         "XDG_STATE_HOME": str(tmp_path / "state"),
-        "GIT_CONFIG_GLOBAL": str(write_global_config(tmp_path)),
+        WORKER_USER_VARIABLE: None,
     }
-    outcome = CliRunner().invoke(app, command, obj=runner, env=env)
-    assert runner.calls == runner.git_calls()
-    assert outcome.exit_code == 1
-    assert outcome.stdout == ""
-    assert "error: the configuration has [shared]: that is not built yet" in (
-        outcome.stderr
-    )
+    outcome = CliRunner().invoke(app, command, obj=failing_runner(), env=env)
+    assert (outcome.exit_code, outcome.stdout) == (1, "")
+    assert "error: a shared instance runs other people's code" in outcome.stderr
+    assert WORKER_USER_VARIABLE in outcome.stderr

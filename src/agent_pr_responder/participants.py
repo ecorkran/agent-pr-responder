@@ -49,6 +49,14 @@ class Participants:
         """The operator in both roles, whoever opened the pull request."""
         return cls(host=operator.host, writer=operator.login, owner=operator.login)
 
+    @property
+    def is_one_person(self) -> bool:
+        """Whether one account has both roles."""
+        return (
+            login_in(self.owner, [self.writer])
+            and self.writer_is_app == self.owner_is_app
+        )
+
     def is_writer(self, item: Authored) -> bool:
         """Whether the agent's own account wrote `item`."""
         return _matches(item, self.writer, self.writer_is_app)

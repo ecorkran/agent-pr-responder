@@ -49,5 +49,5 @@ def test_root_with_no_worker_user_named_is_refused(
 ) -> None:
     monkeypatch.delenv(WORKER_USER_VARIABLE)
     with pytest.raises(IsolationError, match=f"root needs {WORKER_USER_VARIABLE}"):
-        open_instance(home.runner)
+        open_instance(home.runner, home.now)
     assert home.runner.calls == []
