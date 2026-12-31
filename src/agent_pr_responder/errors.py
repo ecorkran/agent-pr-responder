@@ -36,7 +36,7 @@ class HostWriteError(AgentPrResponderError):
 
 
 class RoundRecordError(AgentPrResponderError):
-    """The round-record comment cannot be read."""
+    """A comment the agent keeps its record in cannot be read."""
 
 
 class CommandStartError(AgentPrResponderError):

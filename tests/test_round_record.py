@@ -2,6 +2,7 @@ from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 
+from agent_pr_responder.comment_marker import DETAILS_TAG
 from agent_pr_responder.errors import RoundRecordError
 from agent_pr_responder.host.port import PullRequestComment
 from agent_pr_responder.participants import Participants
@@ -17,7 +18,6 @@ from agent_pr_responder.round_record import (
     parse_round_record,
     render_round_record,
 )
-from agent_pr_responder.round_record.marker import DETAILS_TAG
 from tests.support.replaying_runner import load_fixture
 
 PARTICIPANTS = Participants("github.com", "operator-login", "operator-login")

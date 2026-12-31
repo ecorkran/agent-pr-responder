@@ -293,11 +293,11 @@ status: in_progress
 **Effort**: 3/5
 **Objective**: D7's comment.
 
-- [ ] **`listing/list_comment.py`** (new): its model, rendering, finding and parsing. The JSON of API Contracts, one marker constant, and shortening as D7 says.
-- [ ] Everything a model or a reviewer wrote is rendered so that it cannot end the fence, close the folded part or start a marker line.
-- [ ] **Tests** (`tests/test_list_comment.py`): what is rendered parses back, for each state; the lines on markers, fences and size in the design's Test Cases; links alone too many; a comment by another author is ignored; two by the writer are an error naming both.
-- [ ] **Success criteria**:
-  - [ ] The four checks pass.
+- [x] **`listing/list_comment.py`** (new): its model, rendering, finding and parsing. The JSON of API Contracts, one marker constant, and shortening as D7 says.
+- [x] Everything a model or a reviewer wrote is rendered so that it cannot end the fence, close the folded part or start a marker line.
+- [x] **Tests** (`tests/test_list_comment.py`): what is rendered parses back, for each state; the lines on markers, fences and size in the design's Test Cases; links alone too many; a comment by another author is ignored; two by the writer are an error naming both.
+- [x] **Success criteria**:
+  - [x] The four checks pass.
 
 **Commit**: `feat: add the list comment`
 

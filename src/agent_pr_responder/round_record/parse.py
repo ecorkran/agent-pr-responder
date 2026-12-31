@@ -7,9 +7,9 @@ import re
 
 from pydantic import ValidationError
 
+from agent_pr_responder.comment_marker import DETAILS_TAG
 from agent_pr_responder.errors import RoundRecordError
 from agent_pr_responder.host.port import PullRequestComment
-from agent_pr_responder.round_record.marker import DETAILS_TAG
 from agent_pr_responder.round_record.round_record import RoundRecord
 from agent_pr_responder.validation_message import describe_validation_error
 

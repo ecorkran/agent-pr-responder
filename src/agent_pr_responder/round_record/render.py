@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from collections import Counter
 
-from agent_pr_responder.round_record.marker import DETAILS_TAG, ROUND_RECORD_MARKER
+from agent_pr_responder.comment_marker import DETAILS_TAG
+from agent_pr_responder.round_record.marker import ROUND_RECORD_MARKER
 from agent_pr_responder.round_record.round import Round
 from agent_pr_responder.round_record.round_record import RoundRecord
 

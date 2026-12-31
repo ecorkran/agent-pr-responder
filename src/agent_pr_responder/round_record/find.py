@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from agent_pr_responder.comment_marker import begins_with_marker
 from agent_pr_responder.errors import RoundRecordError
 from agent_pr_responder.host.port import PullRequestComment
 from agent_pr_responder.participants import Participants
@@ -50,8 +51,5 @@ def find_owner_record(
 
 
 def _is_record(comment: PullRequestComment) -> bool:
-    """Return whether the comment's first non-blank line is a record's marker."""
-    for line in comment.body.splitlines():
-        if line.strip():
-            return line.strip() in READABLE_ROUND_RECORD_MARKERS
-    return False
+    """Return whether the comment begins with a round record's marker."""
+    return begins_with_marker(comment.body, READABLE_ROUND_RECORD_MARKERS)
