@@ -13,7 +13,7 @@ projectState: 'Part 2 starts from part 1 (participants, credentials, one directo
   which is built and tested on the slice branch.'
 dateCreated: 20261230
 dateUpdated: 20261230
-status: not_started
+status: in_progress
 ---
 
 # Tasks: one-shared-instance-as-a-github-app, part 2: the shared instance
@@ -35,12 +35,12 @@ status: not_started
 **Effort**: 2/5
 **Objective**: D1 and D5's first line.
 
-- [ ] **`pyproject.toml`**: the two packages, pinned. `uv lock` changes nothing but this project's own entry.
-- [ ] **`config/app_config.py`** (new), `AppConfig`: `host`, `slug`, `client_id`, `private_key_file`. The host is `github.com` or ends in `.ghe.com`, lowercased; another is an error naming the key. A slug written with `[bot]` is an error that says to leave it out.
-- [ ] **`host/app_key.py`** (new): reads the key file. It refuses a file that group or others can read, one that is missing, and one that is not a private key, each as a `ConfigError` naming the path and never its content.
-- [ ] **Tests** (`tests/test_app_config.py`, `tests/test_app_key.py`), with a key made in the test: each refusal, and that no error holds a line of the key.
-- [ ] **Success criteria**:
-  - [ ] The four checks pass.
+- [x] **`pyproject.toml`**: the two packages, pinned. `uv lock` changes nothing but this project's own entry.
+- [x] **`config/app_config.py`** (new), `AppConfig`: `host`, `slug`, `client_id`, `private_key_file`. The host is `github.com` or ends in `.ghe.com`, lowercased; another is an error naming the key. A slug written with `[bot]` is an error that says to leave it out.
+- [x] **`host/app_key.py`** (new): reads the key file. It refuses a file that group or others can read, one that is missing, and one that is not a private key, each as a `ConfigError` naming the path and never its content.
+- [x] **Tests** (`tests/test_app_config.py`, `tests/test_app_key.py`), with a key made in the test: each refusal, and that no error holds a line of the key.
+- [x] **Success criteria**:
+  - [x] The four checks pass.
 
 **Commit**: `feat: read a GitHub App's configuration and key`
 

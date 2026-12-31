@@ -11,7 +11,9 @@ name = "agent-pr-responder"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "cryptography" },
     { name = "pydantic" },
+    { name = "pyjwt" },
     { name = "squadron-ai" },
     { name = "typer" },
 ]
@@ -25,7 +27,9 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "cryptography", specifier = "==50.0.2" },
     { name = "pydantic", specifier = "==2.14.4" },
+    { name = "pyjwt", specifier = "==2.15.1" },
     { name = "squadron-ai", specifier = "==0.26.15" },
     { name = "typer", specifier = "==0.29.2" },
 ]

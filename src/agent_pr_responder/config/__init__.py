@@ -1,5 +1,6 @@
 """The configuration file: its path, its models, loading it and the lookup."""
 
+from agent_pr_responder.config.app_config import AppConfig
 from agent_pr_responder.config.command import Command
 from agent_pr_responder.config.config import REPOSITORIES_KEY, Config
 from agent_pr_responder.config.load import (
@@ -23,6 +24,7 @@ __all__ = [
     "MERGE_METHOD_KEY",
     "MergeOff",
     "REPOSITORIES_KEY",
+    "AppConfig",
     "Command",
     "Config",
     "OwnReviewPlaceholder",

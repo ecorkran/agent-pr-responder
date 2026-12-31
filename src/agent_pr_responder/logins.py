@@ -7,6 +7,10 @@ from collections.abc import Sequence
 # What a message calls the author of something whose account is gone.
 DELETED_ACCOUNT = "a deleted account"
 
+# What follows an app's name where GitHub shows it as an account. GraphQL leaves
+# it out of an author's login.
+BOT_SUFFIX = "[bot]"
+
 
 def login_in(login: str | None, logins: Sequence[str]) -> bool:
     """Return whether `login` is one of `logins`, ignoring case; False for None."""
