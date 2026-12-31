@@ -11,6 +11,10 @@ class ConfigError(AgentPrResponderError):
     """The configuration file is missing or invalid."""
 
 
+class SettingsError(AgentPrResponderError):
+    """A repository's settings file is invalid, or asks for what is not offered."""
+
+
 class RepositoryNotConfiguredError(AgentPrResponderError):
     """The repository has no section in the configuration file."""
 

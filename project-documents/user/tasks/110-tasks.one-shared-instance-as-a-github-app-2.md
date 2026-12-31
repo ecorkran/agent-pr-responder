@@ -124,10 +124,10 @@ status: in_progress
 **Effort**: 3/5
 **Objective**: D2.
 
-- [ ] **`team_settings/team_file.py`** and **`parse_team_file.py`** (new package): the models, and `parse_team_file(text) -> TeamFile`, which raises `SettingsError` (new, in `errors.py`) naming every wrong key. `[bot]` is removed from logins as they are read.
-- [ ] **Tests** (`tests/test_team_file.py`): every line under "The settings file" in the design's Test Cases that one file decides, the example of API Contracts among them, and a file that is not TOML.
-- [ ] **Success criteria**:
-  - [ ] The four checks pass.
+- [x] **`team_settings/team_file.py`** and **`parse_team_file.py`** (new package): the models, and `parse_team_file(text) -> TeamFile`, which raises `SettingsError` (new, in `errors.py`) naming every wrong key. `[bot]` is removed from logins as they are read.
+- [x] **Tests** (`tests/test_team_file.py`): every line under "The settings file" in the design's Test Cases that one file decides, the example of API Contracts among them, and a file that is not TOML.
+- [x] **Success criteria**:
+  - [x] The four checks pass.
 
 **Commit**: `feat: read a team's settings file`
 

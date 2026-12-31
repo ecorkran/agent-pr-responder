@@ -12,6 +12,13 @@ DELETED_ACCOUNT = "a deleted account"
 BOT_SUFFIX = "[bot]"
 
 
+def without_bot_suffix(login: str) -> str:
+    """The login as GraphQL gives it, for an app written with or without `[bot]`."""
+    if login.lower().endswith(BOT_SUFFIX):
+        return login[: -len(BOT_SUFFIX)]
+    return login
+
+
 def login_in(login: str | None, logins: Sequence[str]) -> bool:
     """Return whether `login` is one of `logins`, ignoring case; False for None."""
     if login is None:

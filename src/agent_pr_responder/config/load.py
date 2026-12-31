@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import re
 import tomllib
 from pathlib import Path
 
@@ -11,14 +10,13 @@ from pydantic import ValidationError
 
 from agent_pr_responder.config.config import Config
 from agent_pr_responder.config.repository_config import RepositoryConfig
+from agent_pr_responder.config.toml_error import describe_toml_error
 from agent_pr_responder.config.watch_config import POLL_SECONDS_KEY, WatchConfig
 from agent_pr_responder.encoding import TEXT_ENCODING
 from agent_pr_responder.errors import ConfigError, RepositoryNotConfiguredError
 from agent_pr_responder.target import PullRequestRef
 
 logger = logging.getLogger(__name__)
-
-_BARE_KEY = re.compile(r"[A-Za-z0-9_-]+")
 
 
 def load_config(path: Path) -> Config:
@@ -42,7 +40,7 @@ def load_config(path: Path) -> Config:
     except ValidationError as error:
         logger.exception("invalid configuration %s", path)
         raise ConfigError(
-            f"configuration {path} is invalid: {_describe(error)}"
+            f"configuration {path} is invalid: {describe_toml_error(error)}"
         ) from error
 
 
@@ -84,28 +82,3 @@ def require_watch(config: Config, path: Path) -> WatchConfig:
 def _written_key(ref: PullRequestRef) -> str:
     """`host/owner/name` in the letter case the reference has."""
     return f"{ref.host}/{ref.owner}/{ref.repository}"
-
-
-def _describe(error: ValidationError) -> str:
-    """Name each failing key in TOML form with its message.
-
-    What concerns the whole file has no key of its own; its message names one.
-    """
-    return "; ".join(
-        f"{_toml_key(detail['loc'])}: {detail['msg']}"
-        if detail["loc"]
-        else detail["msg"]
-        for detail in error.errors()
-    )
-
-
-def _toml_key(location: tuple[int | str, ...]) -> str:
-    """Render a Pydantic location as a dotted TOML key."""
-    text = ""
-    for part in location:
-        if isinstance(part, int):
-            text += f"[{part}]"
-            continue
-        segment = part if _BARE_KEY.fullmatch(part) else f'"{part}"'
-        text += f".{segment}" if text else segment
-    return text

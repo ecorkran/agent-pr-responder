@@ -58,14 +58,14 @@ class RepositoryConfig(BaseModel):
     @classmethod
     def _check_logins(cls, reviewers: list[str]) -> list[str]:
         for login in reviewers:
-            _check_login(login)
+            check_login(login)
         return reviewers
 
     @field_validator("request_review_from")
     @classmethod
     def _check_requested_login(cls, login: str | None) -> str | None:
         if login is not None:
-            _check_login(login)
+            check_login(login)
         return login
 
     @model_validator(mode="after")
@@ -75,7 +75,7 @@ class RepositoryConfig(BaseModel):
         return self
 
 
-def _check_login(login: str) -> None:
+def check_login(login: str) -> None:
     """Refuse a reviewer that is empty or holds whitespace."""
     if not login or any(character.isspace() for character in login):
         raise ValueError(f"reviewer {login!r} must be non-empty with no whitespace")
