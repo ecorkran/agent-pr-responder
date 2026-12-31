@@ -43,7 +43,7 @@ def comments_call(body: str | None) -> ExpectedCall:
     """The comments read of `URL`: one comment by the operator, or none."""
     node = {
         "id": COMMENT_ID,
-        "author": {"login": OPERATOR},
+        "author": {"__typename": "User", "login": OPERATOR},
         "body": body,
         "createdAt": "2026-11-27T12:00:00Z",
         "url": f"{URL}#issuecomment-1",

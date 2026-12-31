@@ -87,12 +87,12 @@ status: in_progress
 **Effort**: 3/5
 **Objective**: D4's matching rule, and the design's "recorded again" criterion.
 
-- [ ] **Queries**: every `author { login }` becomes `author { __typename login }`. **`Author`** requires it. `PullRequest`, `PullRequestComment`, `ReviewThread`'s comments and `SubmittedReview` get `author_is_bot: bool = False`, filled by the mapping.
-- [ ] **Record the fixtures again** from the pull requests they came from, with the names replaced as before, and nothing else changed. Where a pull request is gone, and in every response the tests build by hand (`tests/support/pages.py` and the command tests are examples), add the field to the recorded file by hand and say so in the test's docstring.
-- [ ] **`Participants`** gets `writer_is_app`. With it, an item is the writer's only when its author is a bot with the slug as login. `writer` holds the slug, without `[bot]`. The owner is matched as before, and an owner that is a bot only by a bot.
-- [ ] **Tests**: a person whose login equals the slug wrote a round record → ignored. The app's own record → found. `github-actions` recorded as an author is a bot, and a person is not.
-- [ ] **Success criteria**:
-  - [ ] The four checks pass. Changed on purpose: the query texts and the recorded responses.
+- [x] **Queries**: every `author { login }` becomes `author { __typename login }`. **`Author`** requires it. `PullRequest`, `PullRequestComment`, `ReviewThread`'s comments and `SubmittedReview` get `author_is_bot: bool = False`, filled by the mapping.
+- [x] **Record the fixtures again** from the pull requests they came from, with the names replaced as before, and nothing else changed. Where a pull request is gone, and in every response the tests build by hand (`tests/support/pages.py` and the command tests are examples), add the field to the recorded file by hand and say so in the test's docstring.
+- [x] **`Participants`** gets `writer_is_app`. With it, an item is the writer's only when its author is a bot with the slug as login. `writer` holds the slug, without `[bot]`. The owner is matched as before, and an owner that is a bot only by a bot.
+- [x] **Tests**: a person whose login equals the slug wrote a round record → ignored. The app's own record → found. `github-actions` recorded as an author is a bot, and a person is not.
+- [x] **Success criteria**:
+  - [x] The four checks pass. Changed on purpose: the query texts and the recorded responses.
 
 **Commit**: `feat: tell an app from a person as an author`
 

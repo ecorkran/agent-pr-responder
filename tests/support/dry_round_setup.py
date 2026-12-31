@@ -43,7 +43,7 @@ def open_pull_request(head_sha: str) -> str:
     node = data["data"]["repository"]["pullRequest"]
     node.update(
         state="OPEN",
-        author={"login": OPERATOR},
+        author={"__typename": "User", "login": OPERATOR},
         headRefOid=head_sha,
         headRepository={"viewerPermission": "WRITE"},
     )

@@ -8,7 +8,7 @@ PULL_REQUEST_QUERY = """\
 query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
-      id url title state author { login } baseRefName headRefName headRefOid
+      id url title state author { __typename login } baseRefName headRefName headRefOid
       isDraft isCrossRepository headRepository { viewerPermission }
     }
   }
@@ -26,7 +26,7 @@ query(
           id isResolved isOutdated path line
           comments(first: {THREAD_COMMENTS_LIMIT}) {{
             pageInfo {{ hasNextPage }}
-            nodes {{ author {{ login }} body createdAt url }}
+            nodes {{ author {{ __typename login }} body createdAt url }}
           }}
         }}
       }}
@@ -42,7 +42,7 @@ query(
     pullRequest(number: $number) {
       comments(first: $pageSize, after: $cursor) {
         pageInfo { hasNextPage endCursor }
-        nodes { id author { login } body createdAt url }
+        nodes { id author { __typename login } body createdAt url }
       }
     }
   }
@@ -57,7 +57,8 @@ query(
       reviews(first: $pageSize, after: $cursor) {
         pageInfo { hasNextPage endCursor }
         nodes {
-          id author { login } submittedAt comments(first: 1) { nodes { body } }
+          id author { __typename login } submittedAt
+          comments(first: 1) { nodes { body } }
         }
       }
     }

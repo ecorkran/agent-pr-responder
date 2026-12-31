@@ -25,3 +25,4 @@ class PullRequest:
     id: str
     base_ref: str
     is_draft: bool
+    author_is_bot: bool = False

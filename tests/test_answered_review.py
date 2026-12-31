@@ -64,7 +64,7 @@ def test_none_when_no_allowed_reviewer_reviewed() -> None:
 
 
 def test_pending_review_read_from_the_host_is_not_answered() -> None:
-    author = {"login": "reviewer"}
+    author = {"__typename": "User", "login": "reviewer"}
     comments: dict[str, list[object]] = {"nodes": []}
     nodes = [
         {"id": "done", "author": author, "submittedAt": "2026-11-22T09:00:00Z"},

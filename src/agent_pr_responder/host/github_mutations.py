@@ -19,7 +19,7 @@ mutation($threadId: ID!) {
 ADD_COMMENT_MUTATION = """\
 mutation($subjectId: ID!, $body: String!) {
   addComment(input: {subjectId: $subjectId, body: $body}) {
-    commentEdge { node { id author { login } body createdAt url } }
+    commentEdge { node { id author { __typename login } body createdAt url } }
   }
 }"""
 

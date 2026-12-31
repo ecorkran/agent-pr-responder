@@ -18,3 +18,4 @@ class SubmittedReview:
     author_login: str | None
     submitted_at: datetime
     first_comment_body: str | None = None
+    author_is_bot: bool = False

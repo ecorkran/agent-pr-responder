@@ -25,7 +25,7 @@ from tests.support.gh import (
     threads_argv,
     viewer_argv,
 )
-from tests.support.pages import thread_node, threads_page
+from tests.support.pages import pull_request_page, thread_node, threads_page
 from tests.support.replaying_runner import (
     ExpectedCall,
     ReplayingCommandRunner,
@@ -121,7 +121,7 @@ def test_comments_page_with_comments() -> None:
     nodes = [
         {
             "id": "IC_1",
-            "author": {"login": "someone"},
+            "author": {"__typename": "User", "login": "someone"},
             "body": "hello",
             "createdAt": "2026-11-22T12:00:00+02:00",
             "url": "https://github.com/cli/cli/pull/15081#issuecomment-1",
@@ -194,7 +194,7 @@ def test_draft_pull_request_maps() -> None:
 
 
 def review(number: int, login: str | None, submitted_at: str | None) -> object:
-    author = None if login is None else {"login": login}
+    author = None if login is None else {"__typename": "User", "login": login}
     return {
         "id": f"PRR_{number}",
         "author": author,
@@ -222,11 +222,49 @@ def test_read_reviews_from_the_recording() -> None:
         *["babakks"] * 4,
         "BagToad",
     ]
+    assert [r.author_is_bot for r in reviews] == [True, *[False] * 5]
     assert replace(reviews[0], first_comment_body=None) == SubmittedReview(
         "PRR_kwDODKw3uc8AAAABYkADsA",
         "copilot-pull-request-reviewer",
         datetime(2026, 11, 17, 17, 25, 19, tzinfo=UTC),
+        author_is_bot=True,
     )
+
+
+def test_an_app_and_a_person_are_told_apart_in_every_read() -> None:
+    """From recordings, and a comment written by hand: the recorded one has none."""
+    reviews, threads = "squadron-reviews.json", "squadron-threads.json"
+    nodes: list[dict[str, object]] = [
+        {
+            "id": f"IC_{kind}",
+            "author": {"__typename": kind, "login": "same-login"},
+            "body": "hello",
+            "createdAt": "2026-11-22T12:00:00Z",
+            "url": "https://github.com/cli/cli/pull/15081#issuecomment-1",
+        }
+        for kind in ("Bot", "User")
+    ]
+    comments = pull_request_page("comments", nodes)
+    pull = json.loads(load_fixture("pull-request.json"))
+    pull["data"]["repository"]["pullRequest"]["author"]["__typename"] = "Bot"
+    calls = [
+        ExpectedCall(reviews_argv(PAGE_SIZE), result(load_fixture(reviews))),
+        ExpectedCall(threads_argv(PAGE_SIZE), result(load_fixture(threads))),
+        ExpectedCall(comments_argv(PAGE_SIZE), result(comments)),
+        ExpectedCall(pull_request_argv(), result(json.dumps(pull))),
+    ]
+    host = GitHubHost(ReplayingCommandRunner(calls), PAGE_SIZE)
+
+    authors = {(r.author_login, r.author_is_bot) for r in host.read_reviews(REF)}
+    in_threads = {
+        (comment.author_login, comment.author_is_bot)
+        for thread in host.read_review_threads(REF)
+        for comment in thread.comments
+    }
+
+    assert authors == in_threads == {("github-actions", True), ("example-owner", False)}
+    assert [c.author_is_bot for c in host.read_comments(REF)] == [True, False]
+    assert host.read_pull_request(REF).author_is_bot
 
 
 def test_read_reviews_gives_the_first_comment_of_each() -> None:

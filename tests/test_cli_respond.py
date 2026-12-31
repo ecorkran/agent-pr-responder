@@ -84,7 +84,7 @@ def with_round_record(
     )
     node = {
         "id": "IC_1",
-        "author": {"login": OPERATOR},
+        "author": {"__typename": "User", "login": OPERATOR},
         "body": render_round_record(record),
         "createdAt": "2026-11-27T12:00:00Z",
         "url": f"{URL}#issuecomment-1",
@@ -103,7 +103,10 @@ def with_round_record(
     ("calls", "message"),
     [
         (recorded_calls()[:3], "merged"),
-        (changed_pull_request(author={"login": "someone"}), "opened by someone"),
+        (
+            changed_pull_request(author={"__typename": "User", "login": "someone"}),
+            "opened by someone",
+        ),
         (changed_pull_request(isCrossRepository=True), "fork"),
         (
             changed_pull_request(headRepository={"viewerPermission": "READ"}),

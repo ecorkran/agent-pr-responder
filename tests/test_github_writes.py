@@ -1,4 +1,8 @@
-"""GitHubHost's writes, through the replaying runner (design D6)."""
+"""GitHubHost's writes, through the replaying runner (design D6).
+
+The author's type in `addComment.json` was added by hand: recording it again
+would post a comment.
+"""
 
 import logging
 from collections.abc import Callable

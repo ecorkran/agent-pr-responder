@@ -72,7 +72,7 @@ def due_calls() -> list[ExpectedCall]:
     """One poll's reads over a pull request with a due review and no record."""
     review: dict[str, object] = {
         "id": "PRR_1",
-        "author": {"login": REVIEWER},
+        "author": {"__typename": "User", "login": REVIEWER},
         "submittedAt": "2026-11-30T10:00:00Z",
         "comments": {"nodes": []},
     }

@@ -36,6 +36,7 @@ def to_pull_request(ref: PullRequestRef, node: PullRequestNode) -> PullRequest:
         title=node.title,
         state=node.state,
         author_login=_login(node.author),
+        author_is_bot=_is_bot(node.author),
         head_ref=node.headRefName,
         head_sha=node.headRefOid,
         is_cross_repository=node.isCrossRepository,
@@ -67,6 +68,7 @@ def to_thread_comment(node: ThreadCommentNode) -> ThreadComment:
     """Return the port's thread comment."""
     return ThreadComment(
         author_login=_login(node.author),
+        author_is_bot=_is_bot(node.author),
         body=node.body,
         created_at=node.createdAt,
         url=node.url,
@@ -78,6 +80,7 @@ def to_pull_request_comment(node: CommentNode) -> PullRequestComment:
     return PullRequestComment(
         id=node.id,
         author_login=_login(node.author),
+        author_is_bot=_is_bot(node.author),
         body=node.body,
         created_at=node.createdAt,
         url=node.url,
@@ -90,6 +93,7 @@ def to_submitted_reviews(nodes: Sequence[ReviewNode]) -> list[SubmittedReview]:
         SubmittedReview(
             id=node.id,
             author_login=_login(node.author),
+            author_is_bot=_is_bot(node.author),
             submitted_at=node.submittedAt,
             first_comment_body=_first_comment_body(node),
         )
@@ -108,3 +112,8 @@ def _first_comment_body(node: ReviewNode) -> str | None:
 def _login(author: Author | None) -> str | None:
     """Return the author's login, or None for a deleted user."""
     return None if author is None else author.login
+
+
+def _is_bot(author: Author | None) -> bool:
+    """Return whether an app is the author."""
+    return author is not None and author.is_bot

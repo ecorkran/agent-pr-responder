@@ -146,7 +146,7 @@ def test_unreadable_round_record(tmp_path: Path) -> None:
     body = f"{ROUND_RECORD_MARKER}\n<details>\n```json\n{{broken\n```\n</details>"
     node = {
         "id": "IC_1",
-        "author": {"login": "operator-login"},
+        "author": {"__typename": "User", "login": "operator-login"},
         "body": body,
         "createdAt": "2026-11-22T12:00:00Z",
         "url": f"{URL}#issuecomment-1",
@@ -171,7 +171,11 @@ def test_unreadable_round_record(tmp_path: Path) -> None:
     "viewer_result",
     [
         # Hand-written: a response that fails validation, with an ESC character.
-        result(json.dumps({"data": {"viewer": {"login": ["\x1b[31mred"]}}})),
+        result(
+            json.dumps(
+                {"data": {"viewer": {"__typename": "User", "login": ["\x1b[31mred"]}}}
+            )
+        ),
         # Hand-written: gh fails with an ESC sequence on stderr.
         result("", 1, "\x1b[31mboom\x1b[0m"),
     ],
@@ -224,7 +228,7 @@ def test_report_errors_on_broken_pipe() -> None:
 def comment_node(number: int, author: str, body: str) -> dict[str, object]:
     return {
         "id": f"IC_{number}",
-        "author": {"login": author},
+        "author": {"__typename": "User", "login": author},
         "body": body,
         "createdAt": "2026-11-22T12:00:00Z",
         "url": f"{URL}#issuecomment-{number}",

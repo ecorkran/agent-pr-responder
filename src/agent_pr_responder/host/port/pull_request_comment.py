@@ -15,3 +15,4 @@ class PullRequestComment:
     body: str
     created_at: datetime
     url: str
+    author_is_bot: bool = False

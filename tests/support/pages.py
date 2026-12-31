@@ -17,7 +17,10 @@ def thread_node(index: int) -> dict[str, object]:
             "pageInfo": {"hasNextPage": False},
             "nodes": [
                 {
-                    "author": {"login": "copilot-pull-request-reviewer"},
+                    "author": {
+                        "__typename": "Bot",
+                        "login": "copilot-pull-request-reviewer",
+                    },
                     "body": f"comment {index}",
                     "createdAt": "2026-11-22T12:00:00Z",
                     "url": f"https://github.com/cli/cli/pull/15081#discussion_r{index}",
