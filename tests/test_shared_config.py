@@ -43,8 +43,10 @@ def test_a_shared_file_loads(tmp_path: Path) -> None:
     shared = config.shared
     assert shared is not None
     assert {k: r.daily_jobs for k, r in shared.repositories.items()} == {
-        SHARED_REPOSITORY: 3
+        "github.com/Owner/Name": 3
     }
+    assert shared.repository("GitHub.com/owner/name") is not None
+    assert shared.repository("github.com/owner/other") is None
     assert shared.model_env == [MODEL_VARIABLE]
     assert shared.own_review is None
     assert shared.models[shared.default_model] == WorkerConfig(

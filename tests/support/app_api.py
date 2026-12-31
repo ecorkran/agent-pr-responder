@@ -57,6 +57,10 @@ class AppApi:
 
     installation: Exception | bytes | None = None
     token: Exception | bytes | None = None
+    # What only the lookup of the repository with this name raises.
+    installation_errors: dict[str, Exception] = field(
+        default_factory=dict[str, Exception]
+    )
     now: datetime = APP_NOW
     requests: list[Request] = field(default_factory=list[Request])
     timeouts: list[float] = field(default_factory=list[float])
@@ -69,6 +73,9 @@ class AppApi:
         self.timeouts.append(timeout)
         is_token = request.full_url.endswith("/access_tokens")
         answer = self.token if is_token else self.installation
+        if not is_token:
+            name = request.full_url.split("/")[-2]
+            answer = self.installation_errors.get(name, answer)
         if isinstance(answer, Exception):
             raise answer
         if answer is None:

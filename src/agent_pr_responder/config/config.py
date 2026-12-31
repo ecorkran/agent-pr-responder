@@ -101,7 +101,7 @@ class Config(BaseModel):
                 "in the repository's settings file"
             )
         for key in self.shared.repositories:
-            if key.partition("/")[0] != self.app.host:
+            if key.partition("/")[0].lower() != self.app.host:
                 raise ValueError(
                     f'{SHARED_REPOSITORIES_KEY}."{key}" is not on {APP_KEY}.host, '
                     f"which is {self.app.host}"

@@ -198,16 +198,16 @@ status: in_progress
 **Effort**: 3/5
 **Objective**: D10's order at startup, and D5's one host and workspace for each repository and purpose.
 
-- [ ] **`instance.py`**: `open_instance` (new) reads which kind the file is, in D10's order, and builds the one or the other. A shared one refuses to start without a worker user, checks the isolation with the key file among the hidden paths, reads the names in `model_env` (one that is not set is an error), and checks the app's name.
-- [ ] A shared instance gives, for a repository and a purpose, one `GitHubHost` and one `Workspace` with the same credentials, kept for later calls. The workspace also gets the app's commit identity (Task 24), read once at startup, and the values of `model_env`. The runner is the one of Task 22.
-- [ ] It empties `jobs/` at startup, under the run lock, so that a killed job's home does not stay when its pull request never has another.
-- [ ] It keeps the `[app]` and `model_env` it started with, and has the check that a configuration read later still has them (D1).
-- [ ] An instance for one person starts as in part 1, in the same order. `findings`, `end` and `report` of one still build it without a worker user and without reading the file first: only what a command needs is asked for, so nothing fails earlier than today.
-- [ ] The lines of the key and the values of `model_env` go into the register of Task 22 before anything is started.
-- [ ] **Tests** (`tests/test_instance.py`): each refusal and its order, with no host call before the isolation check; two repositories get different credentials; a changed `[app]` and a changed `model_env`; a file that cannot be read counts as one person's; a commit through its workspace carries the app's name; a line of the key that a command prints is replaced.
-- [ ] **`tests/container/`**: a key file the worker can read is refused, and so is a shared configuration as root with no worker user named.
-- [ ] **Success criteria**:
-  - [ ] The four checks pass. Commands still refuse a shared file.
+- [x] **`instance.py`**: `open_instance` (new) reads which kind the file is, in D10's order, and builds the one or the other. A shared one refuses to start without a worker user, checks the isolation with the key file among the hidden paths, reads the names in `model_env` (one that is not set is an error), and checks the app's name.
+- [x] A shared instance gives, for a repository and a purpose, one `GitHubHost` and one `Workspace` with the same credentials, kept for later calls. The workspace also gets the app's commit identity (Task 24), read once at startup, and the values of `model_env`. The runner is the one of Task 22.
+- [x] It empties `jobs/` at startup, under the run lock, so that a killed job's home does not stay when its pull request never has another.
+- [x] It keeps the `[app]` and `model_env` it started with, and has the check that a configuration read later still has them (D1).
+- [x] An instance for one person starts as in part 1, in the same order. `findings`, `end` and `report` of one still build it without a worker user and without reading the file first: only what a command needs is asked for, so nothing fails earlier than today.
+- [x] The lines of the key and the values of `model_env` go into the register of Task 22 before anything is started.
+- [x] **Tests** (`tests/test_instance.py`): each refusal and its order, with no host call before the isolation check; two repositories get different credentials; a changed `[app]` and a changed `model_env`; a file that cannot be read counts as one person's; a commit through its workspace carries the app's name; a line of the key that a command prints is replaced.
+- [x] **`tests/container/`**: a key file the worker can read is refused, and so is a shared configuration as root with no worker user named.
+- [x] **Success criteria**:
+  - [x] The four checks pass. Commands still refuse a shared file.
 
 **Commit**: `feat: start a shared instance`
 

@@ -16,6 +16,7 @@ from agent_pr_responder.worker_user.check_isolation import check_worker_isolatio
 from agent_pr_responder.worker_user.end_processes import end_worker_processes
 from agent_pr_responder.workspace.admin_dir import read_admin_dir
 from agent_pr_responder.workspace.build_isolated_env import build_isolated_env
+from agent_pr_responder.workspace.clear_jobs import clear_jobs
 from agent_pr_responder.workspace.clone_snapshot import CloneSnapshot
 from agent_pr_responder.workspace.commit_identity import CommitIdentity
 from agent_pr_responder.workspace.constants import GIT_LOCAL_TIMEOUT_SECONDS
@@ -145,6 +146,16 @@ class Workspace:
                 yield lock
             finally:
                 self._held_lock = None
+
+    def clear_jobs(self) -> None:
+        """Remove what killed jobs of any pull request left.
+
+        Raises:
+            WorkspaceError: a run is in progress, or something stayed.
+        """
+        with self.run_lock():
+            env = self._isolated_env(JobPaths(jobs_dir(self._state_dir)))
+            clear_jobs(self._runner, self._state_dir, self._worker_user, env)
 
     def read_commit_identity(self) -> CommitIdentity:
         """The identity of the agent's commits: the given one, or the operator's.

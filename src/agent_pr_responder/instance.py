@@ -3,18 +3,44 @@
 from __future__ import annotations
 
 import os
+import tomllib
+from datetime import UTC, datetime
+from functools import partial
+from pathlib import Path
 
 from agent_pr_responder.config import config_path
+from agent_pr_responder.config.shared_config import SHARED_KEY
+from agent_pr_responder.encoding import TEXT_ENCODING
+from agent_pr_responder.host.app_token import open_without_redirect
 from agent_pr_responder.host.github import PAGE_SIZE, GitHubHost
 from agent_pr_responder.process import (
     CommandRunner,
+    OsUser,
     find_os_user,
     gh_config_directories,
 )
 from agent_pr_responder.settings_source import ConfigSettingsSource
-from agent_pr_responder.target import PullRequestRef
+from agent_pr_responder.shared_instance import SharedInstance
+from agent_pr_responder.target import clone_url
 from agent_pr_responder.worker_user import resolve_worker_user
 from agent_pr_responder.workspace import Workspace, state_dir
+
+
+def open_instance(runner: CommandRunner) -> Instance | SharedInstance:
+    """The instance the configuration file describes.
+
+    One person's is built without anything being checked, so each command fails
+    where it did before there was another kind. A shared one is checked as a
+    whole (slice 110 design, D10).
+
+    Raises:
+        The errors of `resolve_worker_user` and `SharedInstance`, for a shared one.
+    """
+    if not _is_shared(config_path()):
+        return Instance(runner)
+    user = _resolve_worker_user()
+    now = partial(datetime.now, UTC)
+    return SharedInstance(runner, user, now, open_without_redirect)
 
 
 class Instance:
@@ -54,7 +80,7 @@ class Instance:
                 sign-in.
             WorkspaceError: `HOME` is not set.
         """
-        user = resolve_worker_user(os.environ, os.geteuid(), find_os_user)
+        user = _resolve_worker_user()
         workspace = Workspace(
             self._runner, state_dir(os.environ), clone_url, os.environ, user
         )
@@ -67,6 +93,17 @@ class Instance:
         return workspace
 
 
-def clone_url(ref: PullRequestRef) -> str:
-    """The HTTPS URL agent-pr-responder clones a pull request's repository from."""
-    return f"https://{ref.host}/{ref.owner}/{ref.repository}.git"
+def _is_shared(path: Path) -> bool:
+    """Whether the file at `path` has a `[shared]` table.
+
+    A file that cannot be read counts as one person's and nothing is said here:
+    the command reports it where it needs the file.
+    """
+    try:
+        return SHARED_KEY in tomllib.loads(path.read_text(encoding=TEXT_ENCODING))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return False
+
+
+def _resolve_worker_user() -> OsUser | None:
+    return resolve_worker_user(os.environ, os.geteuid(), find_os_user)

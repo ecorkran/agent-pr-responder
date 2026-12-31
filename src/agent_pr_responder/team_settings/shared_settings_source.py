@@ -41,7 +41,7 @@ class SharedSettingsSource:
         """
         app, service = self._load()
         key = repository_key(ref)
-        if key not in service.repositories:
+        if service.repository(key) is None:
             raise RepositoryNotConfiguredError(
                 f"configuration {self._config_path} has no section "
                 f'shared.repositories."{key}"'

@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 
 from agent_pr_responder.errors import WorkspaceError
-from agent_pr_responder.instance import Instance, clone_url
-from agent_pr_responder.target import PullRequestRef
+from agent_pr_responder.instance import Instance
+from agent_pr_responder.target import PullRequestRef, clone_url
 from tests.support.replaying_runner import failing_runner
 
 

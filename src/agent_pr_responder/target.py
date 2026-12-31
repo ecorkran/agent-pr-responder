@@ -48,3 +48,8 @@ def parse_pull_request_url(url: str) -> PullRequestRef:
         repository=match["repository"],
         number=int(match["number"]),
     )
+
+
+def clone_url(ref: PullRequestRef) -> str:
+    """The HTTPS URL agent-pr-responder clones a pull request's repository from."""
+    return f"https://{ref.host}/{ref.owner}/{ref.repository}.git"
