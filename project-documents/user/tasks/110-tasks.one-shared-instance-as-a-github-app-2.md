@@ -135,12 +135,12 @@ status: in_progress
 **Effort**: 2/5
 **Objective**: D3.
 
-- [ ] **`settings_source.py`**: `OffSettings` and `ListSettings` beside `FixSettings`, which gets `instructions`. If the file passes 300 lines, the three types move to a module of their own.
-- [ ] **`team_settings/resolve_settings.py`** (new, no I/O): the service's configuration, the team's file and the author give one of the three. `FixSettings.repository` is built whole, with the service's timeouts, own review and worker. Its `merge_method` is the team's when `merge` is true for the author, and off otherwise.
-- [ ] A model that is not offered, and `own_review = true` where the service has none, are a `SettingsError`. The first is raised for that author only, the second for the whole repository.
-- [ ] **Tests** (`tests/test_resolve_settings.py`): the remaining lines under "The settings file", and under "Roles" the bot, the named bot and the deleted account.
-- [ ] **Success criteria**:
-  - [ ] The four checks pass.
+- [x] **`settings_source.py`**: `OffSettings` and `ListSettings` beside `FixSettings`, which gets `instructions`. If the file passes 300 lines, the three types move to a module of their own.
+- [x] **`team_settings/resolve_settings.py`** (new, no I/O): the service's configuration, the team's file and the author give one of the three. `FixSettings.repository` is built whole, with the service's timeouts, own review and worker. Its `merge_method` is the team's when `merge` is true for the author, and off otherwise.
+- [x] A model that is not offered, and `own_review = true` where the service has none, are a `SettingsError`. The first is raised for that author only, the second for the whole repository.
+- [x] **Tests** (`tests/test_resolve_settings.py`): the remaining lines under "The settings file", and under "Roles" the bot, the named bot and the deleted account.
+- [x] **Success criteria**:
+  - [x] The four checks pass.
 
 **Commit**: `feat: resolve each person's settings`
 

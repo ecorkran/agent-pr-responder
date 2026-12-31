@@ -8,6 +8,7 @@ from typing import Protocol
 
 from agent_pr_responder.config import (
     RepositoryConfig,
+    WorkerConfig,
     load_config,
     lookup_repository,
 )
@@ -17,10 +18,30 @@ from agent_pr_responder.target import PullRequestRef
 
 
 @dataclass(frozen=True)
+class OffSettings:
+    """Nothing is done with the pull request, and why."""
+
+    reason: str
+
+
+@dataclass(frozen=True)
+class ListSettings:
+    """What judging the findings needs to know, and nothing about fixing."""
+
+    reviewers: tuple[str, ...]
+    worker: WorkerConfig
+    # What the person wants of the worker, in their own words.
+    instructions: str | None
+    crashed_run_age_seconds: int
+
+
+@dataclass(frozen=True)
 class FixSettings:
     """What a round and the end rule need to know."""
 
     repository: RepositoryConfig
+    # What the person wants of the worker, in their own words.
+    instructions: str | None = None
 
 
 @dataclass(frozen=True)
