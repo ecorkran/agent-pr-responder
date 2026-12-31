@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from agent_pr_responder.errors import CommandTimedOutError
+from agent_pr_responder.host.credentials import HostCredentials
 from agent_pr_responder.host.port import (
     Operator,
     PullRequestComment,
@@ -15,6 +16,7 @@ from agent_pr_responder.host.port import (
 )
 from agent_pr_responder.process import CommandResult, CommandRunner, OsUser
 from agent_pr_responder.round_record import Round, find_round_record
+from agent_pr_responder.workspace import CommitIdentity
 from tests.support.findings import CREATED_AT
 from tests.support.git_repos import git
 from tests.support.recording_host import HostMethod, RecordingHost
@@ -39,9 +41,17 @@ def round_workspace(
     runner: CommandRunner | None = None,
     *,
     identity_set: bool = True,
+    credentials: HostCredentials | None = None,
+    commit_identity: CommitIdentity | None = None,
 ) -> LocalWorkspace:
     """A local workspace whose origin has the pull request's branch at the head."""
-    local = local_workspace(tmp_path, runner, identity_set=identity_set)
+    local = local_workspace(
+        tmp_path,
+        runner,
+        identity_set=identity_set,
+        credentials=credentials,
+        commit_identity=commit_identity,
+    )
     git(local.origin, "branch", PULL_BRANCH, local.head, env=local.env)
     return local
 

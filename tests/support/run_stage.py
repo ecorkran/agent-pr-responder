@@ -7,10 +7,12 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+from agent_pr_responder.host.credentials import HostCredentials
 from agent_pr_responder.process import CommandRunner
 from agent_pr_responder.round import RoundRun, run_round
 from agent_pr_responder.round_record import Round, RoundState
 from agent_pr_responder.settings_source import ConfigSettingsSource, SettingsSource
+from agent_pr_responder.workspace import CommitIdentity
 from tests.support.config_text import section
 from tests.support.host_setup import (
     REVIEW_ID,
@@ -90,10 +92,17 @@ def recorded_round(
 
 
 def run_stage(
-    tmp_path: Path, runner: CommandRunner | None = None, keys: str = ""
+    tmp_path: Path,
+    runner: CommandRunner | None = None,
+    keys: str = "",
+    *,
+    credentials: HostCredentials | None = None,
+    commit_identity: CommitIdentity | None = None,
 ) -> RunStage:
     """A stage whose section also holds the TOML lines in `keys`."""
-    local = round_workspace(tmp_path, runner)
+    local = round_workspace(
+        tmp_path, runner, credentials=credentials, commit_identity=commit_identity
+    )
     config = tmp_path / "config.toml"
     key = f"{REF.host}/{REF.owner}/{REF.repository}"
     config.write_text(section(key, f'["{REVIEWER}"]') + keys, encoding="utf-8")

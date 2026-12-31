@@ -30,6 +30,7 @@ class EnvironmentRunner:
     environments: list[Mapping[str, str]] = field(
         default_factory=list[Mapping[str, str]]
     )
+    arguments: list[list[str]] = field(default_factory=list[list[str]])
 
     def run(
         self,
@@ -43,6 +44,7 @@ class EnvironmentRunner:
     ) -> CommandResult:
         assert env is not None
         self.environments.append(dict(env))
+        self.arguments.append(list(argv))
         return result(NO_REVIEW_REQUEST)
 
 

@@ -48,26 +48,26 @@ status: in_progress
 **Effort**: 3/5
 **Objective**: D5.
 
-- [ ] **`host/app_token.py`** (new), the only module that signs or uses `urllib`:
+- [x] **`host/app_token.py`** (new), the only module that signs or uses `urllib`:
   1. A purpose, `LIST` or `FIX`, with the permissions of D5's table defined once.
   2. The installation of a repository, looked up by owner and name.
   3. A token for that one repository with a purpose's permissions, and the time it ends.
   4. The function that opens a request is a parameter, so that tests replace it. Every call has the 60-second limit.
   5. Any failure is a `HostError` that names the call and the status or the network error: not installed (404), a permission the app lacks (422, saying which were asked for), another status, a dropped connection, a timeout, a body that is not JSON, or one with no token or end time.
-- [ ] **`AppCredentials`**, a `HostCredentials` for one repository and one purpose, given the function that makes a token, the process's environment, the names to leave out and a clock. `environment()` returns the process's environment without the names in `model_env`, with `GH_TOKEN` and without every other name `gh` takes a token from (`GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN`, `GITHUB_ENTERPRISE_TOKEN`), and with git's global and system configuration off. It makes a new token when the one it holds ends within the longest network timeout and a margin, both named constants.
-- [ ] **Success criteria**:
-  - [ ] The four checks pass.
+- [x] **`AppCredentials`**, a `HostCredentials` for one repository and one purpose, given the function that makes a token, the process's environment, the names to leave out and a clock. `environment()` returns the process's environment without the names in `model_env`, with `GH_TOKEN` and without every other name `gh` takes a token from (`GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN`, `GITHUB_ENTERPRISE_TOKEN`), and with git's global and system configuration off. It makes a new token when the one it holds ends within the longest network timeout and a margin, both named constants.
+- [x] **Success criteria**:
+  - [x] The four checks pass.
 
 ### Task 21: Tests for the tokens
 **Effort**: 2/5
 
-- [ ] **`tests/test_app_token.py`** (new): the address for `github.com` and for a `ghe.com` host; the signed token's issuer and end; the request's repository and permissions for each purpose; each failure of Task 20.
-- [ ] A token about to end is replaced before the next call, and one that is not is used again. Two repositories, and two purposes of one, never share a token.
-- [ ] No error and no log line of any failure holds the key, the signed token or a token.
-- [ ] `environment()` holds none of the `model_env` names, and no token of the process, under any of the four names.
-- [ ] No argument list of a `gh` or git call holds a token or the key, over a round that pushes and one that fails.
-- [ ] **Success criteria**:
-  - [ ] The four checks pass.
+- [x] **`tests/test_app_token.py`** (new): the address for `github.com` and for a `ghe.com` host; the signed token's issuer and end; the request's repository and permissions for each purpose; each failure of Task 20.
+- [x] A token about to end is replaced before the next call, and one that is not is used again. Two repositories, and two purposes of one, never share a token.
+- [x] No error and no log line of any failure holds the key, the signed token or a token.
+- [x] `environment()` holds none of the `model_env` names, and no token of the process, under any of the four names.
+- [x] No argument list of a `gh` or git call holds a token or the key, over a round that pushes and one that fails.
+- [x] **Success criteria**:
+  - [x] The four checks pass.
 
 **Commit**: `feat: get a GitHub App's tokens for one repository`
 
