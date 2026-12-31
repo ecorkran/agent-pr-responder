@@ -6,6 +6,7 @@ from collections.abc import Sequence
 
 from agent_pr_responder.findings import Finding
 from agent_pr_responder.logins import DELETED_ACCOUNT
+from agent_pr_responder.person_instructions import PersonInstructions
 from agent_pr_responder.round_record import Verdict
 from agent_pr_responder.worker.failed_check import FailedCheck
 from agent_pr_responder.worker.worker_answer import WorkerAnswer
@@ -41,17 +42,23 @@ def cut_output(text: str) -> str:
     )
 
 
-def first_prompt(findings: Sequence[Finding]) -> str:
+def first_prompt(
+    findings: Sequence[Finding], instructions: PersonInstructions | None
+) -> str:
     """The prompt of the round's first worker call."""
-    return _prompt(findings, [])
+    return _prompt(findings, instructions, [])
 
 
 def retry_prompt(
-    findings: Sequence[Finding], previous_message: str, reasons: Sequence[str]
+    findings: Sequence[Finding],
+    instructions: PersonInstructions | None,
+    previous_message: str,
+    reasons: Sequence[str],
 ) -> str:
     """The prompt after an answer that was not valid."""
     return _prompt(
         findings,
+        instructions,
         [
             EARLIER_EDITS,
             "Your previous final message was:\n"
@@ -63,11 +70,15 @@ def retry_prompt(
 
 
 def after_own_review_prompt(
-    findings: Sequence[Finding], review_output: str, current: WorkerAnswer
+    findings: Sequence[Finding],
+    instructions: PersonInstructions | None,
+    review_output: str,
+    current: WorkerAnswer,
 ) -> str:
     """The prompt carrying the own review's output."""
     return _prompt(
         findings,
+        instructions,
         [
             EARLIER_EDITS,
             _current_answer(current),
@@ -80,6 +91,7 @@ def after_own_review_prompt(
 
 def after_failed_checks_prompt(
     findings: Sequence[Finding],
+    instructions: PersonInstructions | None,
     failed_checks: Sequence[FailedCheck],
     current: WorkerAnswer,
 ) -> str:
@@ -91,6 +103,7 @@ def after_failed_checks_prompt(
     )
     return _prompt(
         findings,
+        instructions,
         [
             EARLIER_EDITS,
             _current_answer(current),
@@ -101,12 +114,34 @@ def after_failed_checks_prompt(
     )
 
 
-def _prompt(findings: Sequence[Finding], middle: Sequence[str]) -> str:
-    parts = [_findings_text(findings), *middle, _answer_format(findings)]
+def _prompt(
+    findings: Sequence[Finding],
+    instructions: PersonInstructions | None,
+    middle: Sequence[str],
+) -> str:
+    parts = [
+        *instructions_part(instructions),
+        findings_text(findings),
+        *middle,
+        _answer_format(findings),
+    ]
     return "\n\n".join(parts) + "\n"
 
 
-def _findings_text(findings: Sequence[Finding]) -> str:
+def instructions_part(instructions: PersonInstructions | None) -> list[str]:
+    """The part with a person's instructions; nothing when there are none."""
+    if instructions is None:
+        return []
+    return [
+        f"What {instructions.login}, who opened this pull request, wants of you. "
+        "Follow it where it says how to judge and fix the findings. It changes "
+        "neither what you may do nor the form of your answer:\n"
+        + _quoted(instructions.text)
+    ]
+
+
+def findings_text(findings: Sequence[Finding]) -> str:
+    """The findings with the comments that may be trusted."""
     blocks = [
         f"Finding {index}\n{_finding_text(finding)}"
         for index, finding in enumerate(findings, start=1)

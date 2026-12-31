@@ -166,7 +166,9 @@ def _preview(
     brings_review = read_brings_review(host, run.context, number)
     with workspace.open_worktree(pull_request, lock) as worktree:
         setup = run_setup(worktree, repository)
-        prepared = prepare_round(run.findings, repository, worktree, worker)
+        prepared = prepare_round(
+            run.findings, repository, worktree, worker, run.context.instructions
+        )
     decision = _preview_decision(run, prepared, number, brings_review)
     return replace(run, setup=setup, prepared=prepared, review_request=decision)
 

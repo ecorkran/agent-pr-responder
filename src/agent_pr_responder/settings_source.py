@@ -14,6 +14,7 @@ from agent_pr_responder.config import (
 )
 from agent_pr_responder.host.port import HostPort, Operator, PullRequest
 from agent_pr_responder.participants import Participants
+from agent_pr_responder.person_instructions import PersonInstructions
 from agent_pr_responder.target import PullRequestRef
 
 
@@ -30,8 +31,7 @@ class ListSettings:
 
     reviewers: tuple[str, ...]
     worker: WorkerConfig
-    # What the person wants of the worker, in their own words.
-    instructions: str | None
+    instructions: PersonInstructions | None
     crashed_run_age_seconds: int
 
 
@@ -40,8 +40,7 @@ class FixSettings:
     """What a round and the end rule need to know."""
 
     repository: RepositoryConfig
-    # What the person wants of the worker, in their own words.
-    instructions: str | None = None
+    instructions: PersonInstructions | None = None
 
 
 @dataclass(frozen=True)

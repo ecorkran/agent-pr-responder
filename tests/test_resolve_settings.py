@@ -14,6 +14,7 @@ from agent_pr_responder.config import (
 )
 from agent_pr_responder.errors import SettingsError
 from agent_pr_responder.host.port import MergeMethod
+from agent_pr_responder.person_instructions import PersonInstructions
 from agent_pr_responder.settings_source import FixSettings, ListSettings, OffSettings
 from agent_pr_responder.team_settings import (
     check_team_file,
@@ -87,7 +88,7 @@ def test_a_round_reads_the_teams_rules_within_the_services_limits() -> None:
             request_review=True,
             merge_method=MergeOff.NONE,
         ),
-        "Be brief.",
+        PersonInstructions("alice", "Be brief."),
     )
 
 
@@ -112,7 +113,7 @@ def test_a_persons_value_wins_key_by_key() -> None:
 def test_empty_instructions_leave_out_the_teams() -> None:
     text = FIXING + 'instructions = "Team."\n[people.alice]\ninstructions = ""\n'
     assert fix(text).instructions is None
-    assert fix(text, Opened("bob")).instructions == "Team."
+    assert fix(text, Opened("bob")).instructions == PersonInstructions("bob", "Team.")
 
 
 @pytest.mark.parametrize("mode", ["list", "fix"])

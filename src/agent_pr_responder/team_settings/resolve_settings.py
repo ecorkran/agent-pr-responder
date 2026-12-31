@@ -11,6 +11,7 @@ from agent_pr_responder.config import (
 from agent_pr_responder.errors import SettingsError
 from agent_pr_responder.logins import DELETED_ACCOUNT
 from agent_pr_responder.participants import Authored
+from agent_pr_responder.person_instructions import PersonInstructions
 from agent_pr_responder.settings_source import FixSettings, ListSettings, OffSettings
 from agent_pr_responder.team_settings.team_file import (
     PEOPLE_KEY,
@@ -61,7 +62,7 @@ def resolve_settings(
     worker = _worker(service, person.model, login)
     instructions = None
     if person.instructions is not None and person.instructions.strip():
-        instructions = person.instructions
+        instructions = PersonInstructions(login, person.instructions)
     if respond is RespondMode.LIST:
         return ListSettings(
             reviewers=tuple(team.reviewers),

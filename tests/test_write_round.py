@@ -87,7 +87,9 @@ class Stage:
             started_at=NOW,
         )
         with locked_worktree(self.local.workspace, request) as worktree:
-            self.prepared = prepare_round(findings, self.section, worktree, worker)
+            self.prepared = prepare_round(
+                findings, self.section, worktree, worker, None
+            )
             assert self.prepared.failure is None
             if before_write is not None:
                 before_write(worktree)

@@ -14,6 +14,7 @@ from agent_pr_responder.errors import (
     WorkspaceError,
 )
 from agent_pr_responder.findings import Finding
+from agent_pr_responder.person_instructions import PersonInstructions
 from agent_pr_responder.round.command_outcome import (
     FIRST_ATTEMPT,
     SECOND_ATTEMPT,
@@ -52,6 +53,7 @@ class _Round:
     repository: RepositoryConfig
     worktree: Worktree
     worker: Worker
+    instructions: PersonInstructions | None
     answer: WorkerAnswer | None = None
     changed: bool | None = None
     change: Change | None = None
@@ -65,9 +67,10 @@ def prepare_round(
     repository: RepositoryConfig,
     worktree: Worktree,
     worker: Worker,
+    instructions: PersonInstructions | None,
 ) -> PreparedRound:
     """Run the round's steps; the first failure ends it and is carried, not raised."""
-    state = _Round(findings, repository, worktree, worker)
+    state = _Round(findings, repository, worktree, worker, instructions)
     failure: RoundFailure | None = None
     baseline: CloneSnapshot | None = None
     try:
@@ -92,10 +95,12 @@ def prepare_round(
 
 def _run_steps(state: _Round) -> None:
     findings, repository, worktree = state.findings, state.repository, state.worktree
-    message = _call_worker(state, WorkerCallReason.ANSWER, first_prompt(findings))
+    instructions = state.instructions
+    prompt = first_prompt(findings, instructions)
+    message = _call_worker(state, WorkerCallReason.ANSWER, prompt)
     reading = read_answer(message, findings, worktree.changed())
     if not reading.valid:
-        prompt = retry_prompt(findings, message, reading.reasons)
+        prompt = retry_prompt(findings, instructions, message, reading.reasons)
         message = _call_worker(state, WorkerCallReason.RETRY, prompt)
         reading = read_answer(message, findings, worktree.changed())
         if reading.answer is None or reading.reasons:
@@ -143,7 +148,9 @@ def _own_review(state: _Round, command: list[str]) -> None:
             f"own review `{outcome.text}` {describe_result(outcome)}; "
             f"its output ends:\n{outcome.output}"
         )
-    prompt = after_own_review_prompt(state.findings, outcome.output, _answer(state))
+    prompt = after_own_review_prompt(
+        state.findings, state.instructions, outcome.output, _answer(state)
+    )
     _take_new_answer(state, WorkerCallReason.AFTER_OWN_REVIEW, prompt)
 
 
@@ -156,7 +163,9 @@ def _checks(state: _Round) -> None:
     reports = [
         FailedCheck(outcome.command, _check_output(outcome)) for outcome in failed
     ]
-    prompt = after_failed_checks_prompt(state.findings, reports, _answer(state))
+    prompt = after_failed_checks_prompt(
+        state.findings, state.instructions, reports, _answer(state)
+    )
     _take_new_answer(state, WorkerCallReason.AFTER_FAILED_CHECKS, prompt)
     second = run_checks(worktree, repository, SECOND_ATTEMPT, state.outcomes)
     still_failed = [outcome.text for outcome in second if outcome.failed]

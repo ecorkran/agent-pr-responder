@@ -160,10 +160,10 @@ status: in_progress
 **Effort**: 2/5
 **Objective**: D8.
 
-- [ ] **`worker/prompt.py`**: the four prompts of a round take the instructions, or None. With them, a part before the findings says whose they are and that they do not change the answer's form or what may be done. They travel as a field of `RoundContext`, which `read_round_context` fills from `FixSettings`, and `run_round` and `answer_in_worktree` pass them to `prepare_round`.
-- [ ] **Tests**: each prompt with and without; without, the text is today's word for word. Text with a code fence or a heading stays inside its part.
-- [ ] **Success criteria**:
-  - [ ] The four checks pass.
+- [x] **`worker/prompt.py`**: the four prompts of a round take the instructions, or None. With them, a part before the findings says whose they are and that they do not change the answer's form or what may be done. They travel as a field of `RoundContext`, which `read_round_context` fills from `FixSettings`, and `run_round` and `answer_in_worktree` pass them to `prepare_round`.
+- [x] **Tests**: each prompt with and without; without, the text is today's word for word. Text with a code fence or a heading stays inside its part.
+- [x] **Success criteria**:
+  - [x] The four checks pass.
 
 **Commit**: `feat: give the worker a person's instructions`
 

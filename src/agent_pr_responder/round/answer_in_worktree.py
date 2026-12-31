@@ -56,7 +56,9 @@ def answer_in_worktree(
         brings_review = read_brings_review(host, context, started.number)
         with workspace.open_worktree(pull_request, lock) as worktree:
             setup = run_setup(worktree, repository)
-            prepared = prepare_round(run.findings, repository, worktree, worker)
+            prepared = prepare_round(
+                run.findings, repository, worktree, worker, context.instructions
+            )
             if prepared.failure is not None:
                 failure = prepared.failure
                 record_hand_off(real, started, failure, workspace)

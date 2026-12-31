@@ -45,7 +45,7 @@ def prepare(
     worktree: Worktree, steps: list[Step], section: RepositoryConfig | None = None
 ) -> tuple[PreparedRound, ScriptedWorker]:
     worker = ScriptedWorker(steps)
-    prepared = prepare_round(FINDINGS, section or repository(), worktree, worker)
+    prepared = prepare_round(FINDINGS, section or repository(), worktree, worker, None)
     assert len(prepared.worker_calls) == len(worker.prompts)
     return prepared, worker
 

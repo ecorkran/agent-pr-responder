@@ -42,6 +42,7 @@ def read_round_context(
         participants=found.participants,
         pull_request=pull_request,
         round_record=round_record,
+        instructions=found.settings.instructions,
     )
 
 
