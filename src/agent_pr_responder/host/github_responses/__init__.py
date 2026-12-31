@@ -53,6 +53,10 @@ from agent_pr_responder.host.github_responses.reply_data import ReplyData
 from agent_pr_responder.host.github_responses.reply_payload import ReplyPayload
 from agent_pr_responder.host.github_responses.repository import Repository
 from agent_pr_responder.host.github_responses.repository_data import RepositoryData
+from agent_pr_responder.host.github_responses.repository_pull_requests_data import (
+    RepositoryPullRequestNode,
+    RepositoryPullRequestsData,
+)
 from agent_pr_responder.host.github_responses.resolve_thread_data import (
     ResolveThreadData,
 )
@@ -72,6 +76,10 @@ from agent_pr_responder.host.github_responses.reviews_pull_request import (
     ReviewsPullRequest,
 )
 from agent_pr_responder.host.github_responses.search_connection import SearchConnection
+from agent_pr_responder.host.github_responses.settings_blob import SettingsBlob
+from agent_pr_responder.host.github_responses.settings_file_data import (
+    SettingsFileData,
+)
 from agent_pr_responder.host.github_responses.status_check_rollup import (
     StatusCheckRollup,
 )
@@ -100,6 +108,8 @@ CommentsResponse = GraphQLResponse[RepositoryData[CommentsPullRequest]]
 ReviewsResponse = GraphQLResponse[RepositoryData[ReviewsPullRequest]]
 MergeReadinessResponse = GraphQLResponse[RepositoryData[MergeReadinessPullRequest]]
 ReviewRequestsResponse = GraphQLResponse[RepositoryData[ReviewRequestsPullRequest]]
+SettingsFileResponse = GraphQLResponse[SettingsFileData]
+RepositoryPullRequestsResponse = GraphQLResponse[RepositoryPullRequestsData]
 BranchHeadResponse = GraphQLResponse[BranchHeadData]
 ReplyResponse = GraphQLResponse[ReplyData]
 ResolveThreadResponse = GraphQLResponse[ResolveThreadData]
@@ -153,6 +163,12 @@ __all__ = [
     "RefTarget",
     "Repository",
     "RepositoryData",
+    "RepositoryPullRequestNode",
+    "RepositoryPullRequestsData",
+    "RepositoryPullRequestsResponse",
+    "SettingsBlob",
+    "SettingsFileData",
+    "SettingsFileResponse",
     "ReviewCommentNode",
     "ReviewComments",
     "ReviewNode",

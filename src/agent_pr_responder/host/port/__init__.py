@@ -12,6 +12,10 @@ from agent_pr_responder.host.port.pull_request import PullRequest
 from agent_pr_responder.host.port.pull_request_comment import PullRequestComment
 from agent_pr_responder.host.port.pull_request_state import PullRequestState
 from agent_pr_responder.host.port.repository_permission import RepositoryPermission
+from agent_pr_responder.host.port.repository_pull_requests import (
+    OpenPullRequest,
+    RepositoryPullRequests,
+)
 from agent_pr_responder.host.port.review_thread import ReviewThread
 from agent_pr_responder.host.port.submitted_review import SubmittedReview
 from agent_pr_responder.host.port.thread_comment import ThreadComment
@@ -24,11 +28,13 @@ __all__ = [
     "MergeMethod",
     "MergeReadiness",
     "MergeState",
+    "OpenPullRequest",
     "Operator",
     "PullRequest",
     "PullRequestComment",
     "PullRequestState",
     "RepositoryPermission",
+    "RepositoryPullRequests",
     "ReviewThread",
     "SubmittedReview",
     "ThreadComment",

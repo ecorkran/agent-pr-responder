@@ -115,3 +115,29 @@ query($owner: String!, $name: String!, $number: Int!) {
     }
   }
 }"""
+
+# `$settings` is `HEAD:{path}`: HEAD is the default branch, whatever its name.
+SETTINGS_FILE_QUERY = """\
+query($owner: String!, $name: String!, $settings: String!) {
+  repository(owner: $owner, name: $name) {
+    object(expression: $settings) { ... on Blob { text isTruncated } }
+  }
+}"""
+
+REPOSITORY_PULL_REQUESTS_QUERY = """\
+query(
+  $owner: String!, $name: String!, $settings: String!, $pageSize: Int!, $cursor: String
+) {
+  repository(owner: $owner, name: $name) {
+    object(expression: $settings) { ... on Blob { text isTruncated } }
+    pullRequests(
+      states: OPEN, first: $pageSize, after: $cursor
+      orderBy: {field: CREATED_AT, direction: ASC}
+    ) {
+      pageInfo { hasNextPage endCursor }
+      nodes {
+        url author { __typename login } isDraft isCrossRepository headRefOid
+      }
+    }
+  }
+}"""

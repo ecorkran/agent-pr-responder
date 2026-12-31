@@ -10,6 +10,9 @@ from agent_pr_responder.host.port.merge_readiness import MergeReadiness
 from agent_pr_responder.host.port.operator import Operator
 from agent_pr_responder.host.port.pull_request import PullRequest
 from agent_pr_responder.host.port.pull_request_comment import PullRequestComment
+from agent_pr_responder.host.port.repository_pull_requests import (
+    RepositoryPullRequests,
+)
 from agent_pr_responder.host.port.review_thread import ReviewThread
 from agent_pr_responder.host.port.submitted_review import SubmittedReview
 from agent_pr_responder.target import PullRequestRef
@@ -33,6 +36,21 @@ class HostPort(Protocol):
 
         Every state; the repository is one on `host`.
         """
+        ...
+
+    def read_repository_pull_requests(
+        self, host: str, owner: str, name: str, settings_path: str
+    ) -> RepositoryPullRequests:
+        """Return the open pull requests of `owner/name` and its settings file.
+
+        Whoever opened them, oldest first; the file is the default branch's.
+        """
+        ...
+
+    def read_settings_file(
+        self, host: str, owner: str, name: str, settings_path: str
+    ) -> str | None:
+        """Return the settings file of the default branch, or None without one."""
         ...
 
     def read_pull_request(self, ref: PullRequestRef) -> PullRequest:

@@ -171,13 +171,14 @@ status: in_progress
 **Effort**: 3/5
 **Objective**: D6, the first two steps of Data Flow, and the shared `SettingsSource`.
 
-- [ ] **The host port**: `read_repository_pull_requests(host, owner, name, settings_path)`, one query for the settings file's text (None when there is none) and the open pull requests, oldest first, with what Data Flow step 1 lists. The two host doubles in `tests/support/` gain it.
-- [ ] **Record the responses** from `{name}`, names replaced: first without the file, then with it, after a pull request there that adds it is merged and its branch deleted. The file stays, and Task 43 changes it.
-- [ ] **`team_settings/shared_settings_source.py`** (new): a `SettingsSource`. Its writer is the app, without a host call. The team's file is read once for each poll or command, and the poll gives the one it already has.
-- [ ] A repository that is not under `[shared.repositories]` is refused before any host call.
-- [ ] **Tests**: both reads from the recordings, more than one page, the bound; a missing, an invalid and a changed file; that a pull request's own version of the file is never read.
-- [ ] **Success criteria**:
-  - [ ] The four checks pass.
+- [x] **The host port**: `read_repository_pull_requests(host, owner, name, settings_path)`, one query for the settings file's text (None when there is none) and the open pull requests, oldest first, with what Data Flow step 1 lists. The two host doubles in `tests/support/` gain it.
+- [x] **Record the responses** from `{name}`, names replaced: first without the file, then with it, after a pull request there that adds it is merged and its branch deleted. The file stays, and Task 43 changes it.
+- [x] **`team_settings/shared_settings_source.py`** (new): a `SettingsSource`. Its writer is the app, without a host call. The team's file is read once for each poll or command, and the poll gives the one it already has.
+- [x] A repository that is not under `[shared.repositories]` is refused before any host call.
+  - Decided: a poll goes by the file it listed with, and a job or a command reads the file again by itself (`read_settings_file`, a second small query). So a change made while the poll was busy is seen before anything is done.
+- [x] **Tests**: both reads from the recordings, more than one page, the bound; a missing, an invalid and a changed file; that a pull request's own version of the file is never read.
+- [x] **Success criteria**:
+  - [x] The four checks pass.
 
 **Commit**: `feat: read a repository's open pull requests with its settings`
 

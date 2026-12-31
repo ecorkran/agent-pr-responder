@@ -4,11 +4,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from agent_pr_responder.errors import RoundRefusedError
 from agent_pr_responder.findings import FindingSelection, select_findings
 from agent_pr_responder.host.port import HostPort
 from agent_pr_responder.round_context import RoundContext
 from agent_pr_responder.round_record import find_round_record
-from agent_pr_responder.settings_source import SettingsSource
+from agent_pr_responder.settings_source import (
+    FixSettings,
+    SettingsSource,
+    describe_no_round,
+)
 from agent_pr_responder.target import parse_pull_request_url
 
 
@@ -29,12 +34,17 @@ def read_round_context(
         TargetError, ConfigError, RepositoryNotConfiguredError: before the host
             is contacted.
         HostError and the command errors: from the host reads.
+        SettingsError: the repository's settings file is missing or wrong.
+        RoundRefusedError: its author's pull requests get no rounds. No comment
+            is read.
     """
     ref = parse_pull_request_url(url)
     repository = settings.for_repository(ref)
     writer = repository.read_writer(host)
     pull_request = host.read_pull_request(ref)
-    found = repository.for_pull_request(writer, pull_request)
+    found = repository.for_pull_request(writer, pull_request, host)
+    if not isinstance(found.settings, FixSettings):
+        raise RoundRefusedError(f"{url}: {describe_no_round(found.settings)}")
     round_record = find_round_record(host.read_comments(ref), found.participants)
     return RoundContext(
         ref=ref,

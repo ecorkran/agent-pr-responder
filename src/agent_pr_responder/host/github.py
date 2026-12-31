@@ -13,6 +13,7 @@ from agent_pr_responder.host import (
     github_merge,
     github_mutations,
     github_queries,
+    github_repository_pull_requests,
     github_rules,
 )
 from agent_pr_responder.host.call_kind import WRITE_CALL
@@ -54,6 +55,7 @@ from agent_pr_responder.host.port import (
     Operator,
     PullRequest,
     PullRequestComment,
+    RepositoryPullRequests,
     ReviewThread,
     SubmittedReview,
 )
@@ -114,6 +116,22 @@ class GitHubHost:
         """Return every pull request `author_login` opened in `owner/name`."""
         return read_authored_pull_requests(
             self._gh, self._page_size, host, owner, name, author_login
+        )
+
+    def read_repository_pull_requests(
+        self, host: str, owner: str, name: str, settings_path: str
+    ) -> RepositoryPullRequests:
+        """Return the open pull requests of `owner/name` and its settings file."""
+        return github_repository_pull_requests.read_repository_pull_requests(
+            self._gh, self._page_size, host, owner, name, settings_path
+        )
+
+    def read_settings_file(
+        self, host: str, owner: str, name: str, settings_path: str
+    ) -> str | None:
+        """Return the settings file of the default branch, or None without one."""
+        return github_repository_pull_requests.read_settings_file(
+            self._gh, host, owner, name, settings_path
         )
 
     def read_pull_request(self, ref: PullRequestRef) -> PullRequest:

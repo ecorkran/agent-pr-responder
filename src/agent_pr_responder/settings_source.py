@@ -12,8 +12,8 @@ from agent_pr_responder.config import (
     load_config,
     lookup_repository,
 )
-from agent_pr_responder.host.port import HostPort, Operator, PullRequest
-from agent_pr_responder.participants import Participants
+from agent_pr_responder.host.port import HostPort, Operator
+from agent_pr_responder.participants import Authored, Participants
 from agent_pr_responder.person_instructions import PersonInstructions
 from agent_pr_responder.target import PullRequestRef
 
@@ -43,12 +43,19 @@ class FixSettings:
     instructions: PersonInstructions | None = None
 
 
+def describe_no_round(settings: OffSettings | ListSettings) -> str:
+    """Why a pull request with these settings gets no round."""
+    if isinstance(settings, OffSettings):
+        return f"nothing is done with it: {settings.reason}"
+    return "its findings are listed, not fixed"
+
+
 @dataclass(frozen=True)
 class PullRequestSettings:
     """Who takes part in one pull request, and what is done with it."""
 
     participants: Participants
-    settings: FixSettings
+    settings: OffSettings | ListSettings | FixSettings
 
 
 class RepositorySettings(Protocol):
@@ -63,9 +70,14 @@ class RepositorySettings(Protocol):
         ...
 
     def for_pull_request(
-        self, writer: Operator, pull_request: PullRequest
+        self, writer: Operator, pull_request: Authored, host: HostPort
     ) -> PullRequestSettings:
-        """The settings of `pull_request`, which can depend on who opened it."""
+        """The settings of `pull_request`, which can depend on who opened it.
+
+        Raises:
+            SettingsError, HostError and the command errors, where the
+                repository has a file of its own.
+        """
         ...
 
 
@@ -113,7 +125,7 @@ class _SectionSettings:
         return host.identify_operator(self.host)
 
     def for_pull_request(
-        self, writer: Operator, pull_request: PullRequest
+        self, writer: Operator, pull_request: Authored, host: HostPort
     ) -> PullRequestSettings:
         """The section, with the signed-in person in both roles."""
         return PullRequestSettings(

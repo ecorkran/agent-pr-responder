@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from agent_pr_responder.config import repository_key
 from agent_pr_responder.host.port import (
     ListedPullRequest,
     MergeMethod,
@@ -14,6 +15,7 @@ from agent_pr_responder.host.port import (
     PullRequest,
     PullRequestComment,
     PullRequestState,
+    RepositoryPullRequests,
     ReviewThread,
     SubmittedReview,
 )
@@ -25,6 +27,7 @@ from tests.support.recording_host import (
     HostMethod,
     RecordingHost,
     listing_of,
+    open_listing_of,
     record_call,
 )
 from tests.support.workspace_setup import pull_request
@@ -46,6 +49,8 @@ class PullRequestHosts:
     )
     calls: list[HostCall] = field(default_factory=list[HostCall])
     failures: list[Failure] = field(default_factory=list[Failure])
+    # The settings file of each repository, by lowercased `host/owner/name`.
+    settings_texts: dict[str, str] = field(default_factory=dict[str, str])
 
     def add(
         self, ref: PullRequestRef, host_class: type[RecordingHost] = RecordingHost
@@ -109,6 +114,38 @@ class PullRequestHosts:
             HostMethod.LIST_PULL_REQUESTS, (host, owner, name, author_login)
         )
         return record_call(self.calls, self.failures, call, listed)
+
+    def read_repository_pull_requests(
+        self, host: str, owner: str, name: str, settings_path: str
+    ) -> RepositoryPullRequests:
+        key = f"{host}/{owner}/{name}".lower()
+
+        def read() -> RepositoryPullRequests:
+            return RepositoryPullRequests(
+                self.settings_texts.get(key),
+                tuple(
+                    listed
+                    for ref, held in self.held.items()
+                    if repository_key(ref) == key
+                    for listed in open_listing_of(held.pull_request)
+                ),
+            )
+
+        call = HostCall(
+            HostMethod.READ_REPOSITORY_PULL_REQUESTS, (host, owner, name, settings_path)
+        )
+        return record_call(self.calls, self.failures, call, read)
+
+    def read_settings_file(
+        self, host: str, owner: str, name: str, settings_path: str
+    ) -> str | None:
+        call = HostCall(
+            HostMethod.READ_SETTINGS_FILE, (host, owner, name, settings_path)
+        )
+        key = f"{host}/{owner}/{name}".lower()
+        return record_call(
+            self.calls, self.failures, call, lambda: self.settings_texts.get(key)
+        )
 
     def read_pull_request(self, ref: PullRequestRef) -> PullRequest:
         return self._of(ref).read_pull_request(ref)

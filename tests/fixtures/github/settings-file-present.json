@@ -1,0 +1,1 @@
+{"data":{"repository":{"object":{"text":"reviewers = [\"github-actions\"]\nround_limit = 2\nchecks = [[\"echo\", \"checks pass\"]]\n\n[defaults]\nrespond = \"list\"\n","isTruncated":false}}}}

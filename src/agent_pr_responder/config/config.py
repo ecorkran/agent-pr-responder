@@ -118,6 +118,16 @@ class Config(BaseModel):
             raise ConfigError(SHARED_NOT_BUILT)
         return self.repositories
 
+    def shared_instance(self) -> tuple[AppConfig, SharedConfig]:
+        """The app and the service of a shared instance.
+
+        Raises:
+            ConfigError: the file is one person's.
+        """
+        if self.app is None or self.shared is None:
+            raise ConfigError(f"the configuration has no [{SHARED_KEY}]")
+        return self.app, self.shared
+
 
 def _with_merge_method(section: object, default: object) -> object:
     """The section with `default` as its `merge_method` unless it sets one."""

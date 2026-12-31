@@ -11,10 +11,12 @@ from agent_pr_responder.host.port import (
     ListedPullRequest,
     MergeMethod,
     MergeReadiness,
+    OpenPullRequest,
     Operator,
     PullRequest,
     PullRequestComment,
     PullRequestState,
+    RepositoryPullRequests,
     ReviewThread,
     SubmittedReview,
     ThreadComment,
@@ -31,6 +33,8 @@ class HostMethod(StrEnum):
     IDENTIFY_OPERATOR = "identify_operator"
     LIST_OPEN_PULL_REQUESTS = "list_open_pull_requests"
     LIST_PULL_REQUESTS = "list_pull_requests"
+    READ_REPOSITORY_PULL_REQUESTS = "read_repository_pull_requests"
+    READ_SETTINGS_FILE = "read_settings_file"
     READ_PULL_REQUEST = "read_pull_request"
     READ_REVIEW_THREADS = "read_review_threads"
     READ_COMMENTS = "read_comments"
@@ -71,6 +75,22 @@ def listing_of(
     if same_repository and pull_request.author_login == author_login:
         return [ListedPullRequest(pull_request.url, pull_request.state)]
     return []
+
+
+def open_listing_of(pull_request: PullRequest) -> list[OpenPullRequest]:
+    """The pull request as a repository's listing gives it, if it is open."""
+    if pull_request.state is not PullRequestState.OPEN:
+        return []
+    return [
+        OpenPullRequest(
+            pull_request.url,
+            pull_request.author_login,
+            pull_request.author_is_bot,
+            pull_request.is_draft,
+            pull_request.is_cross_repository,
+            pull_request.head_sha,
+        )
+    ]
 
 
 @dataclass(frozen=True)
@@ -134,6 +154,8 @@ class RecordingHost:
     readiness: MergeReadiness | None = None
     # Whether `merge` leaves the pull request merged (False: accepted, not done).
     merge_applies: bool = True
+    # The settings file on the default branch; None when there is none.
+    settings_text: str | None = None
     review_requests: list[str] = field(default_factory=list[str])
     calls: list[HostCall] = field(default_factory=list[HostCall])
     failures: list[Failure] = field(default_factory=list[Failure])
@@ -181,6 +203,26 @@ class RecordingHost:
 
         return self._call(
             HostMethod.LIST_PULL_REQUESTS, (host, owner, name, author_login), listed
+        )
+
+    def read_repository_pull_requests(
+        self, host: str, owner: str, name: str, settings_path: str
+    ) -> RepositoryPullRequests:
+        return self._call(
+            HostMethod.READ_REPOSITORY_PULL_REQUESTS,
+            (host, owner, name, settings_path),
+            lambda: RepositoryPullRequests(
+                self.settings_text, tuple(open_listing_of(self.pull_request))
+            ),
+        )
+
+    def read_settings_file(
+        self, host: str, owner: str, name: str, settings_path: str
+    ) -> str | None:
+        return self._call(
+            HostMethod.READ_SETTINGS_FILE,
+            (host, owner, name, settings_path),
+            lambda: self.settings_text,
         )
 
     def read_pull_request(self, ref: PullRequestRef) -> PullRequest:

@@ -7,8 +7,8 @@ from dataclasses import dataclass
 
 from agent_pr_responder.config import RepositoryConfig
 from agent_pr_responder.errors import RepositoryNotConfiguredError
-from agent_pr_responder.host.port import HostPort, Operator, PullRequest
-from agent_pr_responder.participants import Participants
+from agent_pr_responder.host.port import HostPort, Operator
+from agent_pr_responder.participants import Authored, Participants
 from agent_pr_responder.settings_source import (
     FixSettings,
     PullRequestSettings,
@@ -44,7 +44,7 @@ class _Fixed:
         return self.writer
 
     def for_pull_request(
-        self, writer: Operator, pull_request: PullRequest
+        self, writer: Operator, pull_request: Authored, host: HostPort
     ) -> PullRequestSettings:
         return PullRequestSettings(
             Participants(writer.host, writer.login, pull_request.author_login),
