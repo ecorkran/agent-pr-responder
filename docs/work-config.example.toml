@@ -26,6 +26,7 @@ checks = [["<CHECK-COMMAND>", "<ARGUMENT>"]]
 # own_review = ["sq", "review", "code", "--cwd", "{worktree}", "--diff", "{head}..{change}", "--no-save", "--profile", "<SQUADRON-PROFILE>", "--model", "<MODEL>"]
 # Who to ask for a re-review after a push. Leave out where a ruleset already
 # has Copilot review every push; the agent reads the branch rules itself.
+# "@copilot" needs gh 2.88 or later.
 # request_review_from = "@copilot"
 # A section may refuse merging whatever the top-level key says:
 # merge_method = "none"

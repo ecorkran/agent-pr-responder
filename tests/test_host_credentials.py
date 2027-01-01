@@ -69,6 +69,7 @@ CALLS: list[Callable[[HostPort], object]] = [
     lambda host: host.read_merge_readiness(REF),
     lambda host: host.resolve_thread(REF, "T1"),
     lambda host: host.pushes_bring_review(pull_request("head")),
+    lambda host: host.check_can_request_copilot(),
     lambda host: host.request_review(REF, "reviewer"),
     lambda host: host.merge(REF, MergeMethod.SQUASH, "head"),
 ]

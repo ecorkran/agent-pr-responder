@@ -9,7 +9,7 @@ from agent_pr_responder.round_record import Verdict
 from agent_pr_responder.worker import WorkerAnswer
 
 COMMIT_MESSAGE_TEMPLATE = (
-    "Address review findings (agent-pr-responder round {number})\n\n{urls}"
+    "fix: address review findings (agent-pr-responder round {number})\n\n{urls}"
 )
 
 

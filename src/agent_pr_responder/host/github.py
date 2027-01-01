@@ -28,6 +28,7 @@ from agent_pr_responder.host.gh_calls import (
     read_response,
 )
 from agent_pr_responder.host.gh_runner import GhRunner
+from agent_pr_responder.host.gh_version import check_gh_version
 from agent_pr_responder.host.github_authored_pull_requests import (
     read_authored_pull_requests,
 )
@@ -321,6 +322,10 @@ class GitHubHost:
         result = self._gh.run(argv)
         rules = github_rules.read_rules_response(result)
         return github_rules.copilot_reviews_pushes(rules, pull_request.is_draft)
+
+    def check_can_request_copilot(self) -> None:
+        """Raise when the installed `gh` is too old to ask Copilot for a review."""
+        check_gh_version(self._gh)
 
     def _list_argv(
         self, ref: PullRequestRef, query: str, cursor: str | None

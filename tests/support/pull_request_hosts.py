@@ -39,7 +39,7 @@ from tests.support.workspace_setup import pull_request
 class PullRequestHosts:
     """Routes each call by pull request; answers the listing from what it holds.
 
-    `calls` and `failures` are those of the two methods that name no pull
+    `calls` and `failures` are those of the methods that name no pull
     request. Every other call is recorded on that pull request's host.
     """
 
@@ -178,6 +178,10 @@ class PullRequestHosts:
 
     def pushes_bring_review(self, pull_request: PullRequest) -> bool:
         return self._of(pull_request.ref).pushes_bring_review(pull_request)
+
+    def check_can_request_copilot(self) -> None:
+        call = HostCall(HostMethod.CHECK_CAN_REQUEST_COPILOT, ())
+        record_call(self.calls, self.failures, call, lambda: None)
 
     def reply_to_thread(self, ref: PullRequestRef, thread_id: str, body: str) -> None:
         self._of(ref).reply_to_thread(ref, thread_id, body)

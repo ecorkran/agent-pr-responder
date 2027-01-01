@@ -36,8 +36,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `list` mode: one comment with the real findings, and no other change. `docs/list-with-your-agent.md` has a prompt that lets your own agent fix them.
 - `agent-pr-responder check-settings <file>` checks a repository's settings file.
 - `daily_jobs`: how many rounds and lists may start per repository in 24 hours.
+- A round that may ask Copilot for a review first checks that `gh` is 2.88 or later. An older one is an error before anything is written, instead of a hand-off after the push.
 
 ### Changed
+- The commit of a round starts with `fix:`, as in `fix: address review findings (agent-pr-responder round 1)`.
 - Renamed from `agent-review` to `agent-pr-responder`: the package, the command, `~/.config/agent-pr-responder`, `~/.local/state/agent-pr-responder` and `AGENT_PR_RESPONDER_WORKER_USER`. An existing configuration must be moved by hand, and a container or `watch` started under the old name must be stopped first, or two agents answer the same pull requests. Round records written under the old name are still read.
 - `squadron-ai` pinned to 0.26.17 (was 0.24.38). On macOS and on Linux 6.12 or later, the worker can stop only processes it started, and cannot use `sudo`; elsewhere it logs one warning.
 - The git index and the worker's isolated `gh` and git configuration are one set for each pull request, under `jobs/` in the state directory, removed after every run. The old `index` and `isolation/` there are unused and can be deleted. The startup check covers `jobs/` too.

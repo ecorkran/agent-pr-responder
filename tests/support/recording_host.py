@@ -43,6 +43,7 @@ class HostMethod(StrEnum):
     READ_BRANCH_HEAD = "read_branch_head"
     READ_MERGE_READINESS = "read_merge_readiness"
     PUSHES_BRING_REVIEW = "pushes_bring_review"
+    CHECK_CAN_REQUEST_COPILOT = "check_can_request_copilot"
     REPLY_TO_THREAD = "reply_to_thread"
     RESOLVE_THREAD = "resolve_thread"
     CREATE_COMMENT = "create_comment"
@@ -289,6 +290,9 @@ class RecordingHost:
         return self._call(
             HostMethod.PUSHES_BRING_REVIEW, (), lambda: self.brings_review
         )
+
+    def check_can_request_copilot(self) -> None:
+        self._call(HostMethod.CHECK_CAN_REQUEST_COPILOT, (), lambda: None)
 
     def reply_to_thread(self, ref: PullRequestRef, thread_id: str, body: str) -> None:
         def apply() -> None:

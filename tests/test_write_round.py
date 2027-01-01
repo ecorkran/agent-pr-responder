@@ -195,7 +195,7 @@ def test_pushed_commit_is_the_change_by_the_operator(tmp_path: Path) -> None:
         identity,
         identity,
     ]
-    assert shown[4] == "Address review findings (agent-pr-responder round 1)"
+    assert shown[4] == "fix: address review findings (agent-pr-responder round 1)"
 
 
 def test_all_rejected_makes_no_commit_and_asks_no_review(tmp_path: Path) -> None:
