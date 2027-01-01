@@ -42,7 +42,7 @@ def test_too_old_names_both_versions_and_the_key(output: str) -> None:
     message = str(raised.value)
     assert output.split()[2].rsplit(".", 1)[0] in message
     assert "2.88" in message
-    assert "request_review_from" in message
+    assert "`request_review = false`" in message
 
 
 def test_unreadable_version_says_what_to_do() -> None:
@@ -51,7 +51,7 @@ def test_unreadable_version_says_what_to_do() -> None:
     message = str(raised.value)
     assert "gh version DEV" in message
     assert "2.88" in message
-    assert "request_review_from" in message
+    assert "`request_review = false`" in message
 
 
 def test_a_failing_gh_is_reported() -> None:

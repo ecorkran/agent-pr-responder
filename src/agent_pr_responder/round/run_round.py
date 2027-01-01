@@ -70,9 +70,10 @@ def run_round(
         TargetError, ConfigError, RepositoryNotConfiguredError, WorkspaceError
         (the lock is held, or no commit identity), RoundRefusedError (also the
         unattended refusals of `check_unattended_round`), the host and command
-        errors of the reads, and HostWriteError from closing a
-        crashed round or recording a review with nothing to answer. In a dry
-        run also FindingError and the errors of preparing the round.
+        errors of the reads and of checking `gh` before a request to Copilot,
+        and HostWriteError from closing a crashed round or recording a review
+        with nothing to answer. In a dry run also FindingError and the errors of
+        preparing the round.
     """
     with workspace.run_lock() as lock:
         # Read before any host read: a round that cannot commit must not start.

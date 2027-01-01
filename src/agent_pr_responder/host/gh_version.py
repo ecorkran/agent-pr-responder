@@ -27,16 +27,17 @@ def check_gh_version(gh: GhRunner) -> None:
     if result.returncode != 0:
         raise exit_error(result, VERSION_READ, READ_CALL)
     minimum = ".".join(str(part) for part in MINIMUM_GH_VERSION)
+    # Not "remove `request_review_from`": `request_review = true` needs that key.
+    remedy = (
+        f"install {minimum} or later, or set `request_review = false` in the "
+        "repository's section"
+    )
     match = _VERSION.search(result.stdout)
     if match is None:
         raise HostError(
-            f"cannot read {VERSION_READ} from {result.stdout.strip()!r}; "
-            f"install {minimum} or later, or remove `request_review_from` from the "
-            "repository's section"
+            f"cannot read {VERSION_READ} from {result.stdout.strip()!r}; {remedy}"
         )
     if (int(match[1]), int(match[2])) < MINIMUM_GH_VERSION:
         raise HostError(
-            f"gh {match[1]}.{match[2]} is too old to ask Copilot for a review; "
-            f"install {minimum} or later, or remove `request_review_from` from the "
-            "repository's section"
+            f"gh {match[1]}.{match[2]} is too old to ask Copilot for a review; {remedy}"
         )
