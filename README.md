@@ -6,7 +6,7 @@ When Copilot or another AI reviewer comments on a pull request, agent-pr-respond
 
 It does not write reviews. It answers the ones something else wrote.
 
-**Status: early.** It works on github.com and has been used on test pull requests there. It has not been run on GitHub Enterprise yet, and it is not on PyPI.
+**Status: early.** It works on github.com and has been used on test pull requests there. Its first rounds on a GitHub Enterprise Cloud host have passed, without merging. It is not on PyPI.
 
 ## What it will and won't do
 
