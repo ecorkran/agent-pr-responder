@@ -101,6 +101,8 @@ To find a reviewer's login, run `gh pr view <URL> --json reviews --jq '.reviews[
 
 **If Copilot is the reviewer,** a second round needs it to review what the agent pushed. Turn on the repository rule that has Copilot review new pushes. If you cannot, set `round_limit = 1`. An app's own request for a Copilot review is not reliable.
 
+**Approvals:** GitHub rulesets ask for one more approval on a pull request that Copilot opened for nobody in particular. This is on by default. By GitHub's description it does not concern a pull request a person opened, which is the only kind the agent works on. If one still waits for an approval you did not expect, look at this setting first.
+
 ## 5. Start it †
 
 ```bash

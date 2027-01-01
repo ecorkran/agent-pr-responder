@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -16,6 +17,7 @@ from agent_pr_responder.watch import PollResult, watch
 from tests.support.end_rounds import finished_round
 from tests.support.host_setup import add_review, answer_threads, seed_record
 from tests.support.recording_host import HostCall, HostMethod, RecordingHost
+from tests.support.round_helpers import NOW
 from tests.support.shared_text import SHARED_REPOSITORY
 from tests.support.shared_watch import (
     FIX_TEXT,
@@ -101,6 +103,31 @@ def test_a_round_and_then_the_end_have_a_line_each(tmp_path: Path) -> None:
 
     assert watcher.poll() == PASSED
     assert stage.lines[2:] == [stage.line(host, f"end (for alice): merged at {head}")]
+
+
+def test_a_clean_review_after_a_push_ends_without_anybody_asking(
+    tmp_path: Path,
+) -> None:
+    """The review counts once a round has recorded it, which the pass does."""
+    stage = shared_stage(tmp_path, MERGE_TEXT)
+    host = stage.open()
+    head = host.pull_request.head_sha
+    seed_record(host, finished_round(1, head_after=head))
+    host.readiness = MergeReadiness(head, MergeState.CLEAN, ChecksState.SUCCESS)
+    watcher = stage.watcher()
+
+    assert watcher.poll() == PASSED
+    assert "no round" in stage.lines[-1]
+    assert HostMethod.MERGE not in host.methods()
+
+    add_review(host, "PRR_2")
+    later = NOW + timedelta(hours=1)
+    host.reviews[-1] = replace(host.reviews[-1], submitted_at=later)
+    assert watcher.poll() == PASSED
+    assert watcher.poll() == PASSED
+
+    assert stage.lines[-1] == stage.line(host, f"end (for alice): merged at {head}")
+    assert stage.worker.prompts == []
 
 
 def test_a_dry_run_says_what_it_would_do(tmp_path: Path) -> None:

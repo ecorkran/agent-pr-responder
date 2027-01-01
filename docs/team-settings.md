@@ -61,3 +61,5 @@ What you leave out comes from the team's `[defaults]`.
 ```bash
 agent-pr-responder check-settings .github/agent-pr-responder.toml
 ```
+
+**Git LFS:** files kept in LFS are not downloaded. The checks see the small pointer files in their place, so leave out checks that need the real files.
