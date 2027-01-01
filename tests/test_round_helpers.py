@@ -60,7 +60,8 @@ def test_needs_person_reason(count: int, total: int, expected: str) -> None:
 def test_commit_message_lists_only_fixed_findings() -> None:
     message = commit_message(2, FINDINGS, answer(t1="fixed", t2="rejected"))
     assert message == (
-        "Address review findings (agent-pr-responder round 2)\n\n" + FINDINGS[0].url
+        "fix: address review findings (agent-pr-responder round 2)\n\n"
+        + FINDINGS[0].url
     )
 
 
@@ -71,7 +72,7 @@ def test_commit_message_has_a_line_for_each_fixed_finding() -> None:
 
 def test_commit_message_with_nothing_fixed_is_the_subject() -> None:
     message = commit_message(1, FINDINGS, answer(t1="needs_person", t2="rejected"))
-    assert message == "Address review findings (agent-pr-responder round 1)"
+    assert message == "fix: address review findings (agent-pr-responder round 1)"
 
 
 @pytest.mark.parametrize("parent_env", [{}, {"HOME": ""}], ids=["absent", "empty"])

@@ -8,7 +8,7 @@ status: complete
 
 # First day on a GitHub Enterprise host
 
-agent-pr-responder has run only against github.com. This is the order to prove it on a GitHub Enterprise Cloud host (`*.ghe.com`), one person, under their own login. Each step uses one more kind of call than the one before, so the first failure names what to fix. Stop at a failure and keep its full error text.
+agent-pr-responder was built against github.com. Steps 1 to 8, without merging, first passed on a GitHub Enterprise Cloud host on 20261231. This is the order to prove it on yours (`*.ghe.com`), one person, under their own login. Each step uses one more kind of call than the one before, so the first failure names what to fix. Stop at a failure and keep its full error text.
 
 `<HOST>`, `<OWNER>`, `<REPO>` and `<PR-URL>` stand for your own values. Pick a pull request you opened that has unresolved Copilot review threads.
 
@@ -99,6 +99,8 @@ If Copilot does not review the new push, set `request_review_from` in the sectio
 ```
 agent-pr-responder end <PR-URL> --dry-run
 ```
+
+A review counts only once a round has recorded it, a clean one too. If this says `round 1 waits for a review` and the review is already there, run `agent-pr-responder respond <PR-URL>` once more: with nothing to answer it only updates the round record. `watch` does that by itself.
 
 After the last round's review it says whether the pull request would pass or go to a person, and why. To let the agent merge, add the top-level `merge_method` and run `end` without `--dry-run` on one pull request you are willing to see merged.
 
