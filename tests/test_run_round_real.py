@@ -3,6 +3,9 @@
 from dataclasses import replace
 from pathlib import Path
 
+import pytest
+
+from agent_pr_responder.errors import HostError
 from agent_pr_responder.round_record import RoundState, Verdict
 from tests.support.git_repos import git
 from tests.support.hand_off_stage import (
@@ -99,3 +102,21 @@ def test_no_change_all_rejected_requests_nothing(tmp_path: Path) -> None:
     assert run.failure is None
     assert branch_head(stage.local) == stage.local.head
     assert stage.host.review_requests == []
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_an_old_gh_stops_a_copilot_round_before_it_starts(
+    tmp_path: Path, dry_run: bool
+) -> None:
+    stage = stage_with_findings(tmp_path, 'request_review_from = "@copilot"\n')
+    stage.host.fail(HostMethod.CHECK_CAN_REQUEST_COPILOT, HostError("gh is too old"))
+    with pytest.raises(HostError, match="too old"):
+        stage.run(dry_run=dry_run)
+    assert stage.host.writes() == []
+    assert stage.worker.prompts == []
+
+
+def test_gh_is_not_checked_for_another_reviewer(tmp_path: Path) -> None:
+    stage = stage_with_findings(tmp_path, SECOND_READER)
+    stage.run()
+    assert HostMethod.CHECK_CAN_REQUEST_COPILOT not in stage.host.methods()

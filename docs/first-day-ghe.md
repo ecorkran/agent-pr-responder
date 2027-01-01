@@ -2,7 +2,7 @@
 docType: guide
 project: agent-pr-responder
 dateCreated: 20261207
-dateUpdated: 20261229
+dateUpdated: 20261231
 status: complete
 ---
 
@@ -49,7 +49,9 @@ gh auth status --hostname <HOST>
 gh api --hostname <HOST> graphql -f query='{viewer{login}}'
 ```
 
-The last line must print your login. Every read the tool makes is this call with a different query. The worker also needs a model sign-in that the Squadron profile in your configuration can use; `sq review code` working on this machine shows that it has one.
+`gh --version` must say 2.88 or later if you will set `request_review_from = "@copilot"`: older versions cannot ask Copilot for a review. A Linux distribution's own package can be older; GitHub's package source has the current one.
+
+The last line above must print your login. Every read the tool makes is this call with a different query. The worker also needs a model sign-in that the Squadron profile in your configuration can use; `sq review code` working on this machine shows that it has one.
 
 ## 3. Find the reviewer's login
 
@@ -57,7 +59,7 @@ The last line must print your login. Every read the tool makes is this call with
 gh pr view <PR-URL> --json reviews --jq '.reviews[].author.login'
 ```
 
-The login on Copilot's reviews goes in `reviewers`. Do not assume it matches github.com's.
+The login on Copilot's reviews goes in `reviewers`. Do not assume it matches github.com's. On the one `ghe.com` host tried so far (20261231) it does.
 
 ## 4. Configure
 
@@ -90,7 +92,7 @@ It commits, pushes without force, replies on every thread, resolves the fixed an
 - the push over the clone's remote
 - replying on a thread and resolving it
 - reading the branch rules (`gh api --hostname <HOST> repos/<OWNER>/<REPO>/rules/branches/<BRANCH>`)
-- `gh pr edit --add-reviewer @copilot`, used only when `request_review_from = "@copilot"` is set and no rule has Copilot review each push
+- `gh pr edit --add-reviewer @copilot`, used only when `request_review_from = "@copilot"` is set and no rule has Copilot review each push. Asking for a first review this way worked on a `ghe.com` host on 20261231
 
 If Copilot does not review the new push, set `request_review_from` in the section and run the next round.
 

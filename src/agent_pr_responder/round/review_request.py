@@ -43,12 +43,18 @@ def decide_review_request(
     return ReviewRequestDecision(reviewer, ReviewRequestReason.BY_DEFAULT)
 
 
-def needs_rules_read(repository: RepositoryConfig, round_number: int) -> bool:
-    """Whether the decision can depend on the base branch's rules."""
+def may_request_copilot(repository: RepositoryConfig, round_number: int) -> bool:
+    """Whether the round can end by asking Copilot for a review."""
     return (
         repository.request_review_from == COPILOT_REVIEWER
-        and repository.request_review is None
         and _decided_before_the_round(repository, round_number) is None
+    )
+
+
+def needs_rules_read(repository: RepositoryConfig, round_number: int) -> bool:
+    """Whether the decision can depend on the base branch's rules."""
+    return repository.request_review is None and may_request_copilot(
+        repository, round_number
     )
 
 

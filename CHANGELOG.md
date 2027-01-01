@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A startup check in `respond` and `watch` that the worker user cannot read or enter the sign-ins, the configuration or the home directory, and cannot write the state directory; a failure is an `error:` line naming the path, before any host call.
 - The worker user's processes are ended (group kill, then every process of that user) at the start and the end of every run, so nothing the worker leaves behind outlives the round.
 - A review posted by `sq review pr --post --inline` under the operator's login is answered like an allowed reviewer's: its threads are findings (marked `[squadron]`) and it starts one round.
+- A round that may ask Copilot for a review first checks that `gh` is 2.88 or later. An older one is an error before anything is written, instead of a hand-off after the push.
 
 ### Changed
 - The commit of a round starts with `fix:`, as in `fix: address review findings (agent-pr-responder round 1)`.

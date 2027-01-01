@@ -19,7 +19,7 @@ It does not write reviews. It answers the ones something else wrote.
 
 ## Install
 
-You need Python 3.12 or later, [uv](https://docs.astral.sh/uv/), git with `user.name` and `user.email` set, the [GitHub CLI](https://cli.github.com/) signed in, and a Claude sign-in. Claude is the only model provider supported for this today.
+You need Python 3.12 or later, [uv](https://docs.astral.sh/uv/), git with `user.name` and `user.email` set, the [GitHub CLI](https://cli.github.com/) signed in (2.88 or later if the agent is to ask Copilot for reviews), and a Claude sign-in. Claude is the only model provider supported for this today.
 
 ```bash
 uv tool install git+https://github.com/ecorkran/agent-pr-responder
