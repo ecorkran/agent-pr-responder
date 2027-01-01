@@ -24,7 +24,10 @@ from agent_pr_responder.round.prepared_round import PreparedRound
 from agent_pr_responder.round.real_run import RealRun
 from agent_pr_responder.round.record_facts import next_round_number
 from agent_pr_responder.round.record_writer import record_writer
-from agent_pr_responder.round.review_request import decide_review_request
+from agent_pr_responder.round.review_request import (
+    decide_review_request,
+    may_request_copilot,
+)
 from agent_pr_responder.round.review_request_decision import ReviewRequestDecision
 from agent_pr_responder.round.round_commands import run_setup
 from agent_pr_responder.round.round_run import RoundRun
@@ -119,6 +122,10 @@ def run_round(
                     real.writer, started, review, context.round_record
                 )
             return run
+        if may_request_copilot(context.repository, started.number):
+            # Checked before the round is recorded: an old `gh` is this machine's
+            # fault, and must not hand the pull request to a person.
+            host.check_can_request_copilot()
         if real is None:
             return _preview(run, host, workspace, worker, lock, started.number)
         return answer_in_worktree(run, real, started, host, workspace, worker, lock)

@@ -8,6 +8,7 @@ from agent_pr_responder.round.review_request import (
     ReviewRequestDecision,
     ReviewRequestReason,
     decide_review_request,
+    may_request_copilot,
     needs_rules_read,
 )
 from tests.support.round_setup import repository
@@ -141,3 +142,21 @@ def test_rules_are_read_for_copilot_before_the_last_round() -> None:
 )
 def test_rules_are_not_read(keys: dict[str, object], round_number: int) -> None:
     assert not needs_rules_read(section(**keys), round_number)
+
+
+@pytest.mark.parametrize("keys", [COPILOT, {**COPILOT, "request_review": True}])
+def test_copilot_may_be_requested(keys: dict[str, object]) -> None:
+    assert may_request_copilot(section(**keys), 1)
+
+
+@pytest.mark.parametrize(
+    ("keys", "round_number"),
+    [
+        (COPILOT, LIMIT),
+        ({}, 1),
+        ({"request_review_from": None}, 1),
+        ({**COPILOT, "request_review": False}, 1),
+    ],
+)
+def test_copilot_is_never_requested(keys: dict[str, object], round_number: int) -> None:
+    assert not may_request_copilot(section(**keys), round_number)

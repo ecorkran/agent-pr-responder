@@ -63,6 +63,10 @@ class HostPort(Protocol):
         """Whether the host asks for a review on each push to the pull request."""
         ...
 
+    def check_can_request_copilot(self) -> None:
+        """Raise when a review by Copilot cannot be requested from here."""
+        ...
+
     def reply_to_thread(self, ref: PullRequestRef, thread_id: str, body: str) -> None:
         """Post `body` as a reply on the review thread."""
         ...
